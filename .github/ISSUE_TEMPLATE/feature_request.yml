@@ -1,0 +1,20 @@
+name: Idea / Idea
+description: Suggest something Muelle could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The problem or the situation, more than a specific solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Muelle help?
+  - type: textarea
+    id: macos
+    attributes:
+      label: How macOS does it
+      description: If it's a macOS behaviour, how it works there.

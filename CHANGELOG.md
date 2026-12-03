@@ -10,12 +10,27 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- For contributors: a new `CONTRIBUTING.md` covers the architecture, the
+  checks CI runs, conventions and how to debug the dock (log and settings
+  paths, restoring the taskbar, desktop-only tests). Issues now use bug and
+  idea forms, and pull requests a template. The menu bar's island and
+  popover layout moved from `menubar.rs` into `menubar/layout.rs`, with its
+  tests; behaviour is unchanged.
+
 - Alt+Tab hides and pauses the persistent mascot, then resumes the same pose,
   animations and remaining action time. Menu-bar layout changes preserve its
   position wherever it fits; otherwise its path is constrained to the free
   space. With no room it waits hidden, without polling or a running action timer.
 
 ### Español
+
+- Para quien contribuye: un nuevo `CONTRIBUTING.md` describe la arquitectura,
+  las comprobaciones de CI, las convenciones y cómo depurar el Dock (rutas del
+  registro y de la configuración, restaurar la barra de tareas, pruebas que
+  necesitan escritorio). Los issues usan formularios de error e idea, y los
+  pull requests una plantilla. La disposición de la isla y de los popovers de
+  la barra superior pasa de `menubar.rs` a `menubar/layout.rs`, con sus
+  pruebas; el comportamiento no cambia.
 
 - Alt+Tab oculta y pausa la mascota permanente; después retoma la misma pose,
   animaciones y tiempo restante. Los cambios de espacio de la barra conservan

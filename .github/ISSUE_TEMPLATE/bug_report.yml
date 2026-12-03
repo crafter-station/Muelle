@@ -1,0 +1,67 @@
+name: Bug report / Informe de error
+description: Something in the dock, the menu bar or Settings doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. You can write in English or Spanish.
+        Gracias por avisar. Puedes escribir en inglés o en español.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: muelle
+    attributes:
+      label: Muelle version
+      description: Shown at the bottom of the Settings sidebar.
+      placeholder: "0.1.29"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run `winver`.
+      placeholder: "Windows 11 24H2 (26100.1234)"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Dock
+        - Menu bar
+        - Settings
+        - Taskbar not restored
+        - Installer or updates
+        - Other
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of `%LOCALAPPDATA%\Muelle\muelle.log`, from around when it happened.
+        It contains app names and paths; remove anything you'd rather not share.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, multiple monitors, scaling, other docks or taskbar tools you use.

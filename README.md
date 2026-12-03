@@ -152,6 +152,8 @@ pnpm build
 | `crates/muelle-config` | Shared settings and persistence |
 | `muelle` | Astro website |
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture, conventions and how to debug the dock.
+
 ## Privacy
 
 Muelle collects no data, has no telemetry and never sends anything to the

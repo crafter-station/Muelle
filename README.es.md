@@ -155,6 +155,8 @@ pnpm build
 | `crates/muelle-config` | Ajustes compartidos y su guardado |
 | `muelle/` | La web (Astro) |
 
+La arquitectura, las convenciones y cómo depurar el Dock están en [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés).
+
 ## Privacidad
 
 Muelle no recoge datos, no tiene telemetría y nunca envía nada al proyecto. Hace

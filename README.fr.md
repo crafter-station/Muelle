@@ -170,6 +170,8 @@ pnpm build
 | `crates/muelle-config` | Réglages partagés et persistance |
 | `muelle` | Site web Astro |
 
+L’architecture, les conventions et le débogage du Dock sont décrits dans [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais).
+
 ## Confidentialité
 
 Muelle ne collecte aucune donnée, n'a pas de télémétrie et n'envoie jamais rien
