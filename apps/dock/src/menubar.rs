@@ -22,6 +22,7 @@ mod island;
 mod keyboard;
 mod lifecycle;
 mod music_visualizer;
+mod network_panel;
 mod paint;
 mod panels;
 mod render;
@@ -74,6 +75,7 @@ use crate::{
 
 use controls::media_time;
 use island::IslandGeometry;
+use network_panel::network_panel_height;
 use paint::usage_row_height;
 
 // Logical pixels.
@@ -303,6 +305,7 @@ impl Look {
     fn panel_content_height(&self) -> f32 {
         match self.panel {
             Some(Island::Music | Island::Volume) => 180.0,
+            Some(Island::Network) => network_panel_height(self.status.network),
             Some(Island::Usage) => {
                 74.0 + Provider::ALL
                     .into_iter()
@@ -335,6 +338,16 @@ enum Island {
     /// The volume slider under the speaker icon (issue #55): not opened
     /// from the island, so it has no trigger there.
     Volume,
+    /// The network menu under the network icon, as macOS shows its Wi-Fi
+    /// menu: also opened from its icon only.
+    Network,
+}
+
+impl Island {
+    /// Whether it hangs under an icon of the bar rather than the island.
+    fn hangs_from_icon(self) -> bool {
+        matches!(self, Island::Volume | Island::Network)
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -397,6 +410,10 @@ enum IslandAction {
     Mute,
     Refresh,
     ScrollUsage(i8),
+    /// Windows' own list of networks, from the network menu.
+    NetworkList,
+    /// Windows' network settings, from the network menu.
+    NetworkSettings,
 }
 
 #[derive(Clone, Copy)]
@@ -548,7 +565,11 @@ pub struct MenuBar {
     bluetooth: Option<bluetooth::Monitor>,
     /// In the bar row, where the pointer keeps the volume slider open: the
     /// speaker and the width of the slider under it. Empty while closed.
-    volume_row_span: Span,
+    /// The icon a panel was opened from and that panel, side by side: the
+    /// pointer may rest anywhere along them.
+    icon_row_span: Span,
+    /// The network's name, read when its menu opens.
+    network_name: Option<String>,
     accessories: Option<accessories::Monitor>,
     accessories_enabled: bool,
     accessory_retry_at: Instant,

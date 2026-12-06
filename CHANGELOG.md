@@ -10,12 +10,20 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- The menu bar's network icon opens a menu under it, as the Wi-Fi menu does
+  on macOS: the network you are connected through and whether it reaches the
+  internet, then *Other Networks…* (Windows' own list) and *Network
+  Settings…*. It used to open Windows' list at the bottom of the screen.
 - Clicking an app with several windows shows them to pick from, as on the
   Windows taskbar, instead of bringing them all to the front. With one window,
   a click still brings it to the front or minimizes it.
 
 ### Español
 
+- El icono de red de la barra superior abre un menú bajo él, como el menú
+  Wi-Fi de macOS: la red por la que estás conectado y si llega a internet, y
+  después *Otras redes…* (la lista de Windows) y *Configuración de red…*.
+  Antes abría la lista de Windows al pie de la pantalla.
 - Al hacer clic en una app con varias ventanas se muestran para elegir una,
   como en la barra de tareas de Windows, en lugar de traerlas todas al frente.
   Con una sola ventana, el clic la sigue trayendo al frente o minimizándola.
