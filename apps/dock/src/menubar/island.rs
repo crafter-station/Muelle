@@ -101,6 +101,7 @@ pub(super) fn available_panel(
         Island::Music => music,
         Island::Usage => usage,
         Island::Volume => volume,
+        Island::Network => true,
     })
 }
 

@@ -10,6 +10,10 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- The menu bar's network icon opens a menu under it, as the Wi-Fi menu does
+  on macOS: the network you are connected through and whether it reaches the
+  internet, then *Other Networks…* (Windows' own list) and *Network
+  Settings…*. It used to open Windows' list at the bottom of the screen.
 - Clicking an app with several windows shows them to pick from, as on the
   Windows taskbar, instead of bringing them all to the front. With one window,
   a click still brings it to the front or minimizes it.
