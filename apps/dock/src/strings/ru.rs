@@ -6,6 +6,8 @@ pub(super) const TEXT: Strings = Strings {
     jump_recent: "Недавние",
     jump_tasks: "Задачи",
     keyboard_settings: "Параметры языка и клавиатуры…",
+
+    tray_settings: "Параметры значков в области уведомлений…",
     keyboard: "Клавиатура",
     shell_operation_failed: "Не удалось запустить операцию. Повторите попытку через несколько секунд.",
     open: "&Открыть",

@@ -146,6 +146,70 @@ pub(super) fn run_outside(outside: Outside) {
             }
             menu_bar_refresh();
         }
+        Outside::HiddenIcons {
+            gfx,
+            icons,
+            anchor,
+            look,
+        } => {
+            // One row per hidden icon, as in a macOS menu bar's overflow:
+            // a click is the icon's click, a right-click its own menu.
+            const SETTINGS: u32 = u32::MAX;
+            let mut items: Vec<MenuItem> = icons
+                .iter()
+                .enumerate()
+                .map(|(index, icon)| MenuItem::Action {
+                    command: index as u32 + 1,
+                    label: icon.name.replace('&', "&&"),
+                    checked: false,
+                    enabled: true,
+                    icon: Some((*icon.image).clone()),
+                })
+                .collect();
+            items.push(MenuItem::Separator);
+            items.push(MenuItem::action(SETTINGS, strings::text().tray_settings));
+            let owner = main_window();
+            with_app("abrir iconos ocultos", |app| {
+                app.menu_open = true;
+                app.suspend_companion();
+                Ok(())
+            });
+            let (center, bottom) = anchor;
+            // It springs out of the arrow, as the control center does.
+            let chosen = menu::show_springing(
+                &gfx,
+                owner,
+                &items,
+                POINT {
+                    x: center,
+                    y: bottom + 6,
+                },
+                look,
+                POINT {
+                    x: center,
+                    y: bottom - 12,
+                },
+            );
+            let context = menu::chosen_with_right_button();
+            with_app("cerrar iconos ocultos", App::after_menu);
+            if chosen == Some(SETTINGS) {
+                submit(ShellAction::Open {
+                    id: "ms-settings:taskbar".into(),
+                });
+            } else if let Some(icon) = chosen
+                .and_then(|command| command.checked_sub(1))
+                .and_then(|index| icons.get(index as usize))
+            {
+                let id = icon.id;
+                with_app("icono oculto", |app| {
+                    if let Some(bar) = &app.menubar {
+                        bar.invoke_hidden_tray(id, context, anchor);
+                    }
+                    Ok(())
+                });
+            }
+            menu_bar_refresh();
+        }
         Outside::EndTask(target) => {
             // Captured kernel handles are Send; no HWND or PID is resolved
             // again after the menu. Never wait on an unresponsive UI thread.

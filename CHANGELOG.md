@@ -15,6 +15,12 @@ copia la sección de la versión que se publica a la release de GitHub.
   from. Turn it off and the click brings the app forward with the window you
   used last in front, as the macOS Dock does. With the app already in front,
   each click switches to its next window instead of minimizing it.
+- The menu bar's hidden-icons arrow opens Muelle's own panel instead of
+  Windows' flyout: it springs out of the arrow at once, in the menu bar's
+  glass and theme, with one row per hidden icon (its picture and name). A
+  click is the icon's click and a right-click opens its menu. The last row
+  opens Windows' settings for which icons stay visible. Without any icon to
+  list, the arrow still opens Windows' flyout.
 
 ### Español
 
@@ -23,6 +29,12 @@ copia la sección de la versión que se publica a la release de GitHub.
   para elegir. Al desactivarla, el clic trae la app al frente con la última
   ventana que usaste delante, como el Dock de macOS. Con la app ya delante,
   cada clic pasa a su siguiente ventana en lugar de minimizarla.
+- La flecha de iconos ocultos de la barra de menús abre un panel propio de
+  Muelle en lugar del de Windows: sale de la flecha al instante, con el vidrio
+  y el tema de la barra, y una fila por icono oculto (su imagen y su nombre).
+  Un clic es el clic del icono y un clic derecho abre su menú. La última fila
+  abre los ajustes de Windows para elegir qué iconos quedan visibles. Si no hay
+  ningún icono que listar, la flecha sigue abriendo el panel de Windows.
 
 ## [0.1.34]
 

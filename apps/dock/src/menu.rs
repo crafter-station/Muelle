@@ -182,6 +182,15 @@ impl Placement {
     }
 }
 
+/// Whether the last choice in a drawn menu was made with the right button.
+static RIGHT_BUTTON: AtomicBool = AtomicBool::new(false);
+
+/// Whether the command the last menu returned was chosen with the right
+/// mouse button: the hidden-icons panel opens that icon's own menu then.
+pub fn chosen_with_right_button() -> bool {
+    RIGHT_BUTTON.load(Ordering::Relaxed)
+}
+
 fn show_at(
     gfx: &Gfx,
     owner: HWND,
@@ -191,6 +200,7 @@ fn show_at(
     placement: Placement,
     origin: Option<POINT>,
 ) -> Option<u32> {
+    RIGHT_BUTTON.store(false, Ordering::Relaxed);
     if needs_native_menu() {
         return show_native(owner, items, anchor, !look.light, placement);
     }
@@ -750,7 +760,10 @@ impl Popup {
                     return Handled::Yes;
                 }
                 match self.row_at(x, y) {
-                    Some(index) => Handled::Close(self.rows[index].command),
+                    Some(index) => {
+                        RIGHT_BUTTON.store(msg.message == WM_RBUTTONUP, Ordering::Relaxed);
+                        Handled::Close(self.rows[index].command)
+                    }
                     None => Handled::Yes,
                 }
             }

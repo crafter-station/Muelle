@@ -136,8 +136,25 @@ impl Client {
 
     pub fn buttons(&mut self) -> windows::core::Result<Vec<Button>> {
         let root = self.connect()?;
+        let result = self.collect(&root);
+        if result.is_err() {
+            self.disconnect();
+        }
+        result
+    }
+
+    /// The icon buttons inside Windows' hidden-icons flyout `flyout`, while
+    /// it is open. Its tree is separate from the taskbar's and short-lived,
+    /// so it is read fresh each time and never subscribed to.
+    pub fn overflow_buttons(&self, flyout: isize) -> windows::core::Result<Vec<Button>> {
+        // SAFETY: Read-only element lookup for a window that may be gone.
+        let root = unsafe { self.automation.ElementFromHandle(HWND(flyout as _))? };
+        self.collect(&root)
+    }
+
+    fn collect(&self, root: &IUIAutomationElement) -> windows::core::Result<Vec<Button>> {
         // SAFETY: Batched property cache avoids one cross-process call per property.
-        let result = (|| unsafe {
+        (|| unsafe {
             let cache = self.automation.CreateCacheRequest()?;
             for property in [
                 UIA_AutomationIdPropertyId,
@@ -171,11 +188,7 @@ impl Client {
                 });
             }
             Ok(buttons)
-        })();
-        if result.is_err() {
-            self.disconnect();
-        }
-        result
+        })()
     }
 
     pub fn connected(&self) -> bool {

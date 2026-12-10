@@ -210,6 +210,15 @@ fn press_menu_bar(app: &mut App, window: isize, x: f32, y: f32) -> Result<Option
                 look: crate::appearance::menu_bar(),
             }));
         }
+        if let Some((icons, anchor)) = bar.hidden_icons_at(x, y) {
+            bar.dismiss_island(&gfx)?;
+            return Ok(Some(Outside::HiddenIcons {
+                gfx: gfx.clone(),
+                icons,
+                anchor,
+                look: crate::appearance::menu_bar(),
+            }));
+        }
         bar.click(&gfx, x, y)?;
         Ok(None)
     })?;

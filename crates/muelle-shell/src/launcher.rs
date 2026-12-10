@@ -434,6 +434,74 @@ pub fn toggle_hidden_icons(anchor: (i32, i32)) {
         // The press itself already dismissed it.
         return;
     }
+    open_hidden_icons(anchor, false);
+}
+
+/// Opens Windows' hidden-icons flyout under `anchor` without ever showing
+/// it, so that one of its icons can be clicked through UI Automation: the
+/// menu bar lists those icons in its own panel. `close_hidden_icons_when_idle`
+/// closes it once the click is done with it.
+pub fn open_hidden_icons_unseen(anchor: (i32, i32)) {
+    if open_overflow().is_some() {
+        return;
+    }
+    // A veil left from an earlier opening would keep this one from being
+    // veiled, and the flyout would show.
+    unveil();
+    open_hidden_icons(anchor, true);
+}
+
+/// The hidden-icons flyout, while it is open.
+#[must_use]
+pub fn hidden_icons_window() -> Option<isize> {
+    open_overflow().map(|flyout| flyout.0 as isize)
+}
+
+/// How long an unseen flyout may stay open for an icon's own menu.
+const HIDDEN_ICONS_IDLE: Duration = Duration::from_secs(60);
+/// How long a clicked icon's app has to take the focus, or to show its menu,
+/// before a flyout still in front is taken for unused.
+const HIDDEN_ICONS_GRACE: Duration = Duration::from_millis(600);
+
+/// Closes the unseen flyout once nothing uses it: when the focus is back on
+/// it (an icon's menu was closed) it is dismissed, as Escape would; when an
+/// app takes the focus, Windows closes it itself. Either way it gets its own
+/// look back for the next time it opens.
+pub fn close_hidden_icons_when_idle() {
+    std::thread::spawn(|| {
+        let started = Instant::now();
+        std::thread::sleep(HIDDEN_ICONS_GRACE);
+        // In front twice in a row: not just passing through on its way to
+        // an app's menu.
+        let mut in_front = false;
+        while started.elapsed() < HIDDEN_ICONS_IDLE {
+            let Some(flyout) = open_overflow() else {
+                break;
+            };
+            // SAFETY: Read-only lookup of the window in front.
+            let front = unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) };
+            let now = front == flyout && !OPENING_HIDDEN_ICONS.load(Ordering::Relaxed);
+            if now && in_front {
+                tap(&[VK_ESCAPE]);
+                break;
+            }
+            in_front = now;
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        // Give Windows a moment to hide it before its look comes back.
+        let until = Instant::now() + HIDDEN_ICONS_CLOSE;
+        while open_overflow().is_some() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if open_overflow().is_none() {
+            unveil();
+        }
+    });
+}
+
+/// Opens the flyout under `anchor`. `unseen`: only to click one of its
+/// icons, so it stays invisible instead of fading in.
+fn open_hidden_icons(anchor: (i32, i32), unseen: bool) {
     // Win+B gives the hidden taskbar the focus on purpose: the dock must
     // leave it there until Enter has opened the flyout.
     // Publish the new anchor before Win+B can generate show/location events.
@@ -483,6 +551,7 @@ pub fn toggle_hidden_icons(anchor: (i32, i32)) {
             // Once faded in, the veil is no longer this opening's: closing
             // the flyout veils it again (`veil_closing`), and must stay so.
             if !faded
+                && !unseen
                 && !CLOSING_FLYOUT.load(Ordering::Relaxed)
                 && let Some(at) = appeared
                 && let Some(shown) = at.elapsed().checked_sub(HIDDEN_ICONS_VEIL)
@@ -493,7 +562,9 @@ pub fn toggle_hidden_icons(anchor: (i32, i32)) {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        if !faded {
+        // An unseen flyout keeps its veil until it closes
+        // (`close_hidden_icons_when_idle`).
+        if !faded && !unseen {
             unveil();
         }
         OPENING_HIDDEN_ICONS.store(false, Ordering::Relaxed);

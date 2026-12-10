@@ -457,6 +457,14 @@ pub(crate) enum Outside {
         anchor: POINT,
         look: crate::appearance::Look,
     },
+    /// The menu bar's own panel of the icons Windows hides behind "^".
+    /// `anchor`: the arrow's centre and the bar's bottom, on screen.
+    HiddenIcons {
+        gfx: Gfx,
+        icons: Vec<crate::tray::Icon>,
+        anchor: (i32, i32),
+        look: crate::appearance::Look,
+    },
     QuitDock,
     OpenSettings {
         weather: bool,

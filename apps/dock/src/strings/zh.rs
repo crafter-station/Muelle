@@ -44,6 +44,8 @@ pub(super) const TEXT: Strings = Strings {
     remove_from_dock: "从程序坞中移除",
     shell_operation_failed: "无法启动操作，请稍后重试。",
     keyboard_settings: "语言和键盘设置…",
+
+    tray_settings: "系统托盘图标设置…",
     keyboard: "键盘",
     jump_pinned: "已固定",
     jump_frequent: "常用",

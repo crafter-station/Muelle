@@ -220,6 +220,32 @@ impl MenuBar {
         }
     }
 
+    /// The hidden-icons arrow under `x`, `y` (window pixels): the icons it
+    /// hides, and its centre and the bar's bottom on screen, where their
+    /// panel hangs. `None` without any listed icon: the click then opens
+    /// Windows' own flyout, which knows of icons the registry does not.
+    pub fn hidden_icons_at(&self, x: f32, y: f32) -> Option<(Vec<tray::Icon>, (i32, i32))> {
+        if y < 0.0 || y >= (self.bounds.bottom - self.bounds.top) as f32 {
+            return None;
+        }
+        let (left, right, _) = self.zones.iter().find(|(left, right, action)| {
+            x >= *left && x < *right && matches!(action, Action::HiddenIcons)
+        })?;
+        let icons = self.tray.as_ref()?.snapshot().hidden().to_vec();
+        if icons.is_empty() {
+            return None;
+        }
+        let center = self.bounds.left + ((left + right) * 0.5) as i32;
+        Some((icons, (center, self.bounds.bottom)))
+    }
+
+    /// Clicks the hidden icon `id`, or opens its menu with `context`.
+    pub fn invoke_hidden_tray(&self, id: u64, context: bool, anchor: (i32, i32)) {
+        if let Some(tray) = &self.tray {
+            tray.invoke_hidden(id, context, anchor);
+        }
+    }
+
     pub fn click(&mut self, gfx: &Gfx, x: f32, y: f32) -> Result<()> {
         self.cancel_island_hover();
         self.cancel_panel_close();

@@ -47,6 +47,9 @@ pub(super) struct Record {
     pub guid: Option<GUID>,
     pub uid: Option<u32>,
     pub executable: Option<PathBuf>,
+    /// The tooltip Explorer recorded when the icon first appeared: the name a
+    /// hidden icon is listed by, since it has no live button to read one from.
+    pub tooltip: Option<String>,
 }
 
 struct Key(HKEY);
@@ -161,6 +164,7 @@ pub(super) fn records() -> Vec<Record> {
                     .filter(|g| *g != GUID::zeroed()),
                 uid: number(key.0, w!("UID")),
                 executable: text(key.0, w!("ExecutablePath")).and_then(executable),
+                tooltip: text(key.0, w!("InitialTooltip")).filter(|t| !t.trim().is_empty()),
             });
             if records.len() == 512 {
                 break;

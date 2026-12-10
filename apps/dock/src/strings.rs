@@ -63,6 +63,9 @@ pub struct Strings {
     pub remove_from_dock: &'static str,
     pub shell_operation_failed: &'static str,
     pub keyboard_settings: &'static str,
+
+    /// The hidden-icons panel's last row: Windows' page for tray icons.
+    pub tray_settings: &'static str,
     pub keyboard: &'static str,
     pub jump_pinned: &'static str,
     pub jump_frequent: &'static str,

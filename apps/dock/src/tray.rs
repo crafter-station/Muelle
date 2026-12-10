@@ -34,21 +34,34 @@ pub struct Icon {
     png: Arc<[u8]>,
 }
 #[derive(Clone, Default)]
-pub struct Snapshot(Arc<Vec<Icon>>);
+pub struct Snapshot {
+    shown: Arc<Vec<Icon>>,
+    hidden: Arc<Vec<Icon>>,
+}
 impl Snapshot {
+    /// The promoted icons, drawn in the menu bar.
     pub fn icons(&self) -> &[Icon] {
-        &self.0
+        &self.shown
+    }
+    /// Live icons Windows keeps behind the "^" (not promoted), sorted by name:
+    /// what the menu bar's hidden-icons panel lists.
+    pub fn hidden(&self) -> &[Icon] {
+        &self.hidden
     }
 }
+/// Only the drawn icons decide whether the menu bar redraws; the hidden
+/// ones are read when the panel opens.
 impl PartialEq for Snapshot {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0) || (self.0.is_empty() && other.0.is_empty())
+        Arc::ptr_eq(&self.shown, &other.shown) || (self.shown.is_empty() && other.shown.is_empty())
     }
 }
 
 enum Command {
     Refresh,
     Invoke(u64, bool),
+    /// A hidden icon: `anchor` is where the arrow that listed it hangs from.
+    InvokeHidden(u64, bool, (i32, i32)),
 }
 #[derive(Clone)]
 struct Signal {
@@ -120,11 +133,11 @@ impl Watch {
                                 match receiver
                                     .recv_timeout(until.saturating_duration_since(Instant::now()))
                                 {
-                                    Ok(next @ Command::Invoke(_, _)) => {
+                                    Ok(Command::Refresh) => {}
+                                    Ok(next) => {
                                         command = next;
                                         break;
                                     }
-                                    Ok(Command::Refresh) => {}
                                     Err(_) => break,
                                 }
                             }
@@ -135,6 +148,11 @@ impl Watch {
                         }
                         let records = registry::records();
                         let owners = registry::owners(&records);
+                        if let Command::InvokeHidden(id, context, anchor) = command
+                            && let Some(record) = records.iter().find(|r| r.id == id)
+                        {
+                            invoke_hidden(&mut client, record, &owners, context, anchor);
+                        }
                         let buttons = if records.is_empty() {
                             Vec::new()
                         } else {
@@ -155,7 +173,7 @@ impl Watch {
                             .filter_map(|r| registry::location(r, &owners).map(|rect| (r.id, rect)))
                             .collect();
                         let mut icons = Vec::new();
-                        for record in records {
+                        for record in &records {
                             let Some((_, rect)) = locations.iter().find(|(id, _)| *id == record.id)
                             else {
                                 continue;
@@ -212,14 +230,36 @@ impl Watch {
                         }
                         icons.sort_by_key(|(left, _)| *left);
                         let icons: Vec<_> = icons.into_iter().map(|(_, i)| i).collect();
-                        let changed = icons.len() != old.icons().len()
-                            || icons.iter().zip(old.icons()).any(|(a, b)| {
-                                a.id != b.id || a.name != b.name || !Arc::ptr_eq(&a.image, &b.image)
-                            });
+                        // Without the taskbar's buttons every live icon would
+                        // look hidden: list none until they can be told apart.
+                        let hidden = if client.connected() {
+                            hidden_icons(&records, &locations, &buttons, old.hidden())
+                        } else {
+                            Vec::new()
+                        };
+                        let differs = |new: &[Icon], old: &[Icon]| {
+                            new.len() != old.len()
+                                || new.iter().zip(old).any(|(a, b)| {
+                                    a.id != b.id
+                                        || a.name != b.name
+                                        || !Arc::ptr_eq(&a.image, &b.image)
+                                })
+                        };
+                        let changed = differs(&icons, old.icons());
+                        if (changed || differs(&hidden, old.hidden()))
+                            && let Ok(mut state) = output.lock()
+                        {
+                            *state = Snapshot {
+                                // The same list keeps the bar from redrawing.
+                                shown: if changed {
+                                    Arc::new(icons)
+                                } else {
+                                    old.shown.clone()
+                                },
+                                hidden: Arc::new(hidden),
+                            };
+                        }
                         if changed {
-                            if let Ok(mut state) = output.lock() {
-                                *state = Snapshot(Arc::new(icons));
-                            }
                             let hwnd = window.load(Ordering::Acquire);
                             if hwnd != 0 {
                                 // SAFETY: Target is cleared before Watch drops. Posting
@@ -262,6 +302,107 @@ impl Watch {
     pub fn invoke(&self, id: u64, context: bool) {
         let _ = self.signal.sender.try_send(Command::Invoke(id, context));
     }
+    /// Clicks a hidden icon (see `Snapshot::hidden`), or opens its menu with
+    /// `context`. `anchor` is the arrow's centre and the bottom of the bar.
+    pub fn invoke_hidden(&self, id: u64, context: bool, anchor: (i32, i32)) {
+        let _ = self
+            .signal
+            .sender
+            .try_send(Command::InvokeHidden(id, context, anchor));
+    }
+}
+
+/// Live icons that no taskbar button shows: the ones behind the "^". Each
+/// is listed once, by its recorded tooltip or else its program's name.
+fn hidden_icons(
+    records: &[registry::Record],
+    locations: &[(u64, windows::Win32::Foundation::RECT)],
+    buttons: &[native::Button],
+    old: &[Icon],
+) -> Vec<Icon> {
+    let mut seen = Vec::new();
+    let mut hidden = Vec::new();
+    for record in records {
+        let Some((_, rect)) = locations.iter().find(|(id, _)| *id == record.id) else {
+            continue;
+        };
+        if buttons.iter().any(|b| native::contains(b.rect, *rect)) {
+            continue;
+        }
+        // Explorer can keep several records for one icon (one per program
+        // path, or per update): one live identity, one row.
+        let identity = (record.guid, record.uid, record.executable.clone());
+        if seen.contains(&identity) {
+            continue;
+        }
+        seen.push(identity);
+        let Some(png) = registry::snapshot(record.id) else {
+            continue;
+        };
+        let previous = old
+            .iter()
+            .find(|i| i.id == record.id && i.png.as_ref() == png);
+        let Some(image) = previous
+            .map(|i| i.image.clone())
+            .or_else(|| decode(&png).map(Arc::new))
+        else {
+            continue;
+        };
+        let name = record.tooltip.clone().or_else(|| {
+            record
+                .executable
+                .as_ref()
+                .and_then(|path| path.file_stem())
+                .map(|stem| stem.to_string_lossy().into_owned())
+        });
+        hidden.push(Icon {
+            id: record.id,
+            name: name.unwrap_or_default(),
+            image,
+            png: previous.map_or_else(|| Arc::from(png), |i| i.png.clone()),
+        });
+    }
+    hidden.sort_by_key(|icon| icon.name.to_lowercase());
+    hidden
+}
+
+/// How long a hidden icon's button may take to show up in Windows' flyout.
+const HIDDEN_INVOKE_WAIT: Duration = Duration::from_millis(1500);
+
+/// A hidden icon has a button only inside Windows' own flyout, so that is
+/// opened unseen under the arrow, its button for `record` invoked as a click
+/// on it would, and the flyout closed again once it is no longer used.
+fn invoke_hidden(
+    client: &mut native::Client,
+    record: &registry::Record,
+    owners: &std::collections::HashMap<std::path::PathBuf, Vec<isize>>,
+    context: bool,
+    anchor: (i32, i32),
+) {
+    muelle_shell::launcher::open_hidden_icons_unseen(anchor);
+    let until = Instant::now() + HIDDEN_INVOKE_WAIT;
+    while Instant::now() < until {
+        if let Some(flyout) = muelle_shell::launcher::hidden_icons_window()
+            // Inside the open flyout the icon reports its own place there.
+            && let Some(rect) = registry::location(record, owners)
+            && let Ok(buttons) = client.overflow_buttons(flyout)
+        {
+            let mut matches = buttons.iter().filter(|b| native::contains(b.rect, rect));
+            if let (Some(button), None) = (matches.next(), matches.next()) {
+                if let Err(error) = native::Client::invoke(button, context) {
+                    muelle_shell::log::line(&format!(
+                        "bandeja oculta: acción no disponible ({:?})",
+                        error.code()
+                    ));
+                }
+                muelle_shell::launcher::close_hidden_icons_when_idle();
+                return;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    muelle_shell::log::line("bandeja oculta: el icono no apareció a tiempo");
+    muelle_shell::launcher::close_hidden_icons_when_idle();
 }
 impl Drop for Watch {
     fn drop(&mut self) {
