@@ -6,7 +6,6 @@ pub(super) const TEXT: Strings = Strings {
     jump_recent: "최근 항목",
     jump_tasks: "작업",
     keyboard_settings: "언어 및 키보드 설정…",
-
     tray_settings: "시스템 트레이 아이콘 설정…",
     keyboard: "키보드",
     shell_operation_failed: "작업을 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.",

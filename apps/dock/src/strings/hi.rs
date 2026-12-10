@@ -44,7 +44,6 @@ pub(super) const TEXT: Strings = Strings {
     remove_from_dock: "डॉक से हटाएँ",
     shell_operation_failed: "कार्रवाई शुरू नहीं हो सकी। कुछ देर बाद फिर कोशिश करें।",
     keyboard_settings: "भाषा और कीबोर्ड सेटिंग्स…",
-
     tray_settings: "सिस्टम ट्रे आइकन सेटिंग्स…",
     keyboard: "कीबोर्ड",
     jump_pinned: "पिन किए गए",
