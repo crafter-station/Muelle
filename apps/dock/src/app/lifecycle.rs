@@ -33,8 +33,9 @@ use windows::{
             WindowsAndMessaging::{
                 CreateWindowExW, DispatchMessageW, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE,
                 EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED,
-                EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
-                EVENT_SYSTEM_MOVESIZEEND, FindWindowW, GetMessageW, IDC_ARROW, KillTimer,
+                EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND,
+                EVENT_SYSTEM_MOVESIZESTART, FindWindowW, GetMessageW, IDC_ARROW, KillTimer,
                 LoadCursorW, MSG, PM_REMOVE, PeekMessageW, PostMessageW, RegisterClassW,
                 RegisterShellHookWindow, RegisterWindowMessageW, SetTimer, WINDOW_EX_STYLE,
                 WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WM_QUIT, WNDCLASSW,
@@ -49,12 +50,12 @@ use windows::{
 use crate::{assets::Visuals, drop::DropTarget, gfx::Gfx, strings, thumbnails::Thumbnails};
 
 use super::{
-    APP, APPBAR_CALLBACK, ASSETS_READY, App, BIN_CHANGED, CLOAK_HOOK, CONFIG_CHANGED, DROP_WINDOW,
-    FOREGROUND_HOOK, GUARD_READY_WAIT, HOVER_OMEGA, LAST_FRONT, LAUNCH_BOUNCE_LIMIT, LOCATION_HOOK,
-    MAIN_WINDOW, MAX_SNAPSHOTS, MENU_BAR_START, MINIMIZE_HOOK, MOVESIZE_HOOK, Outside,
-    PINS_CHANGED, PreviewOrder, SHELL_HOOK, SHOW_HOOK, SYNC_DELAY_MS, SYNC_TIMER, TASKBAR_CREATED,
-    TASKBAR_DELAY_MS, TASKBAR_MAX_ATTEMPTS, TASKBAR_PREFS_CHANGED, TASKBAR_TAKEN, TASKBAR_TIMER,
-    UPDATE_AFTER_START, UPDATE_EVERY, UPDATE_RETRY, UPDATE_TIMER, WINDOW_CLASS,
+    APP, APPBAR_CALLBACK, ASSETS_READY, App, BIN_CHANGED, CAPTURE_HOOK, CLOAK_HOOK, CONFIG_CHANGED,
+    DROP_WINDOW, FOREGROUND_HOOK, GUARD_READY_WAIT, HOVER_OMEGA, LAST_FRONT, LAUNCH_BOUNCE_LIMIT,
+    LOCATION_HOOK, MAIN_WINDOW, MAX_SNAPSHOTS, MENU_BAR_START, MINIMIZE_HOOK, MOVESIZE_HOOK,
+    Outside, PINS_CHANGED, PreviewOrder, SHELL_HOOK, SHOW_HOOK, SYNC_DELAY_MS, SYNC_TIMER,
+    TASKBAR_CREATED, TASKBAR_DELAY_MS, TASKBAR_MAX_ATTEMPTS, TASKBAR_PREFS_CHANGED, TASKBAR_TAKEN,
+    TASKBAR_TIMER, UPDATE_AFTER_START, UPDATE_EVERY, UPDATE_RETRY, UPDATE_TIMER, WINDOW_CLASS,
     events::{on_win_event, wndproc},
     feedback::query_bin_in_background,
     millis,
@@ -101,19 +102,30 @@ pub(super) fn is_animating() -> bool {
     APP.with_borrow(|app| app.as_ref().is_some_and(App::is_animating))
 }
 
+fn genie_enabled() -> bool {
+    APP.with_borrow(|app| app.as_ref().is_some_and(|app| app.config.genie))
+}
+
 /// Main loop. Sleeps while idle (0% CPU) and advances one frame per display
 /// refresh while an animation is running.
 ///
 /// Outside animations, the thread uses EcoQoS because remaining work (window
-/// tracking and recomposition) is not time-sensitive.
+/// tracking and recomposition) is not time-sensitive — except when Genie is
+/// enabled, where `EVENT_SYSTEM_MINIMIZESTART` must wake immediately on a
+/// performance core to cover the vanishing window before the next refresh.
 pub(super) fn message_loop() {
     let mut msg = MSG::default();
+    let mut was_efficiency = None;
     let mut was_animating = None;
     unsafe {
         loop {
             let animating = is_animating();
+            let efficiency = !animating && !genie_enabled();
+            if was_efficiency != Some(efficiency) {
+                power::set_thread_efficiency(efficiency);
+                was_efficiency = Some(efficiency);
+            }
             if was_animating != Some(animating) {
-                power::set_thread_efficiency(!animating);
                 if was_animating == Some(true) {
                     with_app("recorte de memoria", |app| {
                         app.schedule_trim();
@@ -408,7 +420,7 @@ pub fn run() -> Result<()> {
         );
         LOCATION_HOOK.store(location_hook.0 as isize, Ordering::Relaxed);
         let movesize_hook = SetWinEventHook(
-            EVENT_SYSTEM_MOVESIZEEND,
+            EVENT_SYSTEM_MOVESIZESTART,
             EVENT_SYSTEM_MOVESIZEEND,
             None,
             Some(on_win_event),
@@ -417,6 +429,16 @@ pub fn run() -> Result<()> {
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
         MOVESIZE_HOOK.store(movesize_hook.0 as isize, Ordering::Relaxed);
+        let capture_hook = SetWinEventHook(
+            EVENT_SYSTEM_CAPTURESTART,
+            EVENT_SYSTEM_CAPTUREEND,
+            None,
+            Some(on_win_event),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
+        CAPTURE_HOOK.store(capture_hook.0 as isize, Ordering::Relaxed);
         // The hidden-icons flyout as soon as Windows creates or shows it,
         // before it draws at the bottom of the screen (see
         // `launcher::follow_hidden_icons`). The range includes
@@ -455,6 +477,8 @@ pub fn run() -> Result<()> {
         startup.elapsed().as_millis()
     ));
     message_loop();
+    crate::flight::clear_prepared_stand();
+    muelle_shell::screen::release_capture_cache();
     // The taskbar's overlay calls go back to Explorer.
     crate::overlays::stop();
     // SAFETY: The drop target was registered on this window in this thread.
@@ -468,6 +492,7 @@ pub fn run() -> Result<()> {
             &FOREGROUND_HOOK,
             &LOCATION_HOOK,
             &MOVESIZE_HOOK,
+            &CAPTURE_HOOK,
             &SHOW_HOOK,
         ] {
             let _ = UnhookWinEvent(HWINEVENTHOOK(hook.load(Ordering::Relaxed) as *mut _));
@@ -576,6 +601,9 @@ impl App {
             going
         });
         if self.flights.len() != flying {
+            if self.flights.is_empty() {
+                self.prepare_flight_stand(tracker::foreground_window());
+            }
             // Confirm the windows really are minimized, or restored.
             // SAFETY: Timer on our own window.
             unsafe { SetTimer(Some(self.input), SYNC_TIMER, SYNC_DELAY_MS, None) };

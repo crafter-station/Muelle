@@ -204,9 +204,12 @@ impl App {
         // The dock and the menu bar key their looks on it: `refresh` redraws both.
         crate::appearance::set(config.appearance);
         crate::appearance::set_menu_bar(config.menu_bar_appearance);
+        let was_genie = self.config.genie;
         if !config.genie {
             self.restore_transitions();
             self.snapshots.clear();
+            crate::flight::clear_prepared_stand();
+            muelle_shell::screen::release_capture_cache();
         }
         let hiding_changed = config.auto_hide != self.config.auto_hide
             || config.smart_hide != self.config.smart_hide;
@@ -246,6 +249,11 @@ impl App {
         self.apply_menu_bar_setting();
         self.update_menu_bar_app()?;
         self.calm_windows();
+        if was_genie && !self.config.genie {
+            self.schedule_trim();
+        } else if !was_genie && self.config.genie {
+            self.prepare_flight_stand(tracker::foreground_window());
+        }
         self.refresh()?;
         if appearance_changed {
             self.refresh_backdrops()?;

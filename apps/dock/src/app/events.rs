@@ -12,14 +12,16 @@ use windows::Win32::{
         Input::KeyboardAndMouse::GetCapture,
         WindowsAndMessaging::{
             DefWindowProcW, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_LOCATIONCHANGE,
-            EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, HMENU,
-            KillTimer, MA_ACTIVATE, MA_NOACTIVATE, OBJID_WINDOW, PostMessageW, PostQuitMessage,
-            SPI_SETDESKWALLPAPER, SetTimer, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE,
-            WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_INITMENUPOPUP, WM_LBUTTONDOWN,
-            WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-            WM_RBUTTONUP, WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER, WM_WTSSESSION_CHANGE,
-            WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
+            EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_CAPTUREEND,
+            EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
+            EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART,
+            GA_ROOT, GetAncestor, GetCursorPos, HMENU, KillTimer, MA_ACTIVATE, MA_NOACTIVATE,
+            OBJID_WINDOW, PostMessageW, PostQuitMessage, SPI_SETDESKWALLPAPER, SetTimer,
+            WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
+            WM_DWMCOLORIZATIONCOLORCHANGED, WM_INITMENUPOPUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
+            WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONUP,
+            WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK,
+            WTS_SESSION_UNLOCK,
         },
     },
 };
@@ -34,11 +36,11 @@ use super::{
     HSHELL_FLASH, HSHELL_LANGUAGE, HSHELL_REDRAW, HSHELL_RUDEAPPACTIVATED, HSHELL_WINDOWACTIVATED,
     HSHELL_WINDOWCREATED, HSHELL_WINDOWDESTROYED, LAST_FRONT, LEAVE_TIMER, MASCOT_TIMER,
     MENU_BAR_START, Outside, PBT_APMPOWERSTATUSCHANGE, PBT_APMRESUMEAUTOMATIC,
-    PBT_POWERSETTINGCHANGE, PINS_CHANGED, PINS_DELAY_MS, PINS_TIMER, PREVIEW_TIMER,
-    REFRESH_DELAY_MS, REFRESH_TIMER, SHELL_HOOK, SPI_SETWORKAREA, SPRING_TIMER, SWITCHER_TIMER,
-    SYNC_DELAY_MS, SYNC_TIMER, TASKBAR_CREATED, TASKBAR_DELAY_MS, TASKBAR_PREFS_CHANGED,
-    TASKBAR_TAKEN, TASKBAR_TIMER, TRIM_TIMER, UPDATE_TIMER, WELCOME_TIMER, WM_MOUSELEAVE,
-    WM_POWERBROADCAST, app_busy,
+    PBT_POWERSETTINGCHANGE, PINS_CHANGED, PINS_DELAY_MS, PINS_TIMER, PRE_MINIMIZE_ARM_TIMER,
+    PREVIEW_TIMER, REFRESH_DELAY_MS, REFRESH_TIMER, SHELL_HOOK, SPI_SETWORKAREA, SPRING_TIMER,
+    SWITCHER_TIMER, SYNC_DELAY_MS, SYNC_TIMER, TASKBAR_CREATED, TASKBAR_DELAY_MS,
+    TASKBAR_PREFS_CHANGED, TASKBAR_TAKEN, TASKBAR_TIMER, TRIM_TIMER, UPDATE_TIMER, WELCOME_TIMER,
+    WM_MOUSELEAVE, WM_POWERBROADCAST, app_busy,
     feedback::query_bin_in_background,
     lifecycle::{is_tracked, main_window},
     with_app, with_app_then,
@@ -79,6 +81,31 @@ pub(super) unsafe extern "system" fn on_win_event(
     }
     if event == EVENT_SYSTEM_MINIMIZESTART {
         with_app("minimizar", |app| app.on_minimize_start(hwnd.0 as isize));
+    } else if event == EVENT_SYSTEM_CAPTURESTART {
+        if app_busy() {
+            return;
+        }
+        // SAFETY: Read-only root ancestor and cursor queries run before borrowing `APP`
+        // so any `SendMessageTimeoutW(WM_NCHITTEST)` inside `minimize_button_at` never
+        // causes re-entrant `EVENT_SYSTEM_MINIMIZESTART` / `FOREGROUND` events to drop.
+        let root = unsafe { GetAncestor(hwnd, GA_ROOT) }.0 as isize;
+        let root = if root != 0 { root } else { hwnd.0 as isize };
+        if crate::flight::is_prepared_stand_source(root) {
+            let mut pt = POINT::default();
+            if unsafe { GetCursorPos(&mut pt) }.is_ok()
+                && tracker::minimize_button_at(HWND(root as *mut _), pt)
+            {
+                with_app("preparar minimizar", |app| {
+                    app.on_capture_start(root);
+                    Ok(())
+                });
+            }
+        }
+    } else if event == EVENT_SYSTEM_CAPTUREEND {
+        if crate::flight::prepared_stand_is_armed() {
+            // SAFETY: Coalesces on our own UI window so an aborted click disarms cleanly.
+            unsafe { SetTimer(Some(main_window()), PRE_MINIMIZE_ARM_TIMER, 150, None) };
+        }
     } else if event == EVENT_SYSTEM_MINIMIZEEND {
         // Restored from outside the dock (Alt+Tab, the app itself): no shell
         // hook reports it, and a window the dock still thought minimized kept
@@ -100,6 +127,9 @@ pub(super) unsafe extern "system" fn on_win_event(
         }
     } else if event == EVENT_OBJECT_LOCATIONCHANGE {
         if child == 0 {
+            if crate::flight::is_prepared_stand_source(hwnd.0 as isize) {
+                crate::flight::sync_prepared_stand_location(hwnd.0 as isize);
+            }
             launcher::follow_hidden_icons(hwnd);
             launcher::follow_panel(hwnd);
             launcher::hide_hidden_icons_tooltip(hwnd);
@@ -133,7 +163,16 @@ pub(super) unsafe extern "system" fn on_win_event(
             launcher::follow_panel(hwnd);
             launcher::hide_hidden_icons_tooltip(hwnd);
         }
+    } else if event == EVENT_SYSTEM_MOVESIZESTART {
+        with_app("preparar redimensionado de ventana", |app| {
+            app.on_move_size_start(hwnd.0 as isize);
+            Ok(())
+        });
     } else if event == EVENT_SYSTEM_MOVESIZEEND {
+        with_app("actualizar vista previa de Genie", |app| {
+            app.on_move_size_end(hwnd.0 as isize);
+            Ok(())
+        });
         if app_busy() {
             super::display_apps::defer_display_app(hwnd.0 as isize);
         } else {
@@ -148,6 +187,10 @@ pub(super) unsafe extern "system" fn on_win_event(
         // SAFETY: A timer on our own window.
         unsafe { SetTimer(Some(main_window()), FULLSCREEN_TIMER, SYNC_DELAY_MS, None) };
     } else if event == EVENT_OBJECT_CLOAKED || event == EVENT_OBJECT_UNCLOAKED {
+        if event == EVENT_OBJECT_CLOAKED && crate::flight::is_prepared_stand_source(hwnd.0 as isize)
+        {
+            crate::flight::clear_prepared_stand_for(hwnd.0 as isize);
+        }
         // Shows the windows of the virtual desktop in front, as the Windows
         // taskbar does. A desktop switch cloaks many windows at once; the
         // timer turns the burst into one re-read.
@@ -881,6 +924,16 @@ pub(super) unsafe extern "system" fn wndproc(
             }
             with_app("recorte de memoria", |app| {
                 app.trim_if_idle();
+                Ok(())
+            });
+        }
+        WM_TIMER if w.0 == PRE_MINIMIZE_ARM_TIMER => {
+            // SAFETY: This UI thread owns the disarm timer.
+            unsafe {
+                let _ = KillTimer(Some(hwnd), PRE_MINIMIZE_ARM_TIMER);
+            }
+            with_app("liberar vista previa de minimizar", |app| {
+                app.on_pre_minimize_disarm_tick();
                 Ok(())
             });
         }

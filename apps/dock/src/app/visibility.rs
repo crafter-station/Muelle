@@ -648,6 +648,11 @@ impl App {
             }
         }
         self.update_smart_hiding()?;
+        // SAFETY: Read-only primary mouse button state query.
+        let dragging = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) < 0 };
+        if !dragging && !crate::flight::prepared_stand_in_move_size(front) {
+            self.prepare_flight_stand(front);
+        }
         // Updating an app name can fail transiently; it must never prevent
         // the dock or bar from returning after full-screen mode.
         if let Err(error) = self.update_menu_bar_app() {

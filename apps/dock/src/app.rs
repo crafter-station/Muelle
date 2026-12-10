@@ -248,6 +248,7 @@ const COMPANION_TIMER: usize = 20;
 const WEATHER_TIMER: usize = 21;
 /// The Dock's clock, on the next minute.
 const CLOCK_TIMER: usize = 23;
+const PRE_MINIMIZE_ARM_TIMER: usize = 24;
 const BACKDROP_STARTUP_TIMER: usize = 22;
 const EDGE_TIMER: usize = 15;
 /// The charger act at most this often, however many times it is plugged.
@@ -349,6 +350,7 @@ static FOREGROUND_HOOK: AtomicIsize = AtomicIsize::new(0);
 static LOCATION_HOOK: AtomicIsize = AtomicIsize::new(0);
 static MOVESIZE_HOOK: AtomicIsize = AtomicIsize::new(0);
 static SHOW_HOOK: AtomicIsize = AtomicIsize::new(0);
+static CAPTURE_HOOK: AtomicIsize = AtomicIsize::new(0);
 /// The window in front before the Alt+Tab switcher opened.
 static LAST_FRONT: AtomicIsize = AtomicIsize::new(0);
 

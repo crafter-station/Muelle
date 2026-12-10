@@ -13,18 +13,23 @@ use windows::Win32::{
     Foundation::{HWND, POINT, RECT},
     UI::{
         Input::KeyboardAndMouse::{
-            GetAsyncKeyState, VIRTUAL_KEY, VK_DOWN, VK_END, VK_HOME, VK_LEFT, VK_LWIN, VK_MENU,
-            VK_RIGHT, VK_RWIN, VK_SHIFT, VK_TAB, VK_UP,
+            GetAsyncKeyState, VIRTUAL_KEY, VK_DOWN, VK_END, VK_HOME, VK_LBUTTON, VK_LEFT, VK_LWIN,
+            VK_MENU, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_TAB, VK_UP,
         },
-        WindowsAndMessaging::{KillTimer, SetTimer},
+        WindowsAndMessaging::{GW_HWNDNEXT, GetWindow, KillTimer, SetTimer},
     },
 };
 
-use crate::flight::{Flight, Placement as FlightPlacement};
+use crate::flight::{
+    Flight, Placement as FlightPlacement, arm_prepared_stand_topmost, clear_prepared_stand,
+    clear_prepared_stand_for, disarm_prepared_stand, hide_prepared_stand, is_window_minimized,
+    prepare_stand, prepared_stand_is_armed, prepared_stand_source,
+};
 
 use super::{
-    App, Bounce, EXTERNAL_LAUNCH_HOPS, HIDE_TIMER, LAST_FRONT, MAX_PENDING_CREATED, Outside, Role,
-    SWITCHER_APPEAR, SWITCHER_ECHO, SWITCHER_POLL_MS, SWITCHER_TIMER, SwitcherFollow,
+    App, Bounce, EXTERNAL_LAUNCH_HOPS, HIDE_TIMER, LAST_FRONT, MAX_PENDING_CREATED, Outside,
+    PRE_MINIMIZE_ARM_TIMER, Role, SWITCHER_APPEAR, SWITCHER_ECHO, SWITCHER_POLL_MS, SWITCHER_TIMER,
+    SwitcherFollow,
     feedback::active_attention_window,
     preferences::{explorer_id, save_settings},
     window_id,
@@ -198,6 +203,26 @@ struct FlightTarget {
     behind: Option<HWND>,
 }
 
+fn lowest_z_order(a: Option<HWND>, b: Option<HWND>) -> Option<HWND> {
+    match (a, b) {
+        (Some(first), Some(second)) if first != second => {
+            let mut cur = first;
+            for _ in 0..128 {
+                // SAFETY: Read-only z-order walk between live windows.
+                let Ok(next) = (unsafe { GetWindow(cur, GW_HWNDNEXT) }) else {
+                    break;
+                };
+                if next == second {
+                    return Some(second);
+                }
+                cur = next;
+            }
+            Some(first)
+        }
+        (first, second) => first.or(second),
+    }
+}
+
 impl App {
     fn stage_slot_for(
         stage: &super::Stage,
@@ -229,18 +254,24 @@ impl App {
         }
     }
 
+    fn menubar_hwnd_for(&self, screen: RECT) -> Option<HWND> {
+        self.menubar.as_ref().and_then(|bar| bar.window_on(screen))
+    }
+
     fn flight_behind_for(&self, screen: RECT, allow_over_thumbnails: bool) -> Option<HWND> {
-        if self
+        let dock = if self
             .stage
             .as_ref()
             .is_some_and(|stage| stage.key.screen == screen)
         {
-            return (!(allow_over_thumbnails && self.config.show_minimized)).then_some(self.visual);
-        }
-        self.dock_mirrors
-            .iter()
-            .find(|mirror| mirror.screen == screen)
-            .map(|mirror| mirror.visual)
+            (!(allow_over_thumbnails && self.config.show_minimized)).then_some(self.visual)
+        } else {
+            self.dock_mirrors
+                .iter()
+                .find(|mirror| mirror.screen == screen)
+                .map(|mirror| mirror.visual)
+        };
+        lowest_z_order(dock, self.menubar_hwnd_for(screen))
     }
 
     fn screen_is_fullscreen(&self, screen: RECT) -> bool {
@@ -261,6 +292,7 @@ impl App {
     /// minimized window flies on `screen`, plus the Dock window it should pass
     /// behind (if a Dock lives on `screen`).
     fn flight_target(&self, screen: RECT, hwnd: isize, aspect: f32) -> Option<FlightTarget> {
+        let bar = self.menubar_hwnd_for(screen);
         if let Some(stage) = self
             .stage
             .as_ref()
@@ -268,8 +300,11 @@ impl App {
         {
             let id = self.flight_app_id(hwnd, true)?;
             let slot = Self::stage_slot_for(stage, &self.entries, &id, aspect)?;
-            let behind = (!self.config.show_minimized).then_some(self.visual);
-            return Some(FlightTarget { slot, behind });
+            let dock = (!self.config.show_minimized).then_some(self.visual);
+            return Some(FlightTarget {
+                slot,
+                behind: lowest_z_order(dock, bar),
+            });
         }
         if let Some(mirror) = self.dock_mirrors.iter().find(|m| m.screen == screen)
             && let Some(stage) = &mirror.stage
@@ -278,7 +313,7 @@ impl App {
         {
             return Some(FlightTarget {
                 slot,
-                behind: Some(mirror.visual),
+                behind: lowest_z_order(Some(mirror.visual), bar),
             });
         }
         let scale = monitor_at(rect_center(screen)).map_or_else(
@@ -288,16 +323,22 @@ impl App {
         let icon_px = self.config.icon_size as f32 * scale;
         Some(FlightTarget {
             slot: edge_fallback_slot(screen, self.position(), icon_px, aspect),
-            behind: None,
+            behind: bar,
         })
     }
 
     /// A window starts minimizing: put it in the dock right away and fly it there.
     pub(super) fn on_minimize_start(&mut self, hwnd: isize) -> Result<()> {
+        // SAFETY: Our own UI window owns this timer.
+        unsafe {
+            let _ = KillTimer(Some(self.input), PRE_MINIMIZE_ARM_TIMER);
+        }
         if self.minimized.contains(&hwnd) || !self.windows.iter().any(|window| window.hwnd == hwnd)
         {
             return Ok(());
         }
+        // Leave EcoQoS before raising the stand-in so minimize handling isn't throttled on E-cores.
+        muelle_shell::power::set_thread_efficiency(false);
         // The window has already vanished (its system transition is off):
         // the stand-in goes up before anything else, or the desktop shows.
         self.show_stand_ins(&[hwnd]);
@@ -311,6 +352,12 @@ impl App {
         Ok(())
     }
 
+    /// Starts the minimize genie before `ShowWindowAsync(SW_MINIMIZE)` runs on
+    /// a Dock icon click so the stand-in already covers the window first.
+    pub(super) fn pre_minimize_from_dock(&mut self, hwnd: isize) -> Result<()> {
+        self.on_minimize_start(hwnd)
+    }
+
     /// Live thumbnails exist only for minimized windows shown in the dock:
     /// none while they hide in their app's icon, so DWM draws nothing extra.
     pub(super) fn sync_thumbnails(&mut self) {
@@ -320,6 +367,101 @@ impl App {
             &[]
         };
         self.thumbnails.sync(shown);
+    }
+
+    /// Builds the DWM stand-in while the foreground window is still visible.
+    /// The minimize WinEvent is delivered out of context, after Windows has
+    /// already hidden the source window, so doing this work ahead of time is
+    /// the only way to remove the desktop-colored gap between the two frames.
+    pub(super) fn prepare_flight_stand(&self, hwnd: isize) {
+        if !self.config.genie || !animations_enabled() || !self.flights.is_empty() {
+            clear_prepared_stand();
+            return;
+        }
+        if prepared_stand_is_armed() {
+            return;
+        }
+        let Some(window) = self
+            .windows
+            .iter()
+            .find(|window| window.hwnd == hwnd && !window.minimized)
+        else {
+            clear_prepared_stand();
+            return;
+        };
+        let Some((from, maximized)) = tracker::screen_rect(hwnd) else {
+            clear_prepared_stand();
+            return;
+        };
+        let Some(screen) = window_screen(window.hwnd)
+            .filter(|&screen| rect_intersects(from, screen))
+            .or_else(|| monitor_at(rect_center(from)).map(|monitor| monitor.screen))
+        else {
+            clear_prepared_stand();
+            return;
+        };
+        if self.screen_is_fullscreen(screen) {
+            clear_prepared_stand();
+            return;
+        }
+        prepare_stand(hwnd, from, screen, maximized);
+    }
+
+    pub(super) fn on_capture_start(&mut self, root_hwnd: isize) {
+        if !self.config.genie
+            || !animations_enabled()
+            || !self.flights.is_empty()
+            || !crate::flight::is_prepared_stand_source(root_hwnd)
+        {
+            return;
+        }
+        let Some((from, _)) = tracker::screen_rect(root_hwnd) else {
+            return;
+        };
+        let Some(screen) = window_screen(root_hwnd)
+            .filter(|&screen| rect_intersects(from, screen))
+            .or_else(|| monitor_at(rect_center(from)).map(|monitor| monitor.screen))
+        else {
+            return;
+        };
+        if self.screen_is_fullscreen(screen) {
+            return;
+        }
+        let behind = self.flight_behind_for(screen, false);
+        if arm_prepared_stand_topmost(root_hwnd, from, behind) {
+            // SAFETY: Read-only primary mouse button state query and UI-owned timer.
+            let timeout_ms = if unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) < 0 } {
+                2_000
+            } else {
+                180
+            };
+            unsafe { SetTimer(Some(self.input), PRE_MINIMIZE_ARM_TIMER, timeout_ms, None) };
+        }
+    }
+
+    pub(super) fn on_pre_minimize_disarm_tick(&mut self) {
+        if !prepared_stand_is_armed() {
+            return;
+        }
+        // SAFETY: Read-only primary mouse button state query.
+        if unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) < 0 } {
+            // SAFETY: Keep polling lightly only while the mouse button stays held.
+            unsafe { SetTimer(Some(self.input), PRE_MINIMIZE_ARM_TIMER, 250, None) };
+            return;
+        }
+        disarm_prepared_stand();
+    }
+
+    pub(super) fn on_move_size_start(&mut self, hwnd: isize) {
+        hide_prepared_stand(hwnd);
+    }
+
+    pub(super) fn on_move_size_end(&mut self, hwnd: isize) {
+        if hwnd != tracker::foreground_window() {
+            return;
+        }
+        self.remember_rect(hwnd);
+        self.prepare_flight_stand(hwnd);
     }
 
     /// Turns off the system's transitions for every tracked window. Windows
@@ -370,8 +512,14 @@ impl App {
     /// restore. `false` if the genie does not apply and the caller must
     /// restore it directly.
     pub(super) fn start_restore_flight(&mut self, windows: &[isize]) -> bool {
-        if !self.config.genie || !animations_enabled() || !self.flights.is_empty() {
+        if !self.config.genie
+            || !animations_enabled()
+            || self.flights.iter().any(|flight| !flight.is_settling())
+        {
             return false;
+        }
+        if !self.flights.is_empty() {
+            self.flights.clear();
         }
         // Activation restores a window only when all of them are minimized,
         // and then only the first.
@@ -404,6 +552,7 @@ impl App {
             }
             let FlightTarget { slot, behind } =
                 self.flight_target(screen, hwnd, snapshot.aspect())?;
+            clear_prepared_stand();
             Flight::restore(
                 &self.gfx,
                 hwnd,
@@ -461,7 +610,10 @@ impl App {
         // Respect "Animation effects" being turned off in Windows settings.
         // One genie at a time: minimizing everything at once (Win+D) would
         // otherwise take a screen snapshot per window.
-        if !self.config.genie || !animations_enabled() || !self.flights.is_empty() {
+        if !self.config.genie
+            || !animations_enabled()
+            || self.flights.iter().any(|flight| !flight.is_settling())
+        {
             return;
         }
         let Some(primary_screen) = self.stage.as_ref().map(|stage| stage.key.screen) else {
@@ -472,12 +624,13 @@ impl App {
             let Some((from, frame)) = tracker::rect_before_minimize(hwnd, last_seen) else {
                 continue;
             };
-            let screen = resolve_flight_screen(
-                window_screen(hwnd),
-                monitor_at(rect_center(frame)).map(|monitor| monitor.screen),
-                frame,
-                primary_screen,
-            );
+            let by_window = window_screen(hwnd);
+            let by_rect = if by_window.is_some_and(|screen| rect_intersects(frame, screen)) {
+                None
+            } else {
+                monitor_at(rect_center(frame)).map(|monitor| monitor.screen)
+            };
+            let screen = resolve_flight_screen(by_window, by_rect, frame, primary_screen);
             if self.screen_is_fullscreen(screen) {
                 continue;
             }
@@ -494,6 +647,7 @@ impl App {
                 },
                 self.config.genie_speed.seconds(),
             ) {
+                self.flights.retain(|existing| !existing.is_settling());
                 self.flights.push(flight);
                 self.last_frame = Instant::now();
                 break;
@@ -525,6 +679,7 @@ impl App {
         self.close_preview();
         self.close_group_view();
         self.flights.clear();
+        clear_prepared_stand();
         self.switch_started = Instant::now();
         // SAFETY: Timers on our own window.
         unsafe {
@@ -763,6 +918,7 @@ impl App {
     }
 
     pub(super) fn note_window_destroyed(&mut self, hwnd: isize) {
+        clear_prepared_stand_for(hwnd);
         if !self.pending_created.is_empty() {
             self.pending_created.retain(|&pending| pending != hwnd);
         }
@@ -868,6 +1024,12 @@ impl App {
         }
         // A foreground-window change may mean an app entered or exited full-screen mode.
         self.update_fullscreen()?;
+        let front = tracker::foreground_window();
+        // SAFETY: Read-only primary mouse button state query.
+        let dragging = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) < 0 };
+        if !dragging && !crate::flight::prepared_stand_in_move_size(front) {
+            self.prepare_flight_stand(front);
+        }
         // Bounce externally launched apps only when the dock is visible and
         // actually displays their icon, so we never spin frames off-screen.
         if !external_bounces.is_empty() && !self.fullscreen && self.slide.target < 1.0 {
@@ -885,6 +1047,16 @@ impl App {
     pub(super) fn on_foreground_changed(&mut self) -> Result<()> {
         self.close_preview();
         let foreground = tracker::foreground_window();
+        // Windows can deliver foreground activation for the next window before
+        // `EVENT_SYSTEM_MINIMIZESTART` for the one that just minimized. Catch
+        // that handoff before `read_windows()` or `prepare_flight_stand` tears
+        // down the preheated stand-in.
+        if let Some(prev) = prepared_stand_source()
+            && prev != foreground
+            && is_window_minimized(prev)
+        {
+            self.on_minimize_start(prev)?;
+        }
         let identity_changed = self.tracker.refresh_browser(foreground);
         self.flights.retain(|flight| flight.is_current(foreground));
         if identity_changed {
@@ -898,8 +1070,10 @@ impl App {
         let attention_changed = self.read_windows();
         #[cfg(feature = "recover-browser-z-order")]
         tracker::recover_browser_z_order(&self.windows, foreground);
+        self.remember_rect(foreground);
         self.follow_focus();
         self.update_fullscreen()?;
+        self.prepare_flight_stand(foreground);
         if attention_changed {
             self.sync_badge_visuals()?;
             self.render()?;

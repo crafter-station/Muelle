@@ -593,7 +593,9 @@ impl App {
                 crate::recovery::graphics_error(&error);
                 muelle_shell::log::line(&format!("liberación gráfica del clima: {error:#}"));
             }
-            power::trim_memory();
+            if !self.config.genie {
+                power::trim_memory();
+            }
         }
     }
 

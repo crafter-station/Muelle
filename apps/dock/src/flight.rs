@@ -55,8 +55,8 @@ mod sharp;
 
 use std::{
     sync::{
-        Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicIsize, Ordering},
         mpsc::{Receiver, TryRecvError, channel},
     },
     thread,
@@ -76,18 +76,25 @@ use windows::{
         SpriteVisual,
     },
     Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{COLORREF, CloseHandle, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Dwm::{
             DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY, DWM_TNP_RECTDESTINATION,
-            DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE, DwmQueryThumbnailSourceSize,
+            DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE, DwmFlush, DwmQueryThumbnailSourceSize,
             DwmRegisterThumbnail, DwmUnregisterThumbnail, DwmUpdateThumbnailProperties,
         },
-        System::{LibraryLoader::GetModuleHandleW, WinRT::Composition::ICompositorDesktopInterop},
+        System::{
+            LibraryLoader::GetModuleHandleW,
+            Threading::{OpenProcess, PROCESS_TERMINATE},
+            WinRT::Composition::ICompositorDesktopInterop,
+        },
         UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, RegisterClassW,
-            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, WNDCLASSW,
-            WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-            WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+            CreateWindowExW, DefWindowProcW, DestroyWindow, GWL_EXSTYLE,
+            GetLayeredWindowAttributes, GetWindowLongW, GetWindowThreadProcessId, HWND_NOTOPMOST,
+            HWND_TOPMOST, IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
+            LWA_COLORKEY, RegisterClassW, SW_HIDE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSW, WS_EX_LAYERED,
+            WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+            WS_EX_TRANSPARENT, WS_POPUP,
         },
     },
     core::{HSTRING, Interface, h, w},
@@ -108,8 +115,11 @@ const KEYFRAMES: u32 = 30;
 const OVERLAP_ROWS: f32 = 1.0;
 /// Frames a minimize waits to learn its dock slot before giving up.
 const FRAMES_TO_AIM: u32 = 2;
-/// Frames the strips and the stand-in overlap before the stand-in goes.
-const HANDOVER_FRAMES: u32 = 2;
+/// Frames and minimum duration stationary strips overlap the stand-in before
+/// dropping the DWM thumbnail and launching the genie (so 1440p WARP composition
+/// commits land even on high-refresh-rate displays).
+const HANDOVER_FRAMES: u32 = 3;
+const HANDOVER_MIN: Duration = Duration::from_millis(45);
 /// The dock's own thumbnail fades in over the last part of the animation.
 const LANDING_START: f32 = 0.8;
 /// How long the last frame of a restore stays up, so the real window has
@@ -118,7 +128,7 @@ const LANDING_START: f32 = 0.8;
 /// with 120 ms here that blank frame showed between the genie and the window
 /// (issue #120). That frame is the window's full-resolution copy (see
 /// `sharp`), not the reduced one the strips fly (issue #138).
-const SETTLE: Duration = Duration::from_millis(250);
+const SETTLE: Duration = Duration::from_millis(320);
 /// Abandon a stalled screen copy instead of keeping its overlay and frame loop alive.
 const CAPTURE_TIMEOUT: Duration = Duration::from_millis(750);
 const FLIGHT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -162,6 +172,183 @@ impl CapturePermit {
 impl Drop for CapturePermit {
     fn drop(&mut self) {
         CAPTURE_BUSY.store(false, Ordering::Release);
+    }
+}
+
+struct PreparedStand {
+    source: isize,
+    source_rect: RECT,
+    shown: RECT,
+    screen: RECT,
+    maximized: bool,
+    visible: bool,
+    armed_topmost: bool,
+    in_move_size: bool,
+    stand: isize,
+    thumbnail: isize,
+}
+
+static PREPARED_STAND: OnceLock<Mutex<Option<PreparedStand>>> = OnceLock::new();
+static PREPARED_SOURCE: AtomicIsize = AtomicIsize::new(0);
+static PREPARED_ARMED: AtomicBool = AtomicBool::new(false);
+
+#[must_use]
+pub fn prepared_stand_source() -> Option<isize> {
+    let source = PREPARED_SOURCE.load(Ordering::Acquire);
+    (source != 0).then_some(source)
+}
+
+#[must_use]
+pub fn prepared_stand_is_armed() -> bool {
+    PREPARED_ARMED.load(Ordering::Acquire)
+}
+
+#[must_use]
+pub fn is_prepared_stand_source(hwnd: isize) -> bool {
+    hwnd != 0 && PREPARED_SOURCE.load(Ordering::Acquire) == hwnd
+}
+
+#[must_use]
+pub fn is_window_minimized(hwnd: isize) -> bool {
+    // SAFETY: Read-only window state query.
+    hwnd != 0 && unsafe { IsIconic(HWND(hwnd as *mut _)).as_bool() }
+}
+
+#[must_use]
+pub fn prepared_stand_in_move_size(hwnd: isize) -> bool {
+    if !is_prepared_stand_source(hwnd) {
+        return false;
+    }
+    let Some(cache) = PREPARED_STAND.get() else {
+        return false;
+    };
+    cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .is_some_and(|prepared| prepared.source == hwnd && prepared.in_move_size)
+}
+
+fn destroy_stand(stand: HWND, thumbnail: isize) {
+    // SAFETY: Both handles belong to the current process. Releasing an already
+    // invalidated thumbnail or window is harmless during failure cleanup.
+    unsafe {
+        if thumbnail != 0 {
+            let _ = DwmUnregisterThumbnail(thumbnail);
+        }
+        if !stand.0.is_null() {
+            let _ = DestroyWindow(stand);
+        }
+    }
+}
+
+fn discard_prepared_stand(prepared: PreparedStand) {
+    destroy_stand(HWND(prepared.stand as *mut _), prepared.thumbnail);
+}
+
+fn take_prepared_stand(hwnd: isize, screen: RECT) -> Option<PreparedStand> {
+    let cache = PREPARED_STAND.get_or_init(|| Mutex::new(None));
+    PREPARED_SOURCE.store(0, Ordering::Release);
+    PREPARED_ARMED.store(false, Ordering::Release);
+    let prepared = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()?;
+    if prepared.source == hwnd && prepared.screen == screen {
+        Some(prepared)
+    } else {
+        discard_prepared_stand(prepared);
+        None
+    }
+}
+
+pub fn clear_prepared_stand() {
+    PREPARED_SOURCE.store(0, Ordering::Release);
+    PREPARED_ARMED.store(false, Ordering::Release);
+    let Some(cache) = PREPARED_STAND.get() else {
+        return;
+    };
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(prepared) = guard.take() {
+        discard_prepared_stand(prepared);
+    }
+}
+
+pub fn clear_prepared_stand_for(hwnd: isize) {
+    if !is_prepared_stand_source(hwnd) {
+        return;
+    }
+    let Some(cache) = PREPARED_STAND.get() else {
+        return;
+    };
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if guard
+        .as_ref()
+        .is_some_and(|prepared| prepared.source == hwnd)
+    {
+        PREPARED_SOURCE.store(0, Ordering::Release);
+        PREPARED_ARMED.store(false, Ordering::Release);
+        if let Some(prepared) = guard.take() {
+            discard_prepared_stand(prepared);
+        }
+    }
+}
+
+fn can_show_stand_behind_window(hwnd: HWND) -> bool {
+    // SAFETY: Read-only window extended style and layered attribute queries.
+    unsafe {
+        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        if ex & WS_EX_TOPMOST.0 != 0 {
+            return false;
+        }
+        if ex & WS_EX_LAYERED.0 != 0 {
+            let mut key = COLORREF::default();
+            let mut alpha = 255u8;
+            let mut flags = LAYERED_WINDOW_ATTRIBUTES_FLAGS::default();
+            if GetLayeredWindowAttributes(
+                hwnd,
+                Some(&raw mut key),
+                Some(&raw mut alpha),
+                Some(&raw mut flags),
+            )
+            .is_err()
+                || flags.contains(LWA_COLORKEY)
+                || (flags.contains(LWA_ALPHA) && alpha < 255)
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[must_use]
+pub fn can_pre_minimize(hwnd: isize) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+    let window = HWND(hwnd as *mut _);
+    // SAFETY: Read-only window visibility and process-access checks.
+    unsafe {
+        if !IsWindowVisible(window).as_bool() || IsIconic(window).as_bool() {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(window, Some(&raw mut pid));
+        if pid == 0 {
+            return false;
+        }
+        match OpenProcess(PROCESS_TERMINATE, false, pid) {
+            Ok(handle) => {
+                let _ = CloseHandle(handle);
+                true
+            }
+            Err(_) => false,
+        }
     }
 }
 
@@ -311,18 +498,22 @@ struct Piece {
     rows: f32,
 }
 
-struct Captured {
-    image: Arc<IconImage>,
-    restore: IconImage,
-}
-
 enum Phase {
     /// The stand-in thumbnail is on screen while a worker copies the screen.
     Standing {
         thumbnail: isize,
         frames: u32,
-        shot: Receiver<Option<Captured>>,
+        shot: Receiver<Option<Arc<IconImage>>>,
         started: Instant,
+    },
+    /// Stationary `t = 0` strips sit over the stand-in until the compositor has
+    /// committed the surface and visuals; only then does the stand-in go and
+    /// the genie launch.
+    Handover {
+        thumbnail: isize,
+        drive: CompositionPropertySet,
+        frames: u32,
+        ready_at: Instant,
     },
     Flying {
         start: Instant,
@@ -362,8 +553,10 @@ pub struct Flight {
     restoring: bool,
     /// The real window still has to be restored (restore flights only).
     restore_pending: bool,
-    /// Reduced restore pixels prepared on the capture worker.
-    captured: Option<(IconImage, RECT)>,
+    /// Captured screen rectangle saved once `prepare_take_off` succeeds.
+    captured_window: Option<RECT>,
+    /// Reduced restore pixels computed on the capture worker after `shot`.
+    restore_copy: Option<Receiver<Option<IconImage>>>,
     /// A minimize's full-resolution copy, compressed on the capture worker
     /// after the reduced one (see `sharp`).
     packing: Option<Receiver<Option<Arc<[u8]>>>>,
@@ -441,7 +634,7 @@ fn halved(image: &IconImage) -> IconImage {
 }
 
 /// A transparent, click-through window that covers `screen` during a flight.
-fn create_window(screen: RECT) -> Option<HWND> {
+fn create_window(screen: RECT, topmost: bool) -> Option<HWND> {
     static CLASS: OnceLock<bool> = OnceLock::new();
     let class = w!("MuelleFlight");
     // SAFETY: Standard class registration and window creation on the UI
@@ -456,11 +649,16 @@ fn create_window(screen: RECT) -> Option<HWND> {
                 ..Default::default()
             }) != 0
         });
+        let topmost = if topmost {
+            WS_EX_TOPMOST
+        } else {
+            WINDOW_EX_STYLE::default()
+        };
         CreateWindowExW(
             WS_EX_LAYERED
                 | WS_EX_TRANSPARENT
                 | WS_EX_NOREDIRECTIONBITMAP
-                | WS_EX_TOPMOST
+                | topmost
                 | WS_EX_TOOLWINDOW
                 | WS_EX_NOACTIVATE,
             class,
@@ -479,9 +677,350 @@ fn create_window(screen: RECT) -> Option<HWND> {
     }
 }
 
+fn configure_thumbnail(thumbnail: isize, from: RECT, screen: RECT, visible: bool) -> Option<RECT> {
+    // SAFETY: The thumbnail was registered for this process and the source
+    // rectangle is read-only window geometry.
+    unsafe {
+        let shown = DwmQueryThumbnailSourceSize(thumbnail)
+            .map_or(from, |size| thumbnail_rect(from, (size.cx, size.cy)));
+        let properties = DWM_THUMBNAIL_PROPERTIES {
+            dwFlags: DWM_TNP_RECTDESTINATION
+                | DWM_TNP_VISIBLE
+                | DWM_TNP_OPACITY
+                | DWM_TNP_SOURCECLIENTAREAONLY,
+            rcDestination: RECT {
+                left: shown.left - screen.left,
+                top: shown.top - screen.top,
+                right: shown.right - screen.left,
+                bottom: shown.bottom - screen.top,
+            },
+            opacity: 255,
+            fVisible: visible.into(),
+            fSourceClientAreaOnly: false.into(),
+            ..Default::default()
+        };
+        DwmUpdateThumbnailProperties(thumbnail, &properties).ok()?;
+        Some(shown)
+    }
+}
+
+/// Prepares a live stand-in for the current foreground window. Maximized
+/// windows keep it visibly positioned right behind the source so the desktop
+/// cannot show through on minimize; floating windows pre-register the DWM
+/// thumbnail while kept hidden (`SW_HIDE`) so rapid resizing never shows a
+/// trailing window behind them.
+pub fn prepare_stand(hwnd: isize, from: RECT, screen: RECT, visible_now: bool) {
+    let source = HWND(hwnd as *mut _);
+    if hwnd == 0 {
+        clear_prepared_stand();
+        return;
+    }
+    let visible_now = visible_now && can_show_stand_behind_window(source);
+    let cache = PREPARED_STAND.get_or_init(|| Mutex::new(None));
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if guard
+        .as_ref()
+        .is_some_and(|prepared| prepared.source == hwnd && prepared.screen == screen)
+    {
+        let refreshed = guard.as_mut().is_some_and(|prepared| {
+            prepared.in_move_size = false;
+            prepared.maximized = visible_now;
+            if prepared.armed_topmost {
+                prepared.armed_topmost = false;
+                PREPARED_ARMED.store(false, Ordering::Release);
+                // SAFETY: Demote our own stand-in back to non-topmost.
+                let _ = unsafe {
+                    SetWindowPos(
+                        HWND(prepared.stand as *mut _),
+                        Some(HWND_NOTOPMOST),
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                    )
+                };
+            }
+            if !visible_now {
+                if prepared.source_rect != from {
+                    let Some(shown) = configure_thumbnail(prepared.thumbnail, from, screen, true)
+                    else {
+                        return false;
+                    };
+                    prepared.source_rect = from;
+                    prepared.shown = shown;
+                }
+                if prepared.visible {
+                    // SAFETY: Hide our own stand-in window so floating resizes never trail.
+                    unsafe {
+                        let _ = ShowWindow(HWND(prepared.stand as *mut _), SW_HIDE);
+                    }
+                    prepared.visible = false;
+                }
+                return true;
+            }
+            let ok = if prepared.source_rect == from && prepared.visible {
+                true
+            } else if let Some(shown) = configure_thumbnail(prepared.thumbnail, from, screen, true)
+            {
+                prepared.source_rect = from;
+                prepared.shown = shown;
+                prepared.visible = true;
+                true
+            } else {
+                false
+            };
+            if ok {
+                // SAFETY: Re-tuck our live stand-in directly below the foreground window.
+                let _ = unsafe {
+                    SetWindowPos(
+                        HWND(prepared.stand as *mut _),
+                        Some(source),
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                    )
+                };
+            }
+            ok
+        });
+        if refreshed {
+            PREPARED_SOURCE.store(hwnd, Ordering::Release);
+            return;
+        }
+    }
+    screen::warm(from);
+    PREPARED_SOURCE.store(0, Ordering::Release);
+    PREPARED_ARMED.store(false, Ordering::Release);
+    if let Some(old) = guard.take() {
+        discard_prepared_stand(old);
+    }
+
+    let Some(stand) = create_window(screen, false) else {
+        return;
+    };
+    // SAFETY: Both HWNDs are live. The non-topmost stand is inserted directly
+    // below the source when `visible_now` is true, or kept hidden until minimize.
+    let Ok(thumbnail) = (unsafe { DwmRegisterThumbnail(stand, source) }) else {
+        unsafe {
+            let _ = DestroyWindow(stand);
+        }
+        return;
+    };
+    let Some(shown) = configure_thumbnail(thumbnail, from, screen, true) else {
+        destroy_stand(stand, thumbnail);
+        return;
+    };
+    if visible_now
+        && unsafe {
+            SetWindowPos(
+                stand,
+                Some(source),
+                screen.left,
+                screen.top,
+                screen.right - screen.left,
+                screen.bottom - screen.top,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            )
+        }
+        .is_err()
+    {
+        destroy_stand(stand, thumbnail);
+        return;
+    }
+    *guard = Some(PreparedStand {
+        source: hwnd,
+        source_rect: from,
+        shown,
+        screen,
+        maximized: visible_now,
+        visible: visible_now,
+        armed_topmost: false,
+        in_move_size: false,
+        stand: stand.0 as isize,
+        thumbnail,
+    });
+    PREPARED_SOURCE.store(hwnd, Ordering::Release);
+}
+
+fn demote_and_hide_prepared_stand(prepared: &mut PreparedStand) {
+    let stand = HWND(prepared.stand as *mut _);
+    if prepared.armed_topmost {
+        prepared.armed_topmost = false;
+        PREPARED_ARMED.store(false, Ordering::Release);
+        // SAFETY: Demote our own stand-in back to non-topmost before hiding.
+        let _ = unsafe {
+            SetWindowPos(
+                stand,
+                Some(HWND_NOTOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            )
+        };
+    }
+    if prepared.visible {
+        // SAFETY: Hide our own stand-in window immediately so resizes leave no ghost behind.
+        unsafe {
+            let _ = ShowWindow(stand, SW_HIDE);
+        }
+        prepared.visible = false;
+    }
+}
+
+/// Promotes the cached click-through stand-in to topmost (strictly below the
+/// Dock and MenuBar) when mouse capture begins on the foreground window's `—`
+/// minimize button, so the window is already covered before `SW_MINIMIZE` fires.
+pub fn arm_prepared_stand_topmost(hwnd: isize, from: RECT, behind: Option<HWND>) -> bool {
+    let Some(cache) = PREPARED_STAND.get() else {
+        return false;
+    };
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(prepared) = guard.as_mut().filter(|prepared| prepared.source == hwnd) else {
+        return false;
+    };
+    if prepared.in_move_size {
+        return false;
+    }
+    if prepared.source_rect != from {
+        let Some(shown) = configure_thumbnail(prepared.thumbnail, from, prepared.screen, true)
+        else {
+            return false;
+        };
+        prepared.source_rect = from;
+        prepared.shown = shown;
+    }
+    let stand = HWND(prepared.stand as *mut _);
+    if show_overlay(stand, behind).is_err() {
+        return false;
+    }
+    prepared.visible = true;
+    prepared.armed_topmost = true;
+    PREPARED_ARMED.store(true, Ordering::Release);
+    true
+}
+
+/// Demotes/hides a pre-armed stand-in if the user dragged off `—` or released
+/// without minimizing.
+pub fn disarm_prepared_stand() {
+    PREPARED_ARMED.store(false, Ordering::Release);
+    let Some(cache) = PREPARED_STAND.get() else {
+        return;
+    };
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(prepared) = guard.as_mut() else {
+        return;
+    };
+    if !prepared.armed_topmost {
+        return;
+    }
+    if is_window_minimized(prepared.source) {
+        return;
+    }
+    prepared.armed_topmost = false;
+    let stand = HWND(prepared.stand as *mut _);
+    // SAFETY: Our own stand-in window; demote from topmost cleanly.
+    unsafe {
+        let _ = SetWindowPos(
+            stand,
+            Some(HWND_NOTOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+        if prepared.maximized {
+            let _ = SetWindowPos(
+                stand,
+                Some(HWND(prepared.source as *mut _)),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+            prepared.visible = true;
+        } else {
+            let _ = ShowWindow(stand, SW_HIDE);
+            prepared.visible = false;
+        }
+    }
+}
+
+/// Keeps the cached stand-in hidden while the foreground window moves, snaps,
+/// maximizes, or restores so it never trails behind a resizing window.
+pub fn sync_prepared_stand_location(hwnd: isize) {
+    if !is_prepared_stand_source(hwnd) {
+        return;
+    }
+    let source = HWND(hwnd as *mut _);
+    // SAFETY: Read-only window state queries on a tracked window handle.
+    unsafe {
+        if IsIconic(source).as_bool() {
+            return;
+        }
+        if !IsWindowVisible(source).as_bool() {
+            clear_prepared_stand_for(hwnd);
+            return;
+        }
+    }
+    let Some(cache) = PREPARED_STAND.get() else {
+        return;
+    };
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(prepared) = guard.as_mut().filter(|prepared| prepared.source == hwnd) else {
+        return;
+    };
+    if prepared.in_move_size || (!prepared.visible && !prepared.armed_topmost) {
+        return;
+    }
+    let Some((rect, _)) = tracker::screen_rect(hwnd) else {
+        return;
+    };
+    let size_changed = (rect.right - rect.left, rect.bottom - rect.top)
+        != (
+            prepared.source_rect.right - prepared.source_rect.left,
+            prepared.source_rect.bottom - prepared.source_rect.top,
+        );
+    if (prepared.armed_topmost && size_changed)
+        || (!prepared.armed_topmost && rect != prepared.source_rect)
+    {
+        demote_and_hide_prepared_stand(prepared);
+    }
+}
+
+/// Hides the cached thumbnail while the foreground window moves or resizes.
+/// Reshaping its source leaves this old DWM destination behind for several
+/// frames, which makes the stand-in look like a second, smaller window.
+pub fn hide_prepared_stand(hwnd: isize) {
+    let Some(cache) = PREPARED_STAND.get() else {
+        return;
+    };
+    let mut guard = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(prepared) = guard.as_mut().filter(|prepared| prepared.source == hwnd) {
+        prepared.in_move_size = true;
+        demote_and_hide_prepared_stand(prepared);
+    }
+}
+
 /// The window the strips are drawn on, with the root of its visual tree.
 fn create_overlay(gfx: &Gfx, screen: RECT) -> Option<(HWND, DesktopWindowTarget, ContainerVisual)> {
-    let overlay = create_window(screen)?;
+    let overlay = create_window(screen, true)?;
     // SAFETY: `overlay` is the live window created above; it is destroyed
     // here on failure, or by `Flight::drop`.
     unsafe {
@@ -705,51 +1244,111 @@ impl Flight {
         }
         // The stand-in has a window of its own, under the strips: DWM draws a
         // thumbnail over everything else in its window, and there it would
-        // hide the first frames of the flight.
-        let stand = create_window(screen)?;
-        let Some((overlay, target, root)) = create_overlay(gfx, screen) else {
-            // SAFETY: Our own window, destroyed once.
+        // hide the first frames of the flight. Show `stand` BEFORE building the
+        // WinRT composition overlay so it covers the vanishing window as early
+        // as possible.
+        let prepared = take_prepared_stand(hwnd, screen);
+        let (stand, thumbnail, shown, stand_was_visible) = if let Some(prepared) = prepared {
+            let stand = HWND(prepared.stand as *mut _);
+            let same_rect = prepared.source_rect == from;
+            let shown = if same_rect {
+                prepared.shown
+            } else {
+                let Some(shown) = configure_thumbnail(prepared.thumbnail, from, screen, true)
+                else {
+                    destroy_stand(stand, prepared.thumbnail);
+                    return None;
+                };
+                shown
+            };
+            (
+                stand,
+                prepared.thumbnail,
+                shown,
+                prepared.visible && same_rect,
+            )
+        } else {
+            let stand = create_window(screen, true)?;
+            // SAFETY: `stand` is our live window created above; it is destroyed
+            // here on failure, or by `Drop`.
+            let Ok(thumbnail) = (unsafe { DwmRegisterThumbnail(stand, HWND(hwnd as *mut _)) })
+            else {
+                unsafe {
+                    let _ = DestroyWindow(stand);
+                }
+                return None;
+            };
+            let Some(shown) = configure_thumbnail(thumbnail, from, screen, true) else {
+                destroy_stand(stand, thumbnail);
+                return None;
+            };
+            (stand, thumbnail, shown, false)
+        };
+        // The genie copies the window, not the desktop around its borders.
+        let visible = intersect(visible, shown);
+        if is_empty(visible) {
+            // SAFETY: These resources were created for this aborted flight.
             unsafe {
+                let _ = DwmUnregisterThumbnail(thumbnail);
+                let _ = DestroyWindow(stand);
+            }
+            return None;
+        }
+        // Put `stand` up right behind the dock before paying for `create_overlay`.
+        let _ = show_overlay(stand, behind);
+        // Copying the screen takes 30-80 ms however small the rectangle, so it
+        // runs on a worker from the first moment instead of holding the dock.
+        let (sender, shot) = channel();
+        let (restore_tx, restore_copy) = channel();
+        let (packed, packing) = channel();
+        let capture = thread::Builder::new()
+            .name("muelle-capture".into())
+            .spawn(move || {
+                // Wait for DWM to present `stand` at its topmost Z-order before duplicating
+                // the desktop so a newly revealed or reconfigured thumbnail never captures
+                // a partial/transition frame.
+                let flushes = if stand_was_visible { 1 } else { 2 };
+                for _ in 0..flushes {
+                    // SAFETY: Read-only synchronization with DWM's VSync composition pass.
+                    unsafe {
+                        let _ = DwmFlush();
+                    }
+                }
+                let image = screen::capture(visible).map(|image| Arc::new(turn.image(image)));
+                drop(capture_permit);
+                let _ = sender.send(image.as_ref().map(Arc::clone));
+                // After the flight has its copy, so takeoff does not wait for these.
+                let _ = restore_tx.send(image.as_deref().map(halved));
+                let _ = packed.send(image.and_then(|image| sharp::pack(&image)));
+            });
+        if capture.is_err() {
+            // SAFETY: These resources were created for this failed flight.
+            unsafe {
+                let _ = DwmUnregisterThumbnail(thumbnail);
+                let _ = DestroyWindow(stand);
+            }
+            return None;
+        }
+        let Some((overlay, target, root)) = create_overlay(gfx, screen) else {
+            // SAFETY: Clean up `stand` and `thumbnail` if overlay creation fails.
+            unsafe {
+                let _ = DwmUnregisterThumbnail(thumbnail);
                 let _ = DestroyWindow(stand);
             }
             return None;
         };
         if turn.apply(&root).is_err() {
-            // SAFETY: Our own windows, destroyed once.
+            // SAFETY: Clean up all windows and thumbnail created above.
             unsafe {
+                let _ = DwmUnregisterThumbnail(thumbnail);
                 let _ = DestroyWindow(stand);
                 let _ = DestroyWindow(overlay);
             }
             return None;
         }
-        // SAFETY: Both are the live windows created above; they are destroyed
-        // here on failure, or by `Drop`.
-        let thumbnail = unsafe {
-            let Ok(thumbnail) = DwmRegisterThumbnail(stand, HWND(hwnd as *mut _)) else {
-                let _ = DestroyWindow(stand);
-                let _ = DestroyWindow(overlay);
-                return None;
-            };
-            // The stand-in: the window exactly where it showed.
-            let shown = DwmQueryThumbnailSourceSize(thumbnail)
-                .map_or(from, |size| thumbnail_rect(from, (size.cx, size.cy)));
-            let properties = DWM_THUMBNAIL_PROPERTIES {
-                dwFlags: DWM_TNP_RECTDESTINATION
-                    | DWM_TNP_VISIBLE
-                    | DWM_TNP_OPACITY
-                    | DWM_TNP_SOURCECLIENTAREAONLY,
-                rcDestination: RECT {
-                    left: shown.left - screen.left,
-                    top: shown.top - screen.top,
-                    right: shown.right - screen.left,
-                    bottom: shown.bottom - screen.top,
-                },
-                opacity: 255,
-                fVisible: true.into(),
-                fSourceClientAreaOnly: false.into(),
-                ..Default::default()
-            };
-            let _ = DwmUpdateThumbnailProperties(thumbnail, &properties);
+        // Place the empty overlay above `stand` (and still behind the dock).
+        // SAFETY: `overlay` and `stand` are our own live windows.
+        unsafe {
             let _ = show_overlay(overlay, behind);
             let _ = SetWindowPos(
                 stand,
@@ -758,38 +1357,8 @@ impl Flight {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
-            (thumbnail, shown)
-        };
-        let (thumbnail, shown) = thumbnail;
-        // The genie copies the window, not the desktop around its borders.
-        let visible = intersect(visible, shown);
-        // Copying the screen takes 30-80 ms however small the rectangle, so it
-        // runs on a worker from the first moment instead of holding the dock.
-        // GDI reads what DWM composes next, and that includes the stand-in.
-        let (sender, shot) = channel();
-        let (packed, packing) = channel();
-        let capture = thread::Builder::new()
-            .name("muelle-capture".into())
-            .spawn(move || {
-                let image = screen::capture(visible).map(|image| Arc::new(turn.image(image)));
-                drop(capture_permit);
-                let _ = sender.send(image.as_ref().map(|image| Captured {
-                    restore: halved(image),
-                    image: Arc::clone(image),
-                }));
-                // After the flight has its copy, so it does not wait for this.
-                let _ = packed.send(image.and_then(|image| sharp::pack(&image)));
-            });
-        if capture.is_err() {
-            // SAFETY: These resources were created for this failed flight.
-            unsafe {
-                let _ = DwmUnregisterThumbnail(thumbnail);
-                let _ = DestroyWindow(stand);
-                let _ = DestroyWindow(overlay);
-            }
-            return None;
         }
         let window = turn.edges(local(visible, screen));
         Some(Self {
@@ -818,7 +1387,8 @@ impl Flight {
             },
             restoring: false,
             restore_pending: false,
-            captured: None,
+            captured_window: None,
+            restore_copy: Some(restore_copy),
             packing: Some(packing),
             unpacking: None,
         })
@@ -859,7 +1429,10 @@ impl Flight {
             .apply(&root)
             .and_then(|()| clip_at_slot(gfx, &root, &genie, turn))
             .and_then(|()| cut(gfx, &root, image, height))
-            .and_then(|pieces| bind(gfx, &genie, &pieces, size, true))
+            .and_then(|pieces| {
+                let _ = gfx.flush_released_drawings();
+                bind(gfx, &genie, &pieces, size, true)
+            })
             .and_then(|drive| launch(gfx, &genie, &drive, true, seconds).map(|()| drive));
         let Ok(drive) = drive else {
             // SAFETY: Our own window, destroyed once.
@@ -889,7 +1462,8 @@ impl Flight {
             },
             restoring: true,
             restore_pending: true,
-            captured: None,
+            captured_window: None,
+            restore_copy: None,
             packing: None,
             unpacking: snapshot.sharp.clone().and_then(sharp::unpack_later),
         };
@@ -922,20 +1496,52 @@ impl Flight {
                     return *frames <= FRAMES_TO_AIM;
                 }
                 let image = match shot.try_recv() {
-                    Ok(Some(image)) => image,
+                    Ok(Some(captured)) => captured,
                     Err(TryRecvError::Empty) => return true,
                     Ok(None) | Err(TryRecvError::Disconnected) => return false,
                 };
                 let thumbnail = *thumbnail;
-                let Ok(drive) = self.take_off(gfx, image) else {
+                let Ok(drive) = self.prepare_take_off(gfx, image) else {
                     return false;
                 };
-                // The clock starts now, so copying the screen does not eat
-                // the animation.
+                self.phase = Phase::Handover {
+                    thumbnail,
+                    drive,
+                    frames: 0,
+                    ready_at: Instant::now() + HANDOVER_MIN,
+                };
+                true
+            }
+            Phase::Handover {
+                thumbnail,
+                drive,
+                frames,
+                ready_at,
+            } => {
+                *frames += 1;
+                if !handover_complete(*frames, now, *ready_at) {
+                    return true;
+                }
+                let thumbnail = *thumbnail;
+                // The stationary strips are committed on screen by now: drop
+                // the stand-in and start the genie curves.
+                // SAFETY: `thumbnail` came from DwmRegisterThumbnail and is released once;
+                // `stand` is our own live window.
+                unsafe {
+                    let _ = DwmUnregisterThumbnail(thumbnail);
+                    if let Some(stand) = self.stand {
+                        let _ = ShowWindow(stand, SW_HIDE);
+                    }
+                }
+                let Ok(()) = launch(gfx, &self.genie, drive, false, self.seconds) else {
+                    return false;
+                };
+                let drive = drive.clone();
+                // The clock starts now, so copying and handover do not eat the animation.
                 self.phase = Phase::Flying {
                     start: Instant::now(),
                     _drive: drive,
-                    stand_in: Some((thumbnail, 0)),
+                    stand_in: None,
                 };
                 true
             }
@@ -1023,6 +1629,11 @@ impl Flight {
         (window.right - window.left) as f32 / (window.bottom - window.top).max(1) as f32
     }
 
+    #[must_use]
+    pub fn is_settling(&self) -> bool {
+        matches!(self.phase, Phase::Settling { .. })
+    }
+
     /// `true`, once, when the real window has to be restored: the restore
     /// animation has reached full size, or has ended early.
     pub fn take_restore(&mut self, finished: bool) -> bool {
@@ -1033,12 +1644,17 @@ impl Flight {
     /// The snapshot of a window that has just been minimized, to restore it
     /// with the genie later.
     pub fn take_snapshot_for_restore(&mut self) -> Option<Snapshot> {
+        let window = self.captured_window.take()?;
         let edge = self.turn.edge;
+        let image = self
+            .restore_copy
+            .take()
+            .and_then(|rx| rx.try_recv().ok().flatten())?;
         let sharp = self
             .packing
             .take()
             .and_then(|packing| packing.try_recv().ok().flatten());
-        self.captured.take().map(|(image, window)| Snapshot {
+        Some(Snapshot {
             image,
             window,
             edge,
@@ -1094,24 +1710,31 @@ impl Flight {
             })?;
             visual.SetBrush(&brush)?;
             self.root.Children()?.InsertAtTop(&visual)?;
+            let _ = gfx.flush_released_drawings();
             Ok(())
         })();
         // Without it the reduced copy stays, as before.
         let _ = shown;
     }
 
-    /// Cuts the copy of the window (`image`) into strips, ties them to the
-    /// genie and starts it.
-    fn take_off(&mut self, gfx: &Gfx, captured: Captured) -> Result<CompositionPropertySet> {
-        let Captured { image, restore } = captured;
-        let window = self.source;
+    /// Cuts the copy of the window (`image`) into stationary `t = 0` strips
+    /// over the stand-in and binds the genie curves, ready for [`launch`].
+    fn prepare_take_off(
+        &mut self,
+        gfx: &Gfx,
+        image: Arc<IconImage>,
+    ) -> Result<CompositionPropertySet> {
         let pieces = cut(gfx, &self.root, &image, image.height)?;
         let size = (image.width as f32, image.height as f32);
         let drive = bind(gfx, &self.genie, &pieces, size, false)?;
-        launch(gfx, &self.genie, &drive, false, self.seconds)?;
-        self.captured = Some((restore, window));
+        let _ = gfx.flush_released_drawings();
+        self.captured_window = Some(self.source);
         Ok(drive)
     }
+}
+
+fn handover_complete(frames: u32, now: Instant, ready_at: Instant) -> bool {
+    frames >= HANDOVER_FRAMES && now >= ready_at
 }
 
 fn activation_is_current(
@@ -1131,6 +1754,7 @@ impl Drop for Flight {
         // released once.
         unsafe {
             if let Phase::Standing { thumbnail, .. }
+            | Phase::Handover { thumbnail, .. }
             | Phase::Flying {
                 stand_in: Some((thumbnail, _)),
                 ..
@@ -1301,6 +1925,27 @@ mod tests {
         assert!(CapturePermit::acquire().is_none());
         drop(first);
         assert!(CapturePermit::acquire().is_some());
+    }
+
+    #[test]
+    fn handover_waits_for_both_frame_count_and_minimum_duration() {
+        let now = Instant::now();
+        let ready_at = now + HANDOVER_MIN;
+        assert!(!handover_complete(HANDOVER_FRAMES - 1, ready_at, ready_at));
+        assert!(!handover_complete(HANDOVER_FRAMES, now, ready_at));
+        assert!(handover_complete(HANDOVER_FRAMES, ready_at, ready_at));
+    }
+
+    #[test]
+    fn prepared_stand_tracking_handles_empty_and_clear_idempotently() {
+        clear_prepared_stand();
+        assert_eq!(prepared_stand_source(), None);
+        assert!(!is_prepared_stand_source(0));
+        assert!(!is_prepared_stand_source(12345));
+        assert!(!prepared_stand_in_move_size(0));
+        assert!(!prepared_stand_in_move_size(12345));
+        clear_prepared_stand_for(12345);
+        assert_eq!(prepared_stand_source(), None);
     }
 }
 

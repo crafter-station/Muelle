@@ -6,6 +6,29 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- Fixed Genie effect capture on HDR and Automatic Color Management (ACM)
+  displays by capturing via DXGI Desktop Duplication with per-monitor SDR white
+  level tone mapping and falling back to GDI when unavailable.
+- Fixed minimize/restore flicker, top menu bar flashes, and floating-window
+  resize ghost trails when Genie effect is enabled, including title-bar
+  minimize clicks and `WS_EX_LAYERED` windows, and released Genie capture
+  resources immediately when the effect is disabled.
+
+### Español
+
+- Se corrigió la captura del efecto Genie en pantallas con HDR y Administración
+  automática del color (ACM) usando DXGI Desktop Duplication con mapeo del
+  nivel blanco SDR por monitor y respaldo a GDI cuando no está disponible.
+- Se corrigieron los parpadeos al minimizar y restaurar, el parpadeo de la
+  barra superior y los rastros al redimensionar ventanas flotantes con el
+  efecto Genie activado (incluidos clics en el botón minimizar de la barra de
+  título y ventanas `WS_EX_LAYERED`), liberando de inmediato los recursos de
+  captura al desactivar el efecto.
+
 ## [0.1.35]
 
 ### English

@@ -413,8 +413,13 @@ pub fn rect_before_minimize(hwnd: isize, last_seen: Option<RECT>) -> Option<(REC
     };
     // SAFETY: The structure has its size initialized and lives for the call.
     unsafe { GetWindowPlacement(window, &mut placement) }.ok()?;
-    if placement.flags.0 & WPF_RESTORETOMAXIMIZED.0 == 0 {
-        let rect = last_seen.or_else(|| normal_rect(hwnd))?;
+    let maximized =
+        placement.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0 || unsafe { IsZoomed(window).as_bool() };
+    if !maximized {
+        let rect = screen_rect(hwnd)
+            .map(|(rect, _)| rect)
+            .or(last_seen)
+            .or_else(|| normal_rect(hwnd))?;
         return Some((rect, rect));
     }
     // SAFETY: Read-only monitor, DPI and style queries.
@@ -713,6 +718,131 @@ pub fn caption_button_at(point: POINT, screen: RECT) -> bool {
         // window touching the top edge keeps that corner free of the bar.
         let width = BUTTONS_WIDTH * GetDpiForWindow(window).max(96) as i32 / 96;
         frame.top >= screen.top - 16 && point.x >= visible_right - width
+    }
+}
+
+fn point_in_rect(point: POINT, rect: RECT) -> bool {
+    point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom
+}
+
+fn point_in_minimize_fallback(
+    point: POINT,
+    visible: RECT,
+    dpi: u32,
+    maximized: bool,
+    caption_buttons: Option<RECT>,
+    frame_origin: POINT,
+) -> bool {
+    if !point_in_rect(point, visible) {
+        return false;
+    }
+    if let Some(buttons) = caption_buttons
+        && buttons.right > buttons.left
+        && buttons.bottom > buttons.top
+    {
+        let width = buttons.right - buttons.left;
+        let x = point.x - frame_origin.x;
+        let y = point.y - frame_origin.y;
+        return x >= buttons.left
+            && x < buttons.left + width / 3
+            && y >= buttons.top
+            && y < buttons.bottom;
+    }
+    let dpi = dpi.max(96) as i32;
+    let top_inset = if maximized { 0 } else { 6 * dpi / 96 };
+    let min_left = visible.right - 150 * dpi / 96;
+    let min_right = visible.right - 72 * dpi / 96;
+    let min_top = visible.top + top_inset;
+    let min_bottom = visible.top + 48 * dpi / 96;
+    point.x >= min_left && point.x < min_right && point.y >= min_top && point.y < min_bottom
+}
+
+/// `true` if `point` is over the minimize (`—`) caption button of `window`.
+#[must_use]
+pub fn minimize_button_at(window: HWND, point: POINT) -> bool {
+    use windows::Win32::{
+        Foundation::WPARAM,
+        Graphics::Dwm::{DWMWA_CAPTION_BUTTON_BOUNDS, DwmGetWindowAttribute},
+        UI::{
+            HiDpi::GetDpiForWindow,
+            WindowsAndMessaging::{
+                GetWindowRect, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NCHITTEST,
+            },
+        },
+    };
+    const HTCLIENT: usize = 1;
+    const HTMINBUTTON: usize = 8;
+
+    if window.is_invalid() || is_desktop(window) {
+        return false;
+    }
+    let hwnd = window.0 as isize;
+    let Some((frame, maximized)) = screen_rect(hwnd) else {
+        return false;
+    };
+    let visible = visible_rect(hwnd).unwrap_or(frame);
+    if !point_in_rect(point, visible) {
+        return false;
+    }
+    // SAFETY: Read-only DWM caption bounds query first (no IPC wait on the target UI thread),
+    // with `WM_NCHITTEST` and client title-bar coordinate fallback for custom-drawn bars.
+    unsafe {
+        let mut raw_frame = RECT::default();
+        let origin = if GetWindowRect(window, &mut raw_frame).is_ok() {
+            POINT {
+                x: raw_frame.left,
+                y: raw_frame.top,
+            }
+        } else {
+            POINT {
+                x: frame.left,
+                y: frame.top,
+            }
+        };
+        let mut buttons = RECT::default();
+        if DwmGetWindowAttribute(
+            window,
+            DWMWA_CAPTION_BUTTON_BOUNDS,
+            (&raw mut buttons).cast(),
+            size_of::<RECT>() as u32,
+        )
+        .is_ok()
+            && buttons.right > buttons.left
+            && buttons.bottom > buttons.top
+        {
+            let x = point.x - origin.x;
+            let y = point.y - origin.y;
+            if x >= buttons.left && x < buttons.right && y >= buttons.top && y < buttons.bottom {
+                return x < buttons.left + (buttons.right - buttons.left) / 3;
+            }
+        }
+        let position = ((point.y as u32 & 0xFFFF) << 16 | (point.x as u32 & 0xFFFF)) as isize;
+        let mut hit = 0usize;
+        let answered = SendMessageTimeoutW(
+            window,
+            WM_NCHITTEST,
+            WPARAM(0),
+            LPARAM(position),
+            SMTO_ABORTIFHUNG,
+            10,
+            Some(&mut hit),
+        );
+        if answered.0 != 0 {
+            if hit == HTMINBUTTON {
+                return true;
+            }
+            if hit != HTCLIENT {
+                return false;
+            }
+        }
+        point_in_minimize_fallback(
+            point,
+            visible,
+            GetDpiForWindow(window),
+            maximized,
+            None,
+            origin,
+        )
     }
 }
 
@@ -1523,6 +1653,98 @@ mod tests {
         assert!(!is_own_executable(
             r"C:\Program Files\Muelle\muelle.exe",
             None
+        ));
+    }
+
+    #[test]
+    fn minimize_button_fallback_matches_minimize_only_and_guards_edges() {
+        let visible = RECT {
+            left: 100,
+            top: 100,
+            right: 1100,
+            bottom: 800,
+        };
+        let origin = POINT { x: 93, y: 100 };
+        let buttons = Some(RECT {
+            left: 869,
+            top: 0,
+            right: 1007,
+            bottom: 32,
+        });
+        assert!(point_in_minimize_fallback(
+            POINT { x: 985, y: 116 },
+            visible,
+            96,
+            false,
+            buttons,
+            origin,
+        ));
+        assert!(!point_in_minimize_fallback(
+            POINT { x: 1030, y: 116 },
+            visible,
+            96,
+            false,
+            buttons,
+            origin,
+        ));
+        assert!(!point_in_minimize_fallback(
+            POINT { x: 1080, y: 116 },
+            visible,
+            96,
+            false,
+            buttons,
+            origin,
+        ));
+        assert!(!point_in_minimize_fallback(
+            POINT { x: 500, y: 116 },
+            visible,
+            96,
+            false,
+            buttons,
+            origin,
+        ));
+
+        // Client-drawn title bar fallback without DWM caption bounds:
+        assert!(point_in_minimize_fallback(
+            POINT { x: 980, y: 118 },
+            visible,
+            96,
+            false,
+            None,
+            origin,
+        ));
+        assert!(!point_in_minimize_fallback(
+            POINT { x: 980, y: 102 },
+            visible,
+            96,
+            false,
+            None,
+            origin,
+        ));
+        assert!(point_in_minimize_fallback(
+            POINT { x: 980, y: 102 },
+            visible,
+            96,
+            true,
+            None,
+            origin,
+        ));
+        // Compact Qt5 title bar with shadow padding (e.g. WeChat `—` button):
+        assert!(point_in_minimize_fallback(
+            POINT { x: 1020, y: 118 },
+            visible,
+            96,
+            false,
+            None,
+            origin,
+        ));
+        assert!(!point_in_minimize_fallback(
+            POINT { x: 1080, y: 118 },
+            visible,
+            96,
+            false,
+            None,
+            origin,
         ));
     }
 }

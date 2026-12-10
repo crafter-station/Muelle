@@ -419,12 +419,28 @@ impl App {
             && self.show_windows_on_click(&id)
         {
             None
+        } else if self
+            .flights
+            .iter()
+            .any(|flight| !flight.is_settling() && windows.contains(&flight.hwnd))
+        {
+            // Ignore rapid repeated clicks while this window's genie flight is
+            // still in motion so it does not abort mid-air and flash.
+            None
         } else if group_is_foreground(&windows, tracker::foreground_window()) {
             match cycle_target(&windows, self.config.click_shows_windows) {
                 // Windows are ordered front to back, so raising the one at the
                 // back walks through all of them, one click at a time.
                 Some(back) => self.activating(vec![back]),
-                None => Some(Outside::Minimize(windows)),
+                None => {
+                    if self.config.genie
+                        && windows.len() == 1
+                        && crate::flight::can_pre_minimize(windows[0])
+                    {
+                        let _ = self.pre_minimize_from_dock(windows[0]);
+                    }
+                    Some(Outside::Minimize(windows))
+                }
             }
         } else {
             self.activating(windows)
