@@ -177,6 +177,8 @@
   "jumpListsHint": "右键查看最近文件、固定项目和任务。",
   "bounceOnOpen": "启动应用时播放动画",
   "weatherTemperatureUnit": "温度",
+  "weatherCompact": "紧凑",
+  "weatherCompactHint": "只显示温度和天空，卡片更短。",
   "weatherCelsius": "摄氏度 (°C)",
   "weatherFahrenheit": "华氏度 (°F)",
   "weatherTitle": "天气",

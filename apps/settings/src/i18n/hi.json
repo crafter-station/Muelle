@@ -177,6 +177,8 @@
   "jumpListsHint": "दायाँ क्लिक: हाल की फ़ाइलें, पिन किए आइटम और कार्य।",
   "bounceOnOpen": "ऐप खुलने का एनिमेशन",
   "weatherTemperatureUnit": "तापमान",
+  "weatherCompact": "छोटा",
+  "weatherCompactHint": "सिर्फ़ तापमान और आसमान, छोटे कार्ड में।",
   "weatherCelsius": "सेल्सियस (°C)",
   "weatherFahrenheit": "फ़ारेनहाइट (°F)",
   "weatherTitle": "मौसम",

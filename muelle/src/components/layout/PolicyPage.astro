@@ -12,9 +12,13 @@ interface Props {
 }
 
 const { title, description, updated } = Astro.props;
+const breadcrumbs = [
+  { name: "Home", href: "/" },
+  { name: title, href: Astro.url.pathname },
+];
 ---
 
-<BaseLayout title={`${title} - Muelle`} description={description} product={false}>
+<BaseLayout title={`${title} — Muelle`} description={description} product={false} {breadcrumbs}>
   <SiteHeader />
   <main id="main" class="py-16">
     <Container>

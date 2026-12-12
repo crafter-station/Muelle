@@ -177,6 +177,8 @@
   "jumpListsHint": "우클릭으로 최근 파일, 고정 항목 및 작업을 봅니다.",
   "bounceOnOpen": "앱 실행 시 튕김 효과",
   "weatherTemperatureUnit": "온도 단위",
+  "weatherCompact": "간결하게",
+  "weatherCompactHint": "온도와 하늘만 더 짧은 카드에 표시합니다.",
   "weatherCelsius": "섭씨 (°C)",
   "weatherFahrenheit": "화씨 (°F)",
   "weatherTitle": "날씨",

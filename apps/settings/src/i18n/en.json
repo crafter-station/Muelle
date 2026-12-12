@@ -177,6 +177,8 @@
   "jumpListsHint": "Right-click for recent files, pinned items and tasks.",
   "bounceOnOpen": "Animate opening apps",
   "weatherTemperatureUnit": "Temperature",
+  "weatherCompact": "Compact",
+  "weatherCompactHint": "Only the temperature and the sky, in a shorter card.",
   "weatherCelsius": "Celsius (°C)",
   "weatherFahrenheit": "Fahrenheit (°F)",
   "weatherTitle": "Weather",

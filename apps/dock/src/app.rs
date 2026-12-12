@@ -648,6 +648,8 @@ struct StageKey {
     indicators: bool,
     /// The cards at the Dock's end, in order (`Config::dock_widgets`).
     widgets: Vec<muelle_config::DockWidget>,
+    /// The weather card without its place and conditions (#198).
+    weather_compact: bool,
     entries: Vec<Entry>,
 }
 

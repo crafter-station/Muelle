@@ -270,6 +270,7 @@ impl App {
             max_scale: self.config.max_scale(),
             indicators: self.config.show_indicators,
             widgets: Vec::new(),
+            weather_compact: false,
             entries: self.entries_on_display(monitor.screen),
         };
         if self.dock_mirrors[index]

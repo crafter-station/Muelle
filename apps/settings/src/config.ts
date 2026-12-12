@@ -172,6 +172,8 @@ export interface Config {
   menuBarClockTarget: string | null;
   accessoryBattery: boolean;
   weather?: boolean;
+  /** A shorter weather card: the degrees and the sky only (issue #198). */
+  weatherCompact?: boolean;
   /** The time and date in the Dock, beside the weather (issue #159). */
   dockClock?: boolean;
   /** The cards' order, as dragged in the Dock. */

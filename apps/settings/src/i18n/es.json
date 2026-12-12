@@ -177,6 +177,8 @@
   "jumpListsHint": "Clic derecho: archivos recientes, anclados y tareas.",
   "bounceOnOpen": "Animar al abrir apps",
   "weatherTemperatureUnit": "Temperatura",
+  "weatherCompact": "Compacto",
+  "weatherCompactHint": "Solo la temperatura y el cielo, en una tarjeta más corta.",
   "weatherCelsius": "Celsius (°C)",
   "weatherFahrenheit": "Fahrenheit (°F)",
   "weatherTitle": "Clima",

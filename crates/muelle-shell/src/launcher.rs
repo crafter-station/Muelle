@@ -21,8 +21,8 @@ use windows::{
             HiDpi::GetDpiForWindow,
             Input::KeyboardAndMouse::{
                 INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
-                SendInput, VIRTUAL_KEY, VK_A, VK_B, VK_D, VK_ESCAPE, VK_LCONTROL, VK_LWIN, VK_N,
-                VK_S, VK_SPACE, VK_TAB, VK_V, VK_W,
+                SendInput, VIRTUAL_KEY, VK_A, VK_B, VK_D, VK_ESCAPE, VK_LCONTROL, VK_LMENU,
+                VK_LWIN, VK_N, VK_S, VK_SPACE, VK_TAB, VK_V, VK_W,
             },
             Shell::{
                 Common::ITEMIDLIST, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
@@ -302,6 +302,11 @@ pub fn open_notifications_from(origin: Origin) {
     open_notifications();
 }
 
+pub fn open_calendar_from(origin: Origin) {
+    panels::arm(origin);
+    open_calendar();
+}
+
 pub fn open_network_list_from(origin: Origin) {
     panels::arm(origin);
     if open_from("ms-availablenetworks:", origin).is_err() {
@@ -325,6 +330,17 @@ pub fn open_notifications() {
         tap(&[VK_LWIN, VK_N]);
     } else {
         tap(&[VK_LWIN, VK_A]);
+    }
+}
+
+/// Opens the calendar, as the taskbar's clock does. Windows 11 keeps it in
+/// the notification center (Win+N); Windows 10 has a calendar flyout of its
+/// own, Win+Alt+D, apart from the Action Center's notifications (#198).
+pub fn open_calendar() {
+    if crate::system::is_windows_11() {
+        open_notifications();
+    } else {
+        tap(&[VK_LWIN, VK_LMENU, VK_D]);
     }
 }
 

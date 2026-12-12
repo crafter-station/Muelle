@@ -238,6 +238,7 @@ impl App {
             max_scale: self.config.max_scale(),
             indicators: self.config.show_indicators,
             widgets: self.config.dock_widgets(),
+            weather_compact: self.config.weather_compact,
             entries: self.entries_on_display(monitor.screen),
         };
         if self.stage.as_ref().is_some_and(|stage| stage.key == key) {
@@ -296,7 +297,13 @@ impl App {
         let kinds: Vec<ItemKind> = key.entries.iter().map(|entry| entry.kind).collect();
         let make_layout = |metrics: &Metrics| {
             let mut dock = layout(&kinds, metrics);
-            crate::weather::reserve_cards(&mut dock, metrics, edge, &key.widgets);
+            crate::weather::reserve_cards(
+                &mut dock,
+                metrics,
+                edge,
+                &key.widgets,
+                key.weather_compact,
+            );
             dock
         };
         let mut dock = make_layout(&metrics);

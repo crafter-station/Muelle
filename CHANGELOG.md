@@ -6,6 +6,24 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.1.38]
+
+### English
+
+- The weather card in the Dock can be compact: only the temperature and the
+  sky, in a shorter card (Settings → Dock → Weather → Compact). A side Dock
+  already drew it compact (#198).
+- On Windows 10, the menu bar's clock opens the calendar again, as the
+  taskbar's clock does, instead of the Action Center (#198).
+
+### Español
+
+- La tarjeta del tiempo en el Dock puede ser compacta: solo la temperatura y
+  el cielo, en una tarjeta más corta (Ajustes → Dock → Clima → Compacto). En
+  un Dock lateral ya se dibujaba compacta (#198).
+- En Windows 10, el reloj de la barra superior vuelve a abrir el calendario,
+  como el de la barra de tareas, en vez del Centro de actividades (#198).
+
 ## [0.1.37]
 
 ### English

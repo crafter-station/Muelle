@@ -388,7 +388,7 @@ impl MenuBar {
                 // A target that no longer opens (an uninstalled app) falls
                 // back to what the clock always opened.
                 Some(target) if launcher::open_from(target, origin).is_ok() => {}
-                _ => launcher::open_notifications_from(origin),
+                _ => launcher::open_calendar_from(origin),
             },
             Some(Action::Power) => {
                 let _ = launcher::open_from("ms-settings:powersleep", origin);

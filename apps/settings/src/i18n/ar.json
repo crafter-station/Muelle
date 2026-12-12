@@ -177,6 +177,8 @@
   "jumpListsHint": "نقرة يمنى: ملفات حديثة وعناصر مثبّتة ومهام.",
   "bounceOnOpen": "تحريك الأيقونات عند فتح التطبيقات",
   "weatherTemperatureUnit": "درجة الحرارة",
+  "weatherCompact": "مضغوط",
+  "weatherCompactHint": "درجة الحرارة والسماء فقط، في بطاقة أقصر.",
   "weatherCelsius": "سيلسيوس (°C)",
   "weatherFahrenheit": "فهرنهايت (°F)",
   "weatherTitle": "الطقس",

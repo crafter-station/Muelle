@@ -198,6 +198,10 @@ pub struct Config {
     pub accessory_battery: bool,
     /// Weather card; enabled by default.
     pub weather: bool,
+    /// A shorter weather card along the bottom: the degrees and the sky,
+    /// without the place and the conditions (issue #198). A side Dock always
+    /// draws it compact.
+    pub weather_compact: bool,
     /// The time and date in the Dock, beside the weather (issue #159). Off
     /// by default: the menu bar already shows them.
     pub dock_clock: bool,
@@ -905,6 +909,7 @@ impl Default for Config {
             menu_bar_icon_file: None,
             accessory_battery: false,
             weather: true,
+            weather_compact: false,
             dock_clock: false,
             dock_widget_order: DockWidget::ALL.to_vec(),
             weather_temperature_unit: WeatherTemperatureUnit::Celsius,
@@ -2038,6 +2043,8 @@ mod tests {
         use DockWidget::{Clock, Weather};
         let read = |json: &str| serde_json::from_str::<Config>(json).unwrap_or_default();
         assert!(!Config::default().dock_clock);
+        assert!(!read("{}").weather_compact);
+        assert!(read(r#"{"weatherCompact":true}"#).weather_compact);
         assert_eq!(read("{}").dock_widgets(), [Weather]);
         assert_eq!(
             read(r#"{"dockClock":true}"#).dock_widgets(),

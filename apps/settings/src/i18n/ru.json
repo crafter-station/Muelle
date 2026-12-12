@@ -177,6 +177,8 @@
   "jumpListsHint": "Недавние файлы, закреплённое и действия по правому клику.",
   "bounceOnOpen": "Анимировать открытие приложений",
   "weatherTemperatureUnit": "Температура",
+  "weatherCompact": "Компактно",
+  "weatherCompactHint": "Только температура и небо, в более короткой карточке.",
   "weatherCelsius": "Цельсий (°C)",
   "weatherFahrenheit": "Фаренгейт (°F)",
   "weatherTitle": "Погода",

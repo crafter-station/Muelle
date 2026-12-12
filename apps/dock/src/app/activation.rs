@@ -848,10 +848,24 @@ impl App {
             self.windows.iter().map(|window| window.app_id.as_str()),
             now,
         );
+        let explorer = explorer_id();
+        let pin_explorer = self.config.pin_explorer;
+        let icons = &self.icons;
+        let names = &self.names;
         let mut changed = refined
-            | self
-                .roster
-                .sync(self.windows.iter().map(|window| window.app_id.as_str()));
+            | self.roster.sync_with_recent(
+                self.windows.iter().map(|window| window.app_id.as_str()),
+                |closed_id| {
+                    if !pin_explorer && closed_id == explorer {
+                        return false;
+                    }
+                    let name = icons
+                        .peek(closed_id, "")
+                        .map(|visual| visual.name.as_str())
+                        .or_else(|| names.get(closed_id).map(String::as_str));
+                    super::recent_dedup::should_remember_recent(closed_id, name)
+                },
+            );
         // A window first seen before its profile properties were ready must
         // not leave a second, generic browser icon in the recent-app section.
         for window in &self.windows {
@@ -861,7 +875,7 @@ impl App {
         }
         changed |= self.prune_duplicate_recent(now);
         if !self.config.pin_explorer {
-            self.roster.forget_recent(&explorer_id());
+            changed |= self.roster.forget_recent(&explorer);
         }
         if refined || self.roster.recent() != recent_before.as_slice() {
             save_settings(&self.roster, &self.config);
