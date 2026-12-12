@@ -1134,11 +1134,13 @@ impl Gfx {
         })
     }
 
-    pub fn start_brush(&self, side: u32) -> Result<CompositionSurfaceBrush> {
+    /// `margin`: the tile's inset as a fraction of `side`, the other tiles'
+    /// while every icon is on one (`tiles::INSET`).
+    pub fn start_brush(&self, side: u32, margin: f32) -> Result<CompositionSurfaceBrush> {
         let size = side as f32;
         self.draw(side, side, |dc| {
             // Same margin and corner ratio as a macOS app icon.
-            let inset = size * 0.08;
+            let inset = size * margin;
             let tile = D2D_RECT_F {
                 left: inset,
                 top: inset,

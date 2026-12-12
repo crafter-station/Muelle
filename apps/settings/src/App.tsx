@@ -10,6 +10,7 @@ import {
   type DockApps,
   type DockAutoHideSpeed,
   type DockHidingMode,
+  type IconStyle,
   type GenieSpeed,
   type MascotCharacter,
   type IslandStyle, type IslandPosition, type PlayerStyle,
@@ -50,7 +51,7 @@ import { Card, FeatureTile, FeatureTiles, Row, Segmented, Select, Slider, SubRow
 import {
   AccessoriesTilePreview, DisplaysTilePreview, DockClockPreview, DockDensityPreview, DockItemPreview, DockPreview, dockWidgets, HidingPreview, HoverPreview,
   IslandPreview, MascotPreview, MenuIconPreview, MonitorTilePreview, MusicTilePreview, MusicVisualizerPreview, NotificationsTilePreview, PlayerStylePreview, SettingIcon,
-  SpeedPreview, ThemePreview, UsageGaugePreview, UsageTilePreview,
+  SpeedPreview, ThemePreview, UsageGaugePreview, UsageTilePreview, IconStylePreview,
 } from "./visuals";
 import { type SectionId, SectionIcon } from "./icons";
 import { SearchSection } from "./SearchSection";
@@ -401,6 +402,7 @@ export function App() {
   const displays = windowsPreferences?.displays ?? [];
   const selectedDisplay = displays.find((display) => display.id.toLowerCase() === config.dockMonitor?.toLowerCase());
   const allDisplaysValue = "__all_displays__";
+  const tileColorCount = Object.keys(config.iconTileColors ?? {}).length;
   const monitorChoices = [
     { value: "", label: t.dockMonitorAutomatic },
     { value: allDisplaysValue, label: t.dockMonitorAll },
@@ -517,7 +519,7 @@ export function App() {
               <Card>
                 <VisualChoices<Appearance>
                   label={ownMenuBarTheme ? t.themeDock : t.theme}
-                  columns={3}
+                  columns={4}
                   value={config.appearance ?? "auto"}
                   options={themeChoices}
                   onChange={(appearance) => update({ appearance })}
@@ -645,6 +647,22 @@ export function App() {
                   ]}
                   onChange={(dockDensity) => update({ dockDensity })}
                 />
+                <VisualChoices<IconStyle>
+                  label={t.iconStyle}
+                  value={config.iconTiles ? "tiles" : "original"}
+                  options={[
+                    { value: "original", label: t.iconStyleOriginal, preview: <IconStylePreview tiles={false} /> },
+                    { value: "tiles", label: t.iconStyleTiles, hint: t.iconStyleTilesHint, preview: <IconStylePreview tiles /> },
+                  ]}
+                  onChange={(style) => update({ iconTiles: style === "tiles" })}
+                />
+                <SubRow label={t.iconTileColors} hint={t.iconTileColorsHint} open={Boolean(config.iconTiles)}>
+                  {tileColorCount > 0 ? (
+                    <button type="button" className="push" onClick={() => update({ iconTileColors: {} })}>
+                      {t.iconTileColorsReset.replace("{count}", String(tileColorCount))}
+                    </button>
+                  ) : null}
+                </SubRow>
                 <Row icon={<SettingIcon name="magnification" />} label={t.magnification} hint={t.magnificationHint}>
                   <Toggle
                     label={t.magnification}

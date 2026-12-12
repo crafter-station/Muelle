@@ -10,6 +10,14 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- Uniform icons, as on macOS: every app, folder and the Trash can sit on the
+  same rounded tile as Start, lit from above with a soft shadow, the art
+  centered and sized alike (Settings → Dock → Icon style). Art in one color
+  becomes a white glyph on a vivid tile of that color; any other art keeps
+  its colors on a white tile; icons that are already a square fill their
+  tile instead of being framed. Right-click an icon → Icon color to pick
+  another color, any color, or no tile for that app. Choosing a color
+  redraws that icon alone (#195).
 - The weather card in the Dock can be compact: only the temperature and the
   sky, in a shorter card (Settings → Dock → Weather → Compact). A side Dock
   already drew it compact (#198).
@@ -21,6 +29,15 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
+- Iconos uniformes, como en macOS: cada app, carpeta y la Papelera pueden ir
+  sobre el mismo fondo redondeado que Inicio, iluminado desde arriba y con
+  una sombra suave, con el dibujo centrado y del mismo tamaño (Ajustes → Dock
+  → Estilo de los iconos). Un dibujo de un solo color pasa a ser un glifo
+  blanco sobre un fondo vivo de ese color; cualquier otro conserva sus
+  colores sobre un fondo blanco; los iconos que ya son un cuadrado llenan su
+  fondo en vez de quedar enmarcados. Clic derecho en un icono → Color del
+  icono para elegir otro color, cualquiera, o ningún fondo para esa app.
+  Elegir un color redibuja solo ese icono (#195).
 - La tarjeta del tiempo en el Dock puede ser compacta: solo la temperatura y
   el cielo, en una tarjeta más corta (Ajustes → Dock → Clima → Compacto). En
   un Dock lateral ya se dibujaba compacta (#198).

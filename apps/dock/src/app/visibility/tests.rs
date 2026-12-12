@@ -97,6 +97,7 @@ impl Fixture {
             badge_counts: HashMap::new(),
             assets: HashMap::new(),
             assets_for: None,
+            tiles_for: None,
             placeholder: None,
             remove_label: None,
             config,

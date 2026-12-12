@@ -75,6 +75,14 @@ pub struct Strings {
     pub island_hide_player: &'static str,
     pub island_hide_usage: &'static str,
     pub island_settings: &'static str,
+    /// A Dock item's tile (#195): the item that opens the colors, then the
+    /// colors' menu.
+    pub icon_color: &'static str,
+    pub icon_color_auto: &'static str,
+    pub icon_color_more: &'static str,
+    pub icon_color_none: &'static str,
+    /// The names of `tiles::PALETTE`, in its order.
+    pub tile_colors: [&'static str; 10],
     pub keyboard: &'static str,
     pub jump_pinned: &'static str,
     pub jump_frequent: &'static str,

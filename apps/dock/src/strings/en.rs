@@ -9,6 +9,13 @@ pub(super) const TEXT: Strings = Strings {
     island_hide_player: "Hide media player",
     island_hide_usage: "Hide AI usage",
     island_settings: "Island settings…",
+    icon_color: "Icon color…",
+    icon_color_auto: "Automatic",
+    icon_color_more: "More colors…",
+    icon_color_none: "No tile",
+    tile_colors: [
+        "White", "Graphite", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink",
+    ],
     keyboard: "Keyboard",
     shell_operation_failed: "The operation could not start. Please try again in a moment.",
     open: "&Open",

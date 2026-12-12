@@ -370,6 +370,35 @@ export function DockClockPreview({ on, weather, order, locale, wallpaper }: {
 /** A fixed dock item with its own icon, as the dock shows it. Start is drawn
  * as the dock draws it (`Gfx::start_brush`): a blue tile, top to bottom
  * lighter to deeper, with the white Windows logo. */
+/** Generic one-color art, as the Dock turns it into a white glyph. */
+const SEND_GLYPH = <svg viewBox="0 0 48 48" aria-hidden="true">
+  <path d="M7 23.5 40 9 31 40l-8.5-11.5z" fill="currentColor" />
+  <path d="m22.5 28.5 7.5-9.5" stroke="#000" strokeOpacity=".18" strokeWidth="2.5" strokeLinecap="round" />
+</svg>;
+const CHAT_GLYPH = <svg viewBox="0 0 48 48" aria-hidden="true">
+  <path d="M24 9c-10.5 0-18 6.5-18 14.5 0 4.6 2.5 8.6 6.5 11.2L11 41l7.6-3.6c1.7.4 3.5.6 5.4.6 10.5 0 18-6.5 18-14.5S34.5 9 24 9z" fill="currentColor" />
+</svg>;
+
+/** Original icons, or each on its tile as the Dock draws it: one-color art
+ * in white on a tile of its color, any other art on a white tile. */
+export function IconStylePreview({ tiles }: { tiles: boolean }) {
+  // `tile`: the tile's top and bottom colors; `white`: drawn as a glyph.
+  const items: { art: ReactNode; plain: string; tile: [string, string]; white?: boolean }[] = [
+    { art: <img src={explorerIcon} alt="" />, plain: "", tile: ["#ffffff", "#e7e7ec"] },
+    { art: SEND_GLYPH, plain: "#1f7ff2", tile: ["#6cb8ff", "#1e74ee"], white: true },
+    { art: CHAT_GLYPH, plain: "#2fbf58", tile: ["#7ee08a", "#26b04c"], white: true },
+    { art: <img src={trashIcon} alt="" />, plain: "", tile: ["#ffffff", "#e7e7ec"] },
+  ];
+  return <span className="preview-density">
+    <span className="preview-dock preview-icon-style" data-tiles={tiles ? "" : undefined}>
+      <DockItemPreview item="start" />
+      {items.map(({ art, plain, tile, white }, index) => <span key={index} className="icon-style-item"
+        data-white={white ? "" : undefined}
+        style={{ "--plain": plain, "--tile-top": tile[0], "--tile-bottom": tile[1] } as CSSProperties}>{art}</span>)}
+    </span>
+  </span>;
+}
+
 export function DockItemPreview({ item }: { item: "start" | "explorer" | "downloads" | "trash" }) {
   if (item === "start") {
     return <svg className="dock-item" viewBox="0 0 48 48" aria-hidden="true">

@@ -239,6 +239,7 @@ impl App {
             indicators: self.config.show_indicators,
             widgets: self.config.dock_widgets(),
             weather_compact: self.config.weather_compact,
+            tiles: self.icon_tiles(),
             entries: self.entries_on_display(monitor.screen),
         };
         if self.stage.as_ref().is_some_and(|stage| stage.key == key) {

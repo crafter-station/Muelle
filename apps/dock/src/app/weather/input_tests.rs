@@ -89,6 +89,7 @@ fn mount(app: &mut App, edge: DockEdge) -> Result<(POINT, POINT)> {
             indicators: false,
             widgets: vec![muelle_config::DockWidget::Weather],
             weather_compact: false,
+            tiles: None,
             entries: Vec::new(),
         },
         window_zone: zone,
