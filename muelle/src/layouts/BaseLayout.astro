@@ -2,6 +2,7 @@
 import { Font } from "astro:assets";
 import IconSprite from "@/components/ui/IconSprite.astro";
 import { author, organization, site } from "@/data/site";
+import { getBuildDownloadCount } from "@/lib/downloads";
 import "@/styles/global.css";
 
 interface BreadcrumbItem {
@@ -35,6 +36,7 @@ const normalizedPath =
 const canonical = new URL(normalizedPath, Astro.site ?? site.url);
 const ogImage = site.ogImage ? new URL(site.ogImage, site.url).href : null;
 const appLogo = new URL("/android-chrome-512x512.png", site.url).href;
+const buildDownloadCount = product ? await getBuildDownloadCount() : null;
 
 const home = new URL("/", site.url).href;
 
@@ -144,6 +146,13 @@ const app = !product
         priceCurrency: "USD",
         availability: "https://schema.org/InStock",
       },
+      ...(buildDownloadCount !== null && {
+        interactionStatistic: {
+          "@type": "InteractionCounter",
+          interactionType: "https://schema.org/DownloadAction",
+          userInteractionCount: buildDownloadCount,
+        },
+      }),
       ...(ogImage && { screenshot: ogImage }),
     };
 

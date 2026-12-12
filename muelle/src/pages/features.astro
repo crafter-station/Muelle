@@ -3,6 +3,7 @@ import Container from "@/components/layout/Container.astro";
 import SiteFooter from "@/components/layout/SiteFooter.astro";
 import SiteHeader from "@/components/layout/SiteHeader.astro";
 import Button from "@/components/ui/Button.astro";
+import DownloadCount from "@/components/ui/DownloadCount.astro";
 import Icon from "@/components/ui/Icon.astro";
 import StatStrip from "@/components/ui/StatStrip.astro";
 import { site } from "@/data/site";
@@ -158,6 +159,7 @@ const schema = [
         <div class="feat-cta-actions">
           <Button href={site.download}>
             Download for Windows
+            <DownloadCount />
             <Icon name="arrow-right" size={18} />
           </Button>
           <a class="feat-secondary" href={site.repository} target="_blank" rel="noopener noreferrer">

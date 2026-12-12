@@ -3,6 +3,7 @@ import Container from "@/components/layout/Container.astro";
 import SiteFooter from "@/components/layout/SiteFooter.astro";
 import SiteHeader from "@/components/layout/SiteHeader.astro";
 import Button from "@/components/ui/Button.astro";
+import DownloadCount from "@/components/ui/DownloadCount.astro";
 import Icon from "@/components/ui/Icon.astro";
 import { buildFaqSchema, type FaqItem } from "@/data/faq";
 import { site } from "@/data/site";
@@ -260,6 +261,7 @@ const schema = [
           <div class="cmp-actions">
             <Button href={site.download}>
               Download Muelle (Free)
+              <DownloadCount />
               <Icon name="arrow-right" size={18} />
             </Button>
             <a class="cmp-secondary" href="/features">

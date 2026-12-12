@@ -2,7 +2,7 @@ const REPOSITORY = "crafter-station/Muelle";
 const PAGE_SIZE = 100;
 const MAX_PAGES = 100;
 const CACHE_CONTROL =
-  "public, max-age=3600, s-maxage=3600, stale-while-revalidate=300";
+  "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -16,11 +16,16 @@ async function getInstallerDownloadCount(): Promise<number> {
     url.searchParams.set("per_page", String(PAGE_SIZE));
     url.searchParams.set("page", String(page));
 
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "Muelle-website",
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+
     const response = await fetch(url, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "Muelle-website",
-      },
+      headers,
       signal: AbortSignal.timeout(10_000),
     });
 
