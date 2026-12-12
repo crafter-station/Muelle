@@ -15,6 +15,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   already drew it compact (#198).
 - On Windows 10, the menu bar's clock opens the calendar again, as the
   taskbar's clock does, instead of the Action Center (#198).
+- Fixed on Windows 10: clicking a folder added with "Add folder to Dock"
+  showed nothing in the grid view, because its scroll area used a Windows 11
+  clip (#202).
 
 ### Español
 
@@ -23,6 +26,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   un Dock lateral ya se dibujaba compacta (#198).
 - En Windows 10, el reloj de la barra superior vuelve a abrir el calendario,
   como el de la barra de tareas, en vez del Centro de actividades (#198).
+- Corregido en Windows 10: al hacer clic en una carpeta añadida con «Añadir
+  carpeta al Dock» no aparecía nada en la vista de cuadrícula, porque su zona
+  de desplazamiento usaba un recorte de Windows 11 (#202).
 
 ## [0.1.37]
 

@@ -46,7 +46,7 @@ Unlike legacy docks or closed-source paid tools, Muelle is written from scratch 
 ### Top Menu Bar & Dynamic Island
 - Optional macOS-style translucent top menu bar showing the active application name, customizable system menu icon, system status indicators (Wi-Fi, volume, battery, Bluetooth, input language, clock), and privacy indicators (microphone/camera).
 - Center **Dynamic Island** (Notch or Bubble style) with live media controls, album artwork, real-time WASAPI audio visualizer, and optional AI coding usage quotas.
-- AI coding quota tracking for Claude Code (plus local Claude Desktop fallback), OpenAI Codex, OpenCode Go, Gemini CLI (separate Pro/Flash quotas), and Antigravity — only active while a supported client is running.
+- AI coding quota tracking for Claude Code (plus local Claude Desktop fallback), OpenAI Codex, OpenCode Go, Gemini CLI (separate Pro/Flash quotas), Antigravity, and Z.ai — only active while a supported client is running.
 
 ### Spotlight-Style Search (`Alt+Space`)
 - Instant keyboard-driven launcher (`Alt+Space`, customizable shortcut) to search installed applications, files, folders, and custom indexed directories with sub-frame latency.
@@ -76,7 +76,7 @@ Unlike legacy docks or closed-source paid tools, Muelle is written from scratch 
 
 ## 5. How to Install Muelle on Windows 11 or Windows 10
 
-1. Download `Muelle-Setup.exe` (~2.4 MB) from https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe.
+1. Download `Muelle-Setup.exe` (~2.4 MB) from https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe (or install via Winget with `winget install CrafterStation.Muelle`).
 2. Run `Muelle-Setup.exe`. It installs per-user with no wizard and no administrator privileges required. (If Windows SmartScreen appears for a newly published build, click **More info → Run anyway**; see https://muelle.crafter.run/code-signing-policy for SignPath details.)
 3. Muelle starts immediately, replaces the taskbar with the glass Dock, and registers itself to start with Windows. Right-click the Dock and choose **Settings** to customize size, themes, auto-hide, menu bar, and search.
 

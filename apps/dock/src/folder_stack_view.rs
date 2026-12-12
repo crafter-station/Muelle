@@ -430,12 +430,10 @@ impl FolderStackView {
                 let viewport = c.CreateContainerVisual()?;
                 viewport.SetOffset(v3(0.0, grid.viewport_top))?;
                 viewport.SetSize(v2(width, grid.viewport_height))?;
-                let rect_clip = c.CreateRectangleClip()?;
-                rect_clip.SetLeft(0.0)?;
-                rect_clip.SetTop(0.0)?;
-                rect_clip.SetRight(width)?;
-                rect_clip.SetBottom(grid.viewport_height)?;
-                viewport.SetClip(&rect_clip)?;
+                // An inset clip of zero clips to the viewport's size. Not
+                // `CreateRectangleClip`: it needs build 20348, so on Windows 10
+                // the stack failed to open at all (#202).
+                viewport.SetClip(&c.CreateInsetClip()?)?;
                 layers.InsertAtTop(&viewport)?;
 
                 let content = c.CreateContainerVisual()?;
@@ -1492,6 +1490,68 @@ mod tests {
             ),
             Some(HitTarget::Item(5))
         );
+    }
+
+    /// Both stacks open for real, offscreen. The grid once failed to open on
+    /// Windows 10 because its scroll clip needs Windows 11 (#202).
+    #[test]
+    #[ignore = "Offscreen folder stacks over a temporary folder; no real Dock"]
+    fn native_grid_and_fan_stacks_open() -> Result<()> {
+        use windows::Win32::{
+            System::WinRT::{
+                CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,
+                DispatcherQueueOptions,
+            },
+            UI::WindowsAndMessaging::IsWindowVisible,
+        };
+        let _queue = unsafe {
+            CreateDispatcherQueueController(DispatcherQueueOptions {
+                dwSize: size_of::<DispatcherQueueOptions>() as u32,
+                threadType: DQTYPE_THREAD_CURRENT,
+                apartmentType: DQTAT_COM_STA,
+            })?
+        };
+        let gfx = Gfx::new()?;
+        let folder = std::env::temp_dir().join(format!("muelle-stack-{}", std::process::id()));
+        std::fs::create_dir_all(&folder)?;
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(folder.join(name), b"stack")?;
+        }
+        let placement = StackPlacement {
+            anchor: RECT {
+                left: -31000,
+                top: -30100,
+                right: -30952,
+                bottom: -30052,
+            },
+            screen: RECT {
+                left: -32000,
+                top: -32000,
+                right: -30000,
+                bottom: -30000,
+            },
+            edge: DockEdge::Bottom,
+            scale: 1.0,
+            icon: 48.0,
+            theme: Theme::new(crate::appearance::current()),
+            dock: HWND::default(),
+        };
+        let result = [FolderView::Grid, FolderView::Fan]
+            .into_iter()
+            .try_for_each(|view| {
+                let stack = FolderStackView::show(
+                    &gfx,
+                    folder.to_string_lossy().into_owned(),
+                    view,
+                    FolderSort::Name,
+                    &placement,
+                )?;
+                assert_eq!(stack.entries.len(), 3);
+                assert!(unsafe { IsWindowVisible(stack.hwnd) }.as_bool(), "{view:?}");
+                Ok(())
+            });
+        let _ = std::fs::remove_dir_all(&folder);
+        result
     }
 
     #[test]
