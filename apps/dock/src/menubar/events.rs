@@ -6,7 +6,7 @@ use muelle_config::Language;
 use muelle_shell::{
     launcher,
     status::{self, AudioWatch, Network, Volume},
-    system,
+    system, wifi,
 };
 use std::time::{Duration, Instant};
 use windows::Win32::{
@@ -30,7 +30,7 @@ use crate::{
 use super::{
     Action, CLOCK_TIMER, HEIGHT, INPUT_EVERY_MS, INPUT_TIMER, Island, IslandAction, IslandSection,
     Look, MONITOR_EVERY_MS, MONITOR_FIRST_MS, MONITOR_TIMER, MenuBar, NETWORK_TIMER, OFFLINE_GRACE,
-    Status, TRACK_GAP, TRACK_GAP_TIMER, accessory_readings,
+    Status, TRACK_GAP, TRACK_GAP_TIMER, WIFI_CHANGED, accessory_readings,
     controls::same_volume_indicator,
     island::{available_panel, toggle_panel, usage_moment},
 };
@@ -138,6 +138,17 @@ impl MenuBar {
         };
         look.status.volume = volume;
         self.apply_look(gfx, look)
+    }
+
+    /// What the Wi-Fi list shows changed: redraws the bars showing it.
+    pub fn wifi_changed(&mut self, gfx: &Gfx) -> Result<()> {
+        if self.network_list {
+            self.refresh(gfx)?;
+        }
+        for mirror in &mut self.mirrors {
+            mirror.wifi_changed(gfx)?;
+        }
+        Ok(())
     }
 
     pub fn bluetooth_changed(&mut self, gfx: &Gfx) -> Result<()> {
@@ -292,6 +303,45 @@ impl MenuBar {
                     }
                     return self.audio_changed(gfx);
                 }
+                IslandAction::NetworkList => {
+                    self.network_list = true;
+                    wifi::refresh(self.hwnd.0 as isize, WIFI_CHANGED);
+                }
+                IslandAction::NetworkBack => self.network_list = false,
+                IslandAction::WifiPower => {
+                    wifi::set_power(wifi::snapshot().power != wifi::Power::On);
+                }
+                IslandAction::WifiRefresh => {
+                    wifi::refresh(self.hwnd.0 as isize, WIFI_CHANGED);
+                }
+                IslandAction::WifiDisconnect => wifi::disconnect(),
+                IslandAction::WifiConnect(index) => {
+                    let network = self
+                        .look
+                        .as_ref()
+                        .and_then(|look| look.wifi.as_ref())
+                        .and_then(|wifi| wifi.networks.get(index).cloned());
+                    // A new secured network needs its password, which only
+                    // Windows' own list takes.
+                    if let Some(network) = network
+                        && !wifi::connect(&network)
+                    {
+                        self.dismiss_island(gfx)?;
+                        launcher::open_network_list();
+                        return Ok(());
+                    }
+                }
+                IslandAction::NetworkSettings
+                | IslandAction::WifiSettings
+                | IslandAction::LocationSettings => {
+                    self.dismiss_island(gfx)?;
+                    match action {
+                        IslandAction::WifiSettings => launcher::open_wifi_settings(),
+                        IslandAction::LocationSettings => launcher::open_location_settings(),
+                        _ => launcher::open_network_settings(),
+                    }
+                    return Ok(());
+                }
                 IslandAction::ScrollUsage(direction) => {
                     self.scroll_usage(f32::from(direction) * 72.0)?;
                     return Ok(());
@@ -354,8 +404,9 @@ impl MenuBar {
         if y >= (self.bounds.bottom - self.bounds.top) as f32 {
             return Ok(());
         }
-        // A second click on the speaker closes its slider, as macOS does.
-        let volume_was_open = self.panel == Some(Island::Volume);
+        // A second click on the speaker or the network icon closes its
+        // panel, as macOS does.
+        let icon_panel_was_open = self.panel.filter(|panel| panel.hangs_from_icon());
         self.dismiss_island(gfx)?;
         let hit = self
             .zones
@@ -393,14 +444,18 @@ impl MenuBar {
             Some(Action::Power) => {
                 let _ = launcher::open_from("ms-settings:powersleep", origin);
             }
-            Some(Action::Network) => launcher::open_network_list_from(origin),
+            Some(Action::Network) => {
+                if icon_panel_was_open != Some(Island::Network) {
+                    self.open_network_panel(gfx)?;
+                }
+            }
             // Without an output device there is nothing to slide: Windows'
             // own sound page says why.
             Some(Action::Sound) if self.status.volume.is_none() => {
                 launcher::open_sound_from(origin)
             }
             Some(Action::Sound) => {
-                if !volume_was_open {
+                if icon_panel_was_open != Some(Island::Volume) {
                     self.open_volume_panel(gfx)?;
                 }
             }
@@ -647,6 +702,7 @@ impl MenuBar {
             library_selected: self.library_selected,
             held: self.held,
             picture: self.picture.as_ref().map(|(file, _)| file.clone()),
+            wifi: None,
         };
         self.apply_look(gfx, look)
     }
@@ -838,6 +894,10 @@ impl MenuBar {
         }
         look.notice = self.notice.clone();
         look.panel = self.panel;
+        if self.panel != Some(Island::Network) {
+            self.network_list = false;
+        }
+        look.wifi = self.network_list.then(muelle_shell::wifi::snapshot);
         if look.panel != Some(Island::Usage) {
             self.usage_scroll = 0.0;
         }
