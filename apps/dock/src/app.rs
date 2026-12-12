@@ -35,6 +35,7 @@ mod preferences;
 mod previews;
 mod recent_dedup;
 mod rendering;
+mod status_menus;
 mod system_menu;
 mod tint;
 mod visibility;
@@ -497,6 +498,13 @@ pub(crate) enum Outside {
         anchor: POINT,
         look: crate::appearance::Look,
         section: crate::menubar::IslandSection,
+    },
+    /// The speaker's or the battery's menu on the menu bar.
+    StatusMenu {
+        gfx: Gfx,
+        anchor: POINT,
+        look: crate::appearance::Look,
+        kind: crate::menubar::StatusMenu,
     },
     QuitDock,
     OpenSettings {

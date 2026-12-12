@@ -1,6 +1,7 @@
 pub mod accessories;
 pub mod app_badges;
 pub mod appbar;
+pub mod audio_devices;
 pub mod audio_meter;
 pub mod autostart;
 pub mod browser_profiles;
@@ -23,6 +24,7 @@ pub mod monitor;
 pub mod names;
 pub mod pins;
 pub mod power;
+pub mod power_mode;
 pub mod recycle_bin;
 pub mod sample;
 pub mod screen;

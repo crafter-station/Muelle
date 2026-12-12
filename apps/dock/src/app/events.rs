@@ -24,7 +24,7 @@ use windows::Win32::{
     },
 };
 
-use crate::menubar::MenuBar;
+use crate::menubar::{MenuBar, StatusMenu};
 use crate::{edge_watch, folder_menu, multi_window_view::MultiWindowAction};
 
 use super::{
@@ -213,6 +213,18 @@ fn press_menu_bar(app: &mut App, window: isize, x: f32, y: f32) -> Result<Option
                 look: crate::appearance::menu_bar(),
             }));
         }
+        // The battery's power modes, as macOS's battery menu.
+        if let Some((kind @ StatusMenu::Power, anchor)) = bar.status_menu_at(x, y)
+            && super::status_menus::battery_has_menu()
+        {
+            bar.dismiss_island(&gfx)?;
+            return Ok(Some(Outside::StatusMenu {
+                gfx: gfx.clone(),
+                anchor,
+                look: crate::appearance::menu_bar(),
+                kind,
+            }));
+        }
         bar.click(&gfx, x, y)?;
         Ok(None)
     })?;
@@ -252,6 +264,18 @@ fn context_menu_bar(app: &mut App, window: isize, x: f32, y: f32) -> Result<Opti
                 anchor,
                 look: crate::appearance::menu_bar(),
                 section,
+            }));
+        }
+        // The speaker's devices, and the battery's power modes.
+        if let Some((kind, anchor)) = bar.status_menu_at(x, y)
+            && (kind == StatusMenu::Sound || super::status_menus::battery_has_menu())
+        {
+            bar.dismiss_island(&gfx)?;
+            return Ok(Some(Outside::StatusMenu {
+                gfx: gfx.clone(),
+                anchor,
+                look: crate::appearance::menu_bar(),
+                kind,
             }));
         }
         bar.tray_context(x, y);

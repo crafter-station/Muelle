@@ -10,6 +10,13 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- Right-click the menu bar's speaker to choose where the sound goes and which
+  microphone records, as the taskbar's sound flyout did: useful when Windows
+  does not switch to headphones by itself.
+- Click the menu bar's battery to choose Windows' power mode (best power
+  efficiency, balanced or best performance), as the taskbar's battery flyout
+  did on Windows 10. With a power plan other than Balanced, where Windows
+  offers no modes, it opens the battery settings as before.
 - Uniform icons, as on macOS: every app, folder and the Trash can sit on the
   same rounded tile as Start, lit from above with a soft shadow, the art
   centered and sized alike (Settings → Dock → Icon style). Art in one color
@@ -29,6 +36,14 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
+- Clic derecho en el altavoz de la barra superior para elegir por dónde sale
+  el sonido y qué micrófono graba, como en el panel de sonido de la barra de
+  tareas: útil cuando Windows no cambia solo a los auriculares.
+- Clic en la batería de la barra superior para elegir el modo de energía de
+  Windows (máxima eficiencia, equilibrado o máximo rendimiento), como en el
+  panel de batería de la barra de tareas de Windows 10. Con un plan de
+  energía que no sea Equilibrado, donde Windows no ofrece modos, abre la
+  configuración de batería como antes.
 - Iconos uniformes, como en macOS: cada app, carpeta y la Papelera pueden ir
   sobre el mismo fondo redondeado que Inicio, iluminado desde arriba y con
   una sombra suave, con el dibujo centrado y del mismo tamaño (Ajustes → Dock

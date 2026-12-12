@@ -151,6 +151,15 @@ pub(super) fn run_outside(outside: Outside) {
             }
             menu_bar_refresh();
         }
+        Outside::StatusMenu {
+            gfx,
+            anchor,
+            look,
+            kind,
+        } => {
+            super::status_menus::show(&gfx, anchor, look, kind);
+            menu_bar_refresh();
+        }
         Outside::IslandMenu {
             gfx,
             anchor,
