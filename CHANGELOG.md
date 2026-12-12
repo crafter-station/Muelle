@@ -10,15 +10,15 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
-- A Dock that hides automatically or intelligently comes out when you
-  minimize a window on its display, so the window is seen going into it, as
-  on macOS. It hides again shortly after the window has landed.
+- The menu bar stays hidden on a display that shows a game or video full
+  screen while you work on another display. It used to come back over it as
+  soon as you clicked elsewhere.
 
 ### Español
 
-- Un Dock que se oculta automática o inteligentemente aparece al minimizar
-  una ventana en su pantalla, para que se vea entrar en él, como en macOS.
-  Vuelve a ocultarse poco después de que la ventana llega.
+- La barra superior sigue oculta en una pantalla con un juego o un vídeo a
+  pantalla completa mientras trabajas en otra. Antes volvía a aparecer encima
+  en cuanto hacías clic en otro sitio.
 
 ## [0.1.37]
 
