@@ -444,6 +444,13 @@ pub fn menu_bar_seconds_tick() {
     });
 }
 
+pub fn menu_bar_quiet_tick() {
+    with_app("no molestar", |app| match &mut app.menubar {
+        Some(bar) => bar.quiet_tick(&app.gfx),
+        None => Ok(()),
+    });
+}
+
 pub fn menu_bar_media_changed() {
     with_app("reproducción", |app| match &mut app.menubar {
         Some(bar) => bar.media_changed(&app.gfx),

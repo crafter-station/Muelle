@@ -23,11 +23,15 @@ use crate::{
     scene::Theme,
 };
 
+use windows::Win32::UI::WindowsAndMessaging::SetTimer;
+
+use windows::Win32::UI::WindowsAndMessaging::KillTimer;
+
 use super::{
     Action, CIRCLE_GAP, CIRCLE_LINE, HEIGHT, HIT_SLOP, ICON_DIP, ICON_MARGIN, ICON_PRESSED_INSET,
     ISLAND_EXPANDED_WIDTH, ITEM_GAP, Island, IslandAction, IslandHit, Look, MONITOR_COLUMN_GAP,
     MONITOR_FONT, MONITOR_TUCK, MenuBar, PANEL_GAP, PANEL_RADIUS, PANEL_SHADOW_MARGIN,
-    PLAYER_CARD_WIDTH, SIDE_MARGIN, SQUARES_GAP, Span, animate_scale,
+    PLAYER_CARD_WIDTH, QUIET_EVERY_MS, QUIET_TIMER, SIDE_MARGIN, SQUARES_GAP, Span, animate_scale,
     controls::{volume_popover_layout, volume_span_under},
     glyph, icon_side, icon_time,
     island::{
@@ -216,6 +220,19 @@ impl MenuBar {
         };
 
         self.zones.clear();
+        // Only the main bar asks; its copies take its reading.
+        let watch = look.widgets.notifications && self.mirror.is_none();
+        if watch != self.quiet_watch {
+            self.quiet_watch = watch;
+            // SAFETY: A timer on our own window.
+            unsafe {
+                if watch {
+                    SetTimer(Some(self.hwnd), QUIET_TIMER, QUIET_EVERY_MS, None);
+                } else {
+                    let _ = KillTimer(Some(self.hwnd), QUIET_TIMER);
+                }
+            }
+        }
         let mut left_end = px(if look.widgets.circle {
             ICON_MARGIN
         } else {
@@ -333,10 +350,12 @@ impl MenuBar {
         let mut items: Vec<(LabelBrush, Action)> = Vec::new();
         // The notification bell, when chosen, takes the very end of the bar.
         if look.widgets.notifications {
-            items.push((
-                symbol(&[(glyph::NOTIFICATIONS, 1.0)])?,
-                Action::Notifications,
-            ));
+            let bell = if status.silenced {
+                glyph::NOTIFICATIONS_SILENCED
+            } else {
+                glyph::NOTIFICATIONS
+            };
+            items.push((symbol(&[(bell, 1.0)])?, Action::Notifications));
         }
         items.push((
             gfx.text_brush(&look.clock, scale, false, ink)?,

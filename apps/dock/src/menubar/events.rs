@@ -61,6 +61,20 @@ impl MenuBar {
         self.apply_look(gfx, look)
     }
 
+    /// Redraws the bell when do not disturb was switched.
+    pub fn quiet_tick(&mut self, gfx: &Gfx) -> Result<()> {
+        let silenced = status::notifications_silenced();
+        if silenced == self.status.silenced {
+            return Ok(());
+        }
+        self.status.silenced = silenced;
+        let Some(mut look) = self.look.clone() else {
+            return self.refresh(gfx);
+        };
+        look.status.silenced = silenced;
+        self.apply_look(gfx, look)
+    }
+
     pub fn tick(&mut self, gfx: &Gfx) -> Result<()> {
         if let Some(watch) = &mut self.airplane_watch {
             watch.arm();
@@ -181,6 +195,7 @@ impl MenuBar {
             privacy: status::privacy(),
             battery_percentage: status::battery_percentage_enabled(),
             clock_seconds: status::clock_seconds_enabled(),
+            silenced: status::notifications_silenced(),
         };
     }
 

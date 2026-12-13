@@ -10,6 +10,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- The notification bell shows when do not disturb, or notifications off,
+  silences them.
 - A Launchpad, chosen under Settings → Search → Search style: a full-screen grid
   of all apps with a search field, Pinned, Recommended, the user and the power
   button, opened from a new dock icon. Hold the left button, or right-click, on
@@ -41,6 +43,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### Español
 
+- La campana de notificaciones se ve silenciada con «No molestar» o con las
+  notificaciones apagadas.
 - Un Launchpad, que se elige en Ajustes → Búsqueda → Estilo de búsqueda: una
   cuadrícula a pantalla completa con todas las aplicaciones, un campo de
   búsqueda, Ancladas, Recomendado, el usuario y el botón de encendido, abierta

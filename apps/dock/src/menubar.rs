@@ -163,6 +163,9 @@ const INPUT_EVERY_MS: u32 = 250;
 /// Redraws the clock each second while Windows shows seconds in the taskbar
 /// clock; the minute tick still does the rest.
 const SECONDS_TIMER: usize = 13;
+const QUIET_TIMER: usize = 14;
+/// How often a shown bell checks do not disturb, which tells no one it changed.
+const QUIET_EVERY_MS: u32 = 1_500;
 const PANEL_CLOSE_MS: u32 = 140;
 const PANEL_CLOSE_FALLBACK_MS: u32 = PANEL_CLOSE_MS + 140;
 const PANEL_CLOSE_DONE: u32 = WM_APP + 36;
@@ -238,6 +241,8 @@ pub(crate) mod glyph {
     pub const BLUETOOTH: char = '\u{E702}';
     /// The bell of the Windows 11 notification center ("Ringer").
     pub const NOTIFICATIONS: char = '\u{EA8F}';
+    /// The same bell while notifications are silenced ("RingerSilent").
+    pub const NOTIFICATIONS_SILENCED: char = '\u{E7ED}';
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -338,6 +343,8 @@ struct Status {
     privacy: Privacy,
     battery_percentage: bool,
     clock_seconds: bool,
+    /// Do not disturb, or notifications off: the bell shows it.
+    silenced: bool,
 }
 
 /// What the bar was last drawn for.
@@ -937,6 +944,8 @@ pub struct MenuBar {
     suppress_seek_release: bool,
     pending_volume: Option<u8>,
     volume_target: Option<u8>,
+    /// Whether `QUIET_TIMER` runs.
+    quiet_watch: bool,
     volume_controls: Option<VolumeControls>,
     progress_controls: Option<ProgressControls>,
     progress_timer: bool,

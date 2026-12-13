@@ -5,6 +5,7 @@
 //! callbacks on its own threads; they only post `message` to the bar's window,
 //! which then reads the new state on its UI thread.
 
+use std::ffi::c_void;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -558,6 +559,51 @@ fn battery_percentage_for(windows_11: bool, read: impl FnOnce() -> Option<u32>) 
     // Short-circuit the unsupported read. Reuse the existing battery snapshot
     // and cached OS detection; no extra power queries, watcher or timer.
     !windows_11 || read().is_some_and(|value| value != 0)
+}
+
+/// Whether Windows holds notifications back: do not disturb in any of its
+/// modes, or notifications turned off altogether.
+#[must_use]
+pub fn notifications_silenced() -> bool {
+    quiet_profile().is_some_and(|profile| profile != 0)
+        || dword(
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications"),
+            "ToastEnabled",
+        ) == Some(0)
+}
+
+#[link(name = "ntdll")]
+unsafe extern "system" {
+    fn NtQueryWnfStateData(
+        name: *const u64,
+        type_id: *const c_void,
+        scope: *const c_void,
+        stamp: *mut u32,
+        buffer: *mut c_void,
+        size: *mut u32,
+    ) -> i32;
+}
+
+/// The do not disturb profile: 0 off, 1 priority only, 2 alarms only. Windows
+/// has no public reading of it; this is the state its own shell publishes.
+fn quiet_profile() -> Option<u32> {
+    // WNF_SHEL_QUIET_HOURS_ACTIVE_PROFILE_CHANGED.
+    let name = 0x0D83_063E_A3BF_1C75_u64;
+    let (mut stamp, mut profile) = (0u32, 0u32);
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: A read of a state into a buffer of the size given, which the
+    // call updates with what it wrote.
+    let status = unsafe {
+        NtQueryWnfStateData(
+            &name,
+            std::ptr::null(),
+            std::ptr::null(),
+            &mut stamp,
+            (&raw mut profile).cast(),
+            &mut size,
+        )
+    };
+    (status >= 0 && size == size_of::<u32>() as u32).then_some(profile)
 }
 
 /// Whether the user has Windows show seconds in the taskbar clock
