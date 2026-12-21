@@ -50,6 +50,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Error, Result, w};
 
+use crate::batch;
 use crate::contents;
 use crate::dictionary::{self, Definition, Dictionary};
 use crate::history::History;
