@@ -9,20 +9,21 @@ const IMAGE_EXTENSIONS: &[&str] = &[
     "avif", "bmp", "gif", "jpeg", "jpg", "png", "tif", "tiff", "webp",
 ];
 
+pub(crate) fn is_image_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            IMAGE_EXTENSIONS
+                .iter()
+                .any(|supported| extension.eq_ignore_ascii_case(supported))
+        })
+}
+
 pub fn images_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
     let mut images = Vec::new();
     for entry in fs::read_dir(folder)? {
         let path = entry?.path();
-        let is_image = path.is_file()
-            && path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| {
-                    IMAGE_EXTENSIONS
-                        .iter()
-                        .any(|supported| extension.eq_ignore_ascii_case(supported))
-                });
-        if is_image {
+        if path.is_file() && is_image_path(&path) {
             images.push(path);
         }
     }
