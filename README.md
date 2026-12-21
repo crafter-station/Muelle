@@ -60,9 +60,10 @@
   apps, Windows settings, files by name and by content (through the Windows
   Search index), a calculator, web and keyword searches, and offline
   definitions. Its `+` button opens a folder of images for batch renaming;
-  thumbnails open in the default image viewer, Ctrl+Enter reveals the image
-  in Explorer, and `×` exits batch mode. Chips, or Ctrl+1 to Ctrl+4, narrow
-  the results to one category.
+  thumbnails open in the default image viewer, Ctrl+Space previews the
+  selected image, Ctrl+Enter reveals it in Explorer, and `×` exits batch mode.
+  Mouse-wheel scrolling does not change the image selection. Chips, or Ctrl+1
+  to Ctrl+4, narrow the results to one category.
   It follows the dock's theme and language; configure it, or turn
   it off, in Settings → Search. Definitions are English only and need the
   [WordNet 3.1](https://wordnet.princeton.edu/) dictionary: from a copy of
