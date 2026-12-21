@@ -55,7 +55,7 @@ use std::{
 };
 
 use anyhow::Result;
-use muelle_config::{Config, DockDensity};
+use muelle_config::{Config, DockDensity, ExplorerIcon, StartIcon};
 use muelle_core::{
     attention::Attention,
     frame::{DockEdge, Frame as DockFrame},
@@ -113,11 +113,11 @@ pub use events::{
     menu_bar_island_hover_tick, menu_bar_media_changed, menu_bar_mirror_event,
     menu_bar_monitor_tick, menu_bar_music_char, menu_bar_music_focus_lost, menu_bar_music_key,
     menu_bar_music_levels_changed, menu_bar_pointer_moved, menu_bar_progress_tick,
-    menu_bar_registry_changed, menu_bar_scrolled, menu_bar_seconds_tick, menu_bar_slider_press,
-    menu_bar_slider_release, menu_bar_tick, menu_bar_tray_changed, menu_bar_tray_context,
-    menu_bar_volume_flush, multi_window_view_dismiss, multi_window_view_middle_click,
-    multi_window_view_press, multi_window_view_release, multi_window_view_scroll,
-    multi_window_view_tick,
+    menu_bar_registry_changed, menu_bar_scrolled, menu_bar_seconds_tick, menu_bar_shelf_changed,
+    menu_bar_shelf_drag, menu_bar_slider_press, menu_bar_slider_release, menu_bar_tick,
+    menu_bar_tray_changed, menu_bar_tray_context, menu_bar_volume_flush, multi_window_view_dismiss,
+    multi_window_view_middle_click, multi_window_view_press, multi_window_view_release,
+    multi_window_view_scroll, multi_window_view_tick,
 };
 pub(crate) use input::primary_button_down;
 pub use lifecycle::{request_quit, run};
@@ -357,6 +357,18 @@ const CMD_FOLDER_VIEW_GRID: u32 = 28;
 const CMD_FOLDER_VIEW_FAN: u32 = 29;
 const CMD_FOLDER_VIEW_LIST: u32 = 30;
 const CMD_ICON_COLOR: u32 = 31;
+const CMD_START_APPS: u32 = 32;
+const CMD_START_MOBILITY: u32 = 33;
+const CMD_START_EVENT_VIEWER: u32 = 34;
+const CMD_START_SYSTEM: u32 = 35;
+const CMD_START_DEVICE_MANAGER: u32 = 36;
+const CMD_START_NETWORK: u32 = 37;
+const CMD_START_DISK_MANAGEMENT: u32 = 38;
+const CMD_START_COMPUTER_MANAGEMENT: u32 = 39;
+const CMD_START_SHELL: u32 = 40;
+const CMD_START_SHELL_ADMIN: u32 = 41;
+const CMD_START_RUN: u32 = 42;
+const CMD_START_DESKTOP: u32 = 43;
 const CMD_WINDOW: u32 = 100;
 /// Jump list entries start here, after any window command.
 const CMD_JUMP: u32 = 1000;
@@ -466,6 +478,8 @@ pub(crate) enum Outside {
     Open(String),
     /// Start, beside the dock icon it was opened from when there is one.
     OpenStart(Option<launcher::StartAnchor>),
+    OpenRun,
+    ShowDesktop,
     OpenLaunchpad,
     Activate(Vec<isize>),
     Minimize(Vec<isize>),
@@ -689,6 +703,8 @@ struct StageKey {
     weather_compact: bool,
     /// Every icon on a tile, with the colors chosen by hand (#195).
     tiles: Option<IconTiles>,
+    explorer_icon: ExplorerIcon,
+    start_icon: StartIcon,
     entries: Vec<Entry>,
 }
 
@@ -830,6 +846,12 @@ pub(crate) struct App {
     taskbar_attempts: u8,
     /// When a taskbar showing on screen last made the dock hide it again.
     taskbar_repaired: Option<Instant>,
+    /// Whether the dock may reserve its strip: once the Windows taskbar has
+    /// left the edge, or the dock stopped waiting for it. Reserved beside a
+    /// taskbar still showing, the two strips stacked and the work area lost
+    /// a row of desktop icons for a moment, which Windows moved away, some
+    /// onto another display, at every start and update (#292).
+    edge_free: bool,
     fullscreen: bool,
     smart_hidden: bool,
     /// Until when a hidden dock stays out to show an app asking for
@@ -980,6 +1002,48 @@ pub(crate) struct App {
     /// 0 = resting, 1 = full magnification.
     amount: Spring,
     last_frame: Instant,
+}
+
+#[cfg(test)]
+mod stage_key_tests {
+    use super::*;
+
+    fn key(explorer_icon: ExplorerIcon, start_icon: StartIcon) -> StageKey {
+        StageKey {
+            edge_gap: 8,
+            window_gap: 8,
+            screen: RECT::default(),
+            edge: DockEdge::Bottom,
+            top_inset: 0,
+            scale: 1.0,
+            look: crate::appearance::resolve(muelle_config::Appearance::Dark, false, false),
+            bin_full: false,
+            auto_hide: false,
+            smart_hide: false,
+            icon_size: 48,
+            density: DockDensity::Normal,
+            max_scale: 1.0,
+            indicators: true,
+            widgets: Vec::new(),
+            weather_compact: false,
+            tiles: None,
+            explorer_icon,
+            start_icon,
+            entries: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn icon_choices_are_part_of_the_dock_scene_key() {
+        assert!(
+            key(ExplorerIcon::Native, StartIcon::Logo)
+                != key(ExplorerIcon::Finder, StartIcon::Logo)
+        );
+        assert!(
+            key(ExplorerIcon::Native, StartIcon::Logo)
+                != key(ExplorerIcon::Native, StartIcon::Tile)
+        );
+    }
 }
 
 thread_local! {
