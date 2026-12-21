@@ -1,6 +1,8 @@
 {
   "dockApps": "Apps que se muestran",
   "dockAppsHint": "Las apps fijadas siguen disponibles en todas las pantallas.",
+  "dockShimmer": "Brillo del Dock",
+  "dockShimmerHint": "Un reflejo suave recorre el cristal del Dock.",
   "dockAppsAll": "De todas las pantallas",
   "dockAppsDisplay": "De la pantalla del Dock",
   "dockMonitor": "Mostrar Dock en",

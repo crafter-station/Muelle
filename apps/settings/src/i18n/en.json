@@ -1,6 +1,8 @@
 {
   "dockApps": "Apps shown",
   "dockAppsHint": "Pinned apps stay available on every display.",
+  "dockShimmer": "Dock shimmer",
+  "dockShimmerHint": "A soft highlight sweeps across the Dock’s glass.",
   "dockAppsAll": "From all displays",
   "dockAppsDisplay": "From the Dock’s display",
   "dockMonitor": "Show Dock on",

@@ -1,6 +1,8 @@
 {
   "dockApps": "दिखाए जाने वाले ऐप",
   "dockAppsHint": "पिन किए गए ऐप सभी डिस्प्ले पर उपलब्ध रहते हैं।",
+  "dockShimmer": "Dock की चमक",
+  "dockShimmerHint": "एक हल्की चमक Dock के काँच पर चलती है।",
   "dockAppsAll": "सभी डिस्प्ले के",
   "dockAppsDisplay": "Dock वाले डिस्प्ले के",
   "dockMonitor": "Dock कहाँ दिखाएँ",

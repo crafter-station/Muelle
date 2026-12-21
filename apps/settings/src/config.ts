@@ -256,6 +256,7 @@ export interface Config {
   /** A divider between pinned apps and running apps that are not pinned. */
   separatePinned?: boolean;
   bounceOnOpen: boolean;
+  dockShimmer?: boolean;
   mascot: boolean;
   mascotCharacter?: MascotCharacter;
   mascotAlwaysVisible?: boolean;
