@@ -204,6 +204,8 @@ struct App {
     launch: Option<Launch>,
     /// Set while the launcher is fading out.
     leaving: bool,
+    /// Set while the batch folder dialog is open.
+    picking: bool,
     /// How many more times to put the dock above the launcher.
     raises: u32,
     /// Where the left button is being held, and whether that has already
@@ -421,6 +423,7 @@ fn install(window: HWND, config: Config, config_path: PathBuf, dock: u32) -> Res
         only: None,
         launch: None,
         leaving: false,
+        picking: false,
         raises: 0,
         press: None,
         held: false,
@@ -818,32 +821,7 @@ impl App {
                 .selected
                 .saturating_sub(self.max_rows / 2)
                 .min(images.len().saturating_sub(self.max_rows));
-            self.rows = images
-                .iter()
-                .skip(self.batch_offset)
-                .take(self.max_rows)
-                .filter_map(|path| {
-                    let name = path.file_name()?.to_string_lossy().into_owned();
-                    Some(Row {
-                        section: "Batch Rename",
-                        entry: search::Entry::new(
-                            Kind::File,
-                            name,
-                            path.to_string_lossy().into_owned(),
-                        ),
-                        badge: None,
-                    })
-                })
-                .collect();
-            if self.icons_requested.len() > ICON_CACHE_LIMIT {
-                self.icons_requested.clear();
-                self.renderer.clear_icons();
-            }
-            for row in &self.rows {
-                if self.icons_requested.insert(row.entry.target.clone()) {
-                    let _ = self.icon_requests.send(row.entry.target.clone());
-                }
-            }
+            self.fill_batch_rows();
             return;
         }
         let text = self.field.text();
@@ -859,6 +837,60 @@ impl App {
         self.search_contents(query.content_search(self.config.show_contents));
         self.compose();
         self.selected = 0;
+    }
+
+    /// Builds the rows for the visible window of the batch.
+    fn fill_batch_rows(&mut self) {
+        let Some(images) = &self.batch_images else {
+            return;
+        };
+        self.rows = images
+            .iter()
+            .skip(self.batch_offset)
+            .take(self.max_rows)
+            .filter_map(|path| {
+                let name = path.file_name()?.to_string_lossy().into_owned();
+                Some(Row {
+                    section: "Batch Rename",
+                    entry: search::Entry::new(
+                        Kind::File,
+                        name,
+                        path.to_string_lossy().into_owned(),
+                    ),
+                    badge: None,
+                })
+            })
+            .collect();
+        if self.icons_requested.len() > ICON_CACHE_LIMIT {
+            self.icons_requested.clear();
+            self.renderer.clear_icons();
+        }
+        for row in &self.rows {
+            if self.icons_requested.insert(row.entry.target.clone()) {
+                let _ = self.icon_requests.send(row.entry.target.clone());
+            }
+        }
+    }
+
+    /// Scrolls the batch list by whole wheel notches, leaving the selection
+    /// and the name being typed alone.
+    fn batch_wheel(&mut self, onward: i32) -> Action {
+        self.ensure_search_current();
+        // Touchpads send fractions of a notch, which add up.
+        self.wheel += onward;
+        let notches = self.wheel / 120;
+        self.wheel %= 120;
+        let count = self.batch_images.as_ref().map_or(0, Vec::len);
+        let offset = self
+            .batch_offset
+            .saturating_add_signed(notches as isize)
+            .min(count.saturating_sub(self.max_rows));
+        if offset == self.batch_offset {
+            return Action::None;
+        }
+        self.batch_offset = offset;
+        self.fill_batch_rows();
+        Action::Redraw
     }
 
     fn sync_definition_panel(&mut self, want_panel: bool) {
@@ -1235,7 +1267,10 @@ impl App {
             field: &self.field,
             rows: &self.rows,
             selected: if batch_mode {
-                self.selected.saturating_sub(self.batch_offset)
+                // Highlight nothing while the selection is scrolled out of view.
+                self.selected
+                    .checked_sub(self.batch_offset)
+                    .unwrap_or(usize::MAX)
             } else {
                 self.selected
             },
@@ -1461,19 +1496,14 @@ impl App {
             let (x, y) = self.point(lparam);
             return self.grid_moved(x, y);
         }
+        // Hovering must not select in the batch list: that moves the list and
+        // replaces the name being typed. Click, arrows and the wheel do it.
+        if self.batch_images.is_some() && self.launch.is_none() {
+            return Action::None;
+        }
         match self.row_under(lparam) {
-            Some(row)
-                if (if self.batch_images.is_some() && self.launch.is_none() {
-                    row + self.batch_offset
-                } else {
-                    row
-                }) != self.selected =>
-            {
-                if self.batch_images.is_some() && self.launch.is_none() {
-                    self.select_batch_image(row + self.batch_offset);
-                } else {
-                    self.selected = row;
-                }
+            Some(row) if row != self.selected => {
+                self.selected = row;
                 Action::Redraw
             }
             _ => Action::None,
@@ -1515,7 +1545,10 @@ impl App {
             Some(row) => {
                 if self.batch_images.is_some() && self.launch.is_none() {
                     let target = self.rows[row].entry.target.clone();
-                    self.select_batch_image(row + self.batch_offset);
+                    let offset = self.batch_offset;
+                    self.select_batch_image(row + offset);
+                    self.batch_offset = offset;
+                    self.fill_batch_rows();
                     return if x < render::TEXT_LEFT {
                         Action::Open(target)
                     } else {
@@ -1925,7 +1958,17 @@ fn perform(window: HWND, action: Action) {
         }
         Action::OpenSettings => open_settings(window),
         Action::PickBatchFolder => {
-            if let Some(folder) = muelle_shell::folder::pick(window.0 as isize, None) {
+            with_app(|app| app.picking = true);
+            let picked = muelle_shell::folder::pick(window.0 as isize, None);
+            with_app(|app| app.picking = false);
+            // Take the keyboard back, whether a folder was chosen or not.
+            // SAFETY: Showing and focusing our own window.
+            unsafe {
+                let _ = ShowWindow(window, SW_SHOW);
+                let _ = SetForegroundWindow(window);
+                let _ = SetFocus(Some(window));
+            }
+            if let Some(folder) = picked {
                 match batch::images_in(std::path::Path::new(&folder)) {
                     Ok(images) => {
                         if let Some(action) = with_app(|app| {
@@ -2053,6 +2096,8 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                     app.page_wheel(onward)
                 } else if sideways {
                     Action::None
+                } else if app.batch_images.is_some() && app.launch.is_none() {
+                    app.batch_wheel(onward)
                 } else {
                     app.scroll(onward as f32 / 120.0 * SCROLL_STEP)
                 }
@@ -2061,7 +2106,9 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
         // Clicking anywhere else dismisses the window, unless turned off.
         WM_ACTIVATE if (wparam.0 & 0xFFFF) as u32 == WA_INACTIVE => {
             // The launcher covers the screen, so it never stays behind.
-            if with_app(|app| app.config.close_on_blur || app.launch.is_some())? {
+            if with_app(|app| {
+                !app.picking && (app.config.close_on_blur || app.launch.is_some())
+            })? {
                 Action::Hide
             } else {
                 Action::None
