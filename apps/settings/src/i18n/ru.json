@@ -1,6 +1,8 @@
 {
   "dockApps": "Показываемые приложения",
   "dockAppsHint": "Закреплённые приложения доступны на всех экранах.",
+  "dockShimmer": "Мерцание Dock",
+  "dockShimmerHint": "Мягкий блик скользит по стеклу Dock.",
   "dockAppsAll": "Со всех экранов",
   "dockAppsDisplay": "С экрана Dock",
   "dockMonitor": "Показывать Dock на",

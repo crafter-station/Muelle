@@ -1,6 +1,8 @@
 {
   "dockApps": "التطبيقات المعروضة",
   "dockAppsHint": "تبقى التطبيقات المثبتة متاحة على جميع الشاشات.",
+  "dockShimmer": "لمعان Dock",
+  "dockShimmerHint": "يمرّ بريق ناعم على زجاج Dock.",
   "dockAppsAll": "من جميع الشاشات",
   "dockAppsDisplay": "من شاشة Dock",
   "dockMonitor": "إظهار Dock على",

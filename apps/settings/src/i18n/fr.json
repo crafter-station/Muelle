@@ -1,6 +1,8 @@
 {
   "dockApps": "Applications affichées",
   "dockAppsHint": "Les apps épinglées restent disponibles sur tous les écrans.",
+  "dockShimmer": "Reflet du Dock",
+  "dockShimmerHint": "Un reflet doux parcourt le verre du Dock.",
   "dockAppsAll": "De tous les écrans",
   "dockAppsDisplay": "De l’écran du Dock",
   "dockMonitor": "Afficher le Dock sur",

@@ -1,6 +1,8 @@
 {
   "dockApps": "표시할 앱",
   "dockAppsHint": "고정된 앱은 모든 디스플레이에서 항상 표시됩니다.",
+  "dockShimmer": "Dock 반짝임",
+  "dockShimmerHint": "부드러운 빛이 Dock 유리를 따라 움직입니다.",
   "dockAppsAll": "모든 디스플레이의 앱",
   "dockAppsDisplay": "독이 있는 디스플레이의 앱만",
   "dockMonitor": "독 표시 위치",

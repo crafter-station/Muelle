@@ -1,6 +1,8 @@
 {
   "dockApps": "显示的应用",
   "dockAppsHint": "固定的应用在所有屏幕上均可用。",
+  "dockShimmer": "程序坞微光",
+  "dockShimmerHint": "柔和的光泽会扫过程序坞的玻璃表面。",
   "dockAppsAll": "来自所有屏幕",
   "dockAppsDisplay": "来自 Dock 所在屏幕",
   "dockMonitor": "显示 Dock 的屏幕",
