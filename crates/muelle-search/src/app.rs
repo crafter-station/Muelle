@@ -175,7 +175,6 @@ enum Action {
     Uninstall(Removal),
     OpenSettings,
     PickBatchFolder,
-    Pinterest(String),
 }
 
 struct App {
@@ -836,6 +835,15 @@ impl App {
                     })
                 })
                 .collect();
+            if self.icons_requested.len() > ICON_CACHE_LIMIT {
+                self.icons_requested.clear();
+                self.renderer.clear_icons();
+            }
+            for row in &self.rows {
+                if self.icons_requested.insert(row.entry.target.clone()) {
+                    let _ = self.icon_requests.send(row.entry.target.clone());
+                }
+            }
             return;
         }
         let text = self.field.text();
@@ -1124,6 +1132,18 @@ impl App {
         self.run_search();
     }
 
+    fn cancel_batch(&mut self) -> Action {
+        self.batch_images = None;
+        self.batch_status = None;
+        self.batch_offset = 0;
+        self.selected = 0;
+        self.only = None;
+        self.field.clear();
+        self.search_dirty = true;
+        self.ensure_search_current();
+        Action::Refresh
+    }
+
     fn rename_batch_image(&mut self) -> Action {
         let Some(path) = self
             .batch_images
@@ -1205,9 +1225,10 @@ impl App {
         let panel_height = self.panel_height();
         let chips = self.chips();
         let batch_mode = self.batch_images.is_some() && self.launch.is_none();
-        let batch_hint = self.batch_status.as_deref().unwrap_or(
-            "↑↓ select  ·  Enter rename  ·  Ctrl+Enter Pinterest + Explorer (Lens upload)",
-        );
+        let batch_hint = self
+            .batch_status
+            .as_deref()
+            .unwrap_or("↑↓ select  ·  Enter rename  ·  Ctrl+Enter show in Explorer");
         let view = View {
             hidden: &self.hidden,
             strings: self.strings,
@@ -1317,17 +1338,12 @@ impl App {
         self.caret_visible = true;
         if self.batch_images.is_some() && self.launch.is_none() {
             return match key {
-                VK_ESCAPE => {
-                    self.batch_images = None;
-                    self.batch_status = None;
-                    self.field.clear();
-                    self.edited()
-                }
+                VK_ESCAPE => self.cancel_batch(),
                 VK_RETURN if control => self
                     .batch_images
                     .as_ref()
                     .and_then(|images| images.get(self.selected))
-                    .map(|path| Action::Pinterest(path.to_string_lossy().into_owned()))
+                    .map(|path| Action::Reveal(path.to_string_lossy().into_owned()))
                     .unwrap_or(Action::None),
                 VK_RETURN => self.rename_batch_image(),
                 VK_UP => {
@@ -1471,6 +1487,13 @@ impl App {
         }
         let (x, y) = self.point(lparam);
         if self.launch.is_none()
+            && self.batch_images.is_some()
+            && (self.look.width - 96.0..=self.look.width - 58.0).contains(&x)
+            && (10.0..=46.0).contains(&y)
+        {
+            return self.cancel_batch();
+        }
+        if self.launch.is_none()
             && (self.look.width - 52.0..=self.look.width - 14.0).contains(&x)
             && (10.0..=46.0).contains(&y)
         {
@@ -1490,8 +1513,13 @@ impl App {
         match self.row_under(lparam) {
             Some(row) => {
                 if self.batch_images.is_some() && self.launch.is_none() {
+                    let target = self.rows[row].entry.target.clone();
                     self.select_batch_image(row + self.batch_offset);
-                    return Action::Redraw;
+                    return if x < render::TEXT_LEFT {
+                        Action::Open(target)
+                    } else {
+                        Action::Redraw
+                    };
                 }
                 self.selected = row;
                 // Clicking a definition being read must not close the window.
@@ -1900,6 +1928,8 @@ fn perform(window: HWND, action: Action) {
                 match batch::images_in(std::path::Path::new(&folder)) {
                     Ok(images) => {
                         if let Some(action) = with_app(|app| {
+                            app.icons_requested.clear();
+                            app.renderer.clear_icons();
                             app.batch_images = Some(images);
                             app.batch_status = app
                                 .batch_images
@@ -1932,12 +1962,6 @@ fn perform(window: HWND, action: Action) {
                     }
                 }
             }
-        }
-        Action::Pinterest(path) => {
-            hand_over_foreground();
-            shell::open("https://www.pinterest.com/".into());
-            shell::reveal(path);
-            hide(window);
         }
     }
 }

@@ -60,9 +60,9 @@
   apps, Windows settings, files by name and by content (through the Windows
   Search index), a calculator, web and keyword searches, and offline
   definitions. Its `+` button opens a folder of images for batch renaming;
-  Ctrl+Enter opens Pinterest and the selected image in Explorer for manual
-  Pinterest Lens lookup. Chips, or Ctrl+1 to Ctrl+4, narrow the results to
-  one category.
+  thumbnails open in the default image viewer, Ctrl+Enter reveals the image
+  in Explorer, and `×` exits batch mode. Chips, or Ctrl+1 to Ctrl+4, narrow
+  the results to one category.
   It follows the dock's theme and language; configure it, or turn
   it off, in Settings → Search. Definitions are English only and need the
   [WordNet 3.1](https://wordnet.princeton.edu/) dictionary: from a copy of
@@ -233,7 +233,5 @@ Search happens on your PC: what you type is not sent anywhere, and a web search
 opens your browser only when you choose that result. What you open from it is
 remembered in `%APPDATA%\Muelle\search-history.tsv` to rank it higher; turn that
 off, or clear it, in Settings → Search.
-Muelle never uploads images; Pinterest Lens lookup is started only when you
-choose it, and any image upload is performed manually in Pinterest.
 
 Details: [muelle.crafter.run/privacy](https://muelle.crafter.run/privacy).

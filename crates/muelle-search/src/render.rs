@@ -1105,7 +1105,7 @@ impl Painter<'_> {
         );
         let mut right = self.look.text_right();
         if view.launch.is_none() {
-            right -= 44.0;
+            right -= if view.batch_mode { 84.0 } else { 44.0 };
         }
         if view.indexing {
             self.text(
@@ -1193,9 +1193,42 @@ impl Painter<'_> {
             if view.launch.is_none() {
                 let button = rect(self.look.width - 52.0, 10.0, self.look.width - 14.0, 46.0);
                 self.fill(button, 10.0, self.palette.chip);
-                self.text("+", &self.formats.search_glyph, button, self.palette.text);
+                if view.batch_mode {
+                    let cancel = rect(self.look.width - 96.0, 10.0, self.look.width - 58.0, 46.0);
+                    self.fill(cancel, 10.0, self.palette.chip);
+                    self.draw_bar_icon(self.look.width - 77.0, 28.0, true);
+                }
+                self.draw_bar_icon(self.look.width - 33.0, 28.0, false);
             }
             selection.map(|_| ())
+        }
+    }
+
+    fn draw_bar_icon(&self, x: f32, y: f32, close: bool) {
+        let half = 6.0;
+        let (start_a, end_a, start_b, end_b) = if close {
+            (
+                Vector2::new(x - half, y - half),
+                Vector2::new(x + half, y + half),
+                Vector2::new(x + half, y - half),
+                Vector2::new(x - half, y + half),
+            )
+        } else {
+            (
+                Vector2::new(x - half, y),
+                Vector2::new(x + half, y),
+                Vector2::new(x, y - half),
+                Vector2::new(x, y + half),
+            )
+        };
+        unsafe {
+            self.target.brush.SetColor(&self.palette.text);
+            self.target
+                .surface
+                .DrawLine(start_a, end_a, &self.target.brush, 2.0, None);
+            self.target
+                .surface
+                .DrawLine(start_b, end_b, &self.target.brush, 2.0, None);
         }
     }
 
