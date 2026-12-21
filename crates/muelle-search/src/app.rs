@@ -173,6 +173,8 @@ enum Action {
     RunAsAdmin(String),
     Uninstall(Removal),
     OpenSettings,
+    PickBatchFolder,
+    Pinterest(String),
 }
 
 struct App {
@@ -191,6 +193,11 @@ struct App {
     field: TextField,
     rows: Vec<Row>,
     selected: usize,
+    /// Image paths currently shown in the batch renamer.
+    batch_images: Option<Vec<PathBuf>>,
+    /// First image in the visible window of a large batch.
+    batch_offset: usize,
+    batch_status: Option<String>,
     /// The category the results are narrowed to.
     only: Option<Kind>,
     /// Set while the window is the full-screen launcher.
@@ -408,6 +415,9 @@ fn install(window: HWND, config: Config, config_path: PathBuf, dock: u32) -> Res
         field: TextField::default(),
         rows: Vec::new(),
         selected: 0,
+        batch_images: None,
+        batch_offset: 0,
+        batch_status: None,
         only: None,
         launch: None,
         leaving: false,
@@ -800,6 +810,33 @@ impl App {
     /// Searches again after the text changes.
     fn run_search(&mut self) {
         self.search_dirty = false;
+        if self.launch.is_none()
+            && let Some(images) = &self.batch_images
+        {
+            self.selected = self.selected.min(images.len().saturating_sub(1));
+            self.batch_offset = self
+                .selected
+                .saturating_sub(self.max_rows / 2)
+                .min(images.len().saturating_sub(self.max_rows));
+            self.rows = images
+                .iter()
+                .skip(self.batch_offset)
+                .take(self.max_rows)
+                .filter_map(|path| {
+                    let name = path.file_name()?.to_string_lossy().into_owned();
+                    Some(Row {
+                        section: "Batch Rename",
+                        entry: search::Entry::new(
+                            Kind::File,
+                            name,
+                            path.to_string_lossy().into_owned(),
+                        ),
+                        badge: None,
+                    })
+                })
+                .collect();
+            return;
+        }
         let text = self.field.text();
         let query = Query::parse(&text);
         // A category lasts only as long as the search it narrows.
@@ -979,7 +1016,9 @@ impl App {
         }
         self.only = None;
         self.launch = None;
-        if self.config.keep_query && !launcher {
+        if self.batch_images.is_some() && !launcher {
+            self.select_batch_image(self.selected);
+        } else if self.config.keep_query && !launcher {
             self.field.select_all();
         } else {
             self.field.clear();
@@ -1060,12 +1099,60 @@ impl App {
     }
 
     fn layout(&self) -> Layout {
-        let chips = !self.chips().is_empty();
+        let chips = !self.chips().is_empty() || self.batch_images.is_some();
         Layout::new(&self.rows, self.panel_height(), chips, &self.look)
+    }
+
+    fn select_batch_image(&mut self, index: usize) {
+        let Some(images) = &self.batch_images else {
+            return;
+        };
+        if images.is_empty() {
+            self.selected = 0;
+            self.field.clear();
+            return;
+        }
+        self.selected = index.min(images.len() - 1);
+        let stem = images[self.selected]
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy();
+        self.field.clear();
+        self.field.insert(&stem);
+        self.search_dirty = true;
+        self.run_search();
+    }
+
+    fn rename_batch_image(&mut self) -> Action {
+        let Some(path) = self
+            .batch_images
+            .as_ref()
+            .and_then(|images| images.get(self.selected))
+            .cloned()
+        else {
+            return Action::None;
+        };
+        match batch::rename_image(&path, &self.field.text()) {
+            Ok(renamed) => {
+                if let Some(images) = &mut self.batch_images {
+                    images[self.selected] = renamed;
+                }
+                self.batch_status = None;
+                self.select_batch_image(self.selected.saturating_add(1));
+                Action::Refresh
+            }
+            Err(error) => {
+                self.batch_status = Some(format!("Rename failed: {error}"));
+                Action::Redraw
+            }
+        }
     }
 
     /// The category chips, which ordinary searches have.
     fn chips(&self) -> Vec<(Kind, &'static str)> {
+        if self.batch_images.is_some() && self.launch.is_none() {
+            return Vec::new();
+        }
         match Query::parse(&self.field.text()) {
             Query::General(_) => search::categories(&self.config, self.strings),
             _ => Vec::new(),
@@ -1082,6 +1169,14 @@ impl App {
     }
 
     fn scroll(&mut self, distance: f32) -> Action {
+        if self.batch_images.is_some() && self.launch.is_none() {
+            let step = (distance / SCROLL_STEP).round() as isize;
+            if step == 0 {
+                return Action::None;
+            }
+            self.select_batch_image(self.selected.saturating_add_signed(step));
+            return Action::Redraw;
+        }
         self.ensure_search_current();
         let limit = (self.renderer.definition_height() - self.panel_height()).max(0.0);
         self.panel_scroll = (self.panel_scroll + distance).clamp(0.0, limit);
@@ -1108,6 +1203,10 @@ impl App {
         }
         let panel_height = self.panel_height();
         let chips = self.chips();
+        let batch_mode = self.batch_images.is_some() && self.launch.is_none();
+        let batch_hint = self.batch_status.as_deref().unwrap_or(
+            "↑↓ select  ·  Enter rename  ·  Ctrl+Enter Pinterest + Explorer (Lens upload)",
+        );
         let view = View {
             hidden: &self.hidden,
             strings: self.strings,
@@ -1118,11 +1217,17 @@ impl App {
             panel_scroll: self.panel_scroll,
             field: &self.field,
             rows: &self.rows,
-            selected: self.selected,
+            selected: if batch_mode {
+                self.selected.saturating_sub(self.batch_offset)
+            } else {
+                self.selected
+            },
             caret_visible: self.caret_visible,
             indexing: self.indexing,
             look: self.look,
             launch: self.launch.as_ref(),
+            batch_mode,
+            batch_hint: batch_mode.then_some(batch_hint),
         };
         self.renderer.paint(self.window, self.scale, &view);
     }
@@ -1196,6 +1301,9 @@ impl App {
     /// Called after any change to the text. Marks search dirty and lets Windows
     /// coalesce queued typing/backspace bursts before running one search + paint.
     fn edited(&mut self) -> Action {
+        if self.batch_images.is_some() {
+            self.batch_status = None;
+        }
         if let Some(launch) = &mut self.launch {
             launch.popup = None;
         }
@@ -1206,6 +1314,36 @@ impl App {
     fn key(&mut self, key: VIRTUAL_KEY) -> Action {
         let control = input::control_down();
         self.caret_visible = true;
+        if self.batch_images.is_some() && self.launch.is_none() {
+            return match key {
+                VK_ESCAPE => {
+                    self.batch_images = None;
+                    self.batch_status = None;
+                    self.field.clear();
+                    self.edited()
+                }
+                VK_RETURN if control => self
+                    .batch_images
+                    .as_ref()
+                    .and_then(|images| images.get(self.selected))
+                    .map(|path| Action::Pinterest(path.to_string_lossy().into_owned()))
+                    .unwrap_or(Action::None),
+                VK_RETURN => self.rename_batch_image(),
+                VK_UP => {
+                    self.select_batch_image(self.selected.saturating_sub(1));
+                    Action::Redraw
+                }
+                VK_DOWN => {
+                    self.select_batch_image(self.selected.saturating_add(1));
+                    Action::Redraw
+                }
+                _ => match input::edit_key(&mut self.field, key, self.window) {
+                    Edit::Changed => self.edited(),
+                    Edit::Moved => Action::Redraw,
+                    Edit::Ignored => Action::None,
+                },
+            };
+        }
         // Ctrl+1 onwards picks a category, and Ctrl+0 shows everything.
         if control && let Some(number @ 0..=9) = key.0.checked_sub(u16::from(b'0')) {
             let chips = self.chips();
@@ -1306,8 +1444,18 @@ impl App {
             return self.grid_moved(x, y);
         }
         match self.row_under(lparam) {
-            Some(row) if row != self.selected => {
-                self.selected = row;
+            Some(row)
+                if (if self.batch_images.is_some() && self.launch.is_none() {
+                    row + self.batch_offset
+                } else {
+                    row
+                }) != self.selected =>
+            {
+                if self.batch_images.is_some() && self.launch.is_none() {
+                    self.select_batch_image(row + self.batch_offset);
+                } else {
+                    self.selected = row;
+                }
                 Action::Redraw
             }
             _ => Action::None,
@@ -1321,6 +1469,12 @@ impl App {
             return self.grid_clicked(x, y);
         }
         let (x, y) = self.point(lparam);
+        if self.launch.is_none()
+            && (self.look.width - 52.0..=self.look.width - 14.0).contains(&x)
+            && (10.0..=46.0).contains(&y)
+        {
+            return Action::PickBatchFolder;
+        }
         if let Some(action) = self.popup_clicked(x, y) {
             return action;
         }
@@ -1334,6 +1488,10 @@ impl App {
         }
         match self.row_under(lparam) {
             Some(row) => {
+                if self.batch_images.is_some() && self.launch.is_none() {
+                    self.select_batch_image(row + self.batch_offset);
+                    return Action::Redraw;
+                }
                 self.selected = row;
                 // Clicking a definition being read must not close the window.
                 if self.rows[row].entry.kind == Kind::FullDefinition {
@@ -1736,6 +1894,50 @@ fn perform(window: HWND, action: Action) {
             hide(window);
         }
         Action::OpenSettings => open_settings(window),
+        Action::PickBatchFolder => {
+            if let Some(folder) = muelle_shell::folder::pick(window.0 as isize, None) {
+                match batch::images_in(std::path::Path::new(&folder)) {
+                    Ok(images) => {
+                        if let Some(action) = with_app(|app| {
+                            app.batch_images = Some(images);
+                            app.batch_status = app
+                                .batch_images
+                                .as_ref()
+                                .filter(|images| images.is_empty())
+                                .map(|_| "No supported images in this folder.".to_owned());
+                            app.selected = 0;
+                            app.select_batch_image(0);
+                            app.search_dirty = true;
+                            app.ensure_search_current();
+                            Action::Refresh
+                        }) {
+                            perform(window, action);
+                        }
+                    }
+                    Err(error) => {
+                        muelle_shell::log::line(&format!("batch rename: {error}"));
+                        if let Some(action) = with_app(|app| {
+                            app.batch_images = Some(Vec::new());
+                            app.selected = 0;
+                            app.batch_offset = 0;
+                            app.batch_status =
+                                Some(format!("Could not read the selected folder: {error}"));
+                            app.search_dirty = true;
+                            app.ensure_search_current();
+                            Action::Refresh
+                        }) {
+                            perform(window, action);
+                        }
+                    }
+                }
+            }
+        }
+        Action::Pinterest(path) => {
+            hand_over_foreground();
+            shell::open("https://www.pinterest.com/".into());
+            shell::reveal(path);
+            hide(window);
+        }
     }
 }
 
