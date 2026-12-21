@@ -33,7 +33,7 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::Input::Ime::ISC_SHOWUICOMPOSITIONWINDOW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_LBUTTON, VK_NEXT, VK_OEM_COMMA,
-    VK_PRIOR, VK_RETURN, VK_SHIFT, VK_TAB, VK_UP,
+    VK_PRIOR, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow,
@@ -1191,12 +1191,7 @@ impl App {
 
     fn scroll(&mut self, distance: f32) -> Action {
         if self.batch_images.is_some() && self.launch.is_none() {
-            let step = (distance / SCROLL_STEP).round() as isize;
-            if step == 0 {
-                return Action::None;
-            }
-            self.select_batch_image(self.selected.saturating_add_signed(step));
-            return Action::Redraw;
+            return Action::None;
         }
         self.ensure_search_current();
         let limit = (self.renderer.definition_height() - self.panel_height()).max(0.0);
@@ -1228,7 +1223,7 @@ impl App {
         let batch_hint = self
             .batch_status
             .as_deref()
-            .unwrap_or("↑↓ select  ·  Enter rename  ·  Ctrl+Enter show in Explorer");
+            .unwrap_or("↑↓ select  ·  Enter rename  ·  Ctrl+Space preview  ·  Ctrl+Enter Explorer");
         let view = View {
             hidden: &self.hidden,
             strings: self.strings,
@@ -1339,6 +1334,12 @@ impl App {
         if self.batch_images.is_some() && self.launch.is_none() {
             return match key {
                 VK_ESCAPE => self.cancel_batch(),
+                VK_SPACE if control => self
+                    .batch_images
+                    .as_ref()
+                    .and_then(|images| images.get(self.selected))
+                    .map(|path| Action::Open(path.to_string_lossy().into_owned()))
+                    .unwrap_or(Action::None),
                 VK_RETURN if control => self
                     .batch_images
                     .as_ref()
