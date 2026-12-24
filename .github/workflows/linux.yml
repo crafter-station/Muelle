@@ -4,7 +4,7 @@ name: Linux CI
 # failure here never blocks a Windows release.
 on:
   push:
-    branches: [main]
+    branches: [main, linux-port]
   pull_request:
 
 jobs:
