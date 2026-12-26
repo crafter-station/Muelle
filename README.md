@@ -193,8 +193,9 @@ pnpm build
 
 ## Privacy
 
-Muelle collects no data, has no telemetry and never sends anything to the
-project. Its network features are optional:
+Muelle collects no data and has no telemetry. The only thing it can send to
+the project is a mascot you choose to publish. Its network features are
+optional:
 
 - **Updates:** Settings asks GitHub Releases for a newer version when it
   opens, and once a day, a couple of minutes after you turn on the computer,
@@ -224,6 +225,11 @@ project. Its network features are optional:
   anonymous location/IP pairings to improve its geolocation data. Manual city
   search uses Open-Meteo only when submitted. Turning weather off stops these
   requests.
+
+- **Mascot gallery:** pressing *Publish* sends your mascot's drawing and its
+  name to [muelle.crafter.run/mascots](https://muelle.crafter.run/mascots),
+  without an account, to be reviewed; you can remove it later. Using one from there downloads
+  its drawing.
 
 Weather data: [Open-Meteo](https://open-meteo.com/) · location search:
 [GeoNames](https://www.geonames.org/) via Open-Meteo ·

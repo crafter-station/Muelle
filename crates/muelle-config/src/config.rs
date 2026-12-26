@@ -7,9 +7,9 @@ use crate::{
     DockApps, DockAutoHideSpeed, DockDensity, DockGroup, DockPosition, DockWidget, ExplorerIcon,
     FolderSort, FolderView, GenieSpeed, ICON_SIZE_RANGE, ICON_TILE_SCALE_RANGE, IconPlate,
     IconTileStyle, IslandPosition, IslandStyle, MAX_ICON_TILE_COLORS, MAX_MAGNIFIED_SIZE,
-    MAX_QUOTE_CHARS, MAX_QUOTES, MascotCharacter, MenuBarIcon, PinnedFolder, PlayerStyle,
-    QuoteChange, SearchConfig, StartIcon, UsageGauge, UsageGrouping, WeatherCity, WeatherLocation,
-    WeatherLocationMode, WeatherStyle, WeatherTemperatureUnit, WindowPreviews,
+    MAX_QUOTE_CHARS, MAX_QUOTES, MascotCharacter, MascotDesign, MenuBarIcon, PinnedFolder,
+    PlayerStyle, QuoteChange, SearchConfig, StartIcon, UsageGauge, UsageGrouping, WeatherCity,
+    WeatherLocation, WeatherLocationMode, WeatherStyle, WeatherTemperatureUnit, WindowPreviews,
 };
 
 pub const CURRENT_VERSION: u32 = 1;
@@ -324,6 +324,9 @@ pub struct Config {
     /// Which one: Claude's crab by default, the cat, the fox, the capybara,
     /// the mochi or the girl.
     pub mascot_character: MascotCharacter,
+    /// The mascot the user made with an AI, kept while another one is chosen.
+    #[serde(deserialize_with = "crate::mascot_design::saved")]
+    pub mascot_design: Option<MascotDesign>,
     /// Keep a lively companion on the visible Dock between events, visiting
     /// the menu bar now and then. On by default; does not prevent automatic
     /// hiding or animate in energy saver.
@@ -771,6 +774,7 @@ impl Default for Config {
             holiday_theme: true,
             mascot: true,
             mascot_character: MascotCharacter::Santa,
+            mascot_design: None,
             mascot_always_visible: true,
             mascot_break_reminder: false,
             check_updates: true,

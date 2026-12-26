@@ -63,6 +63,10 @@ export const MASCOT_ROUTINES: Record<MascotCharacter, Routine> = {
     ...wave(.3), ...walk(2.6, 2, 0, 9), ...hop(5.2, 6), ...hop(6, 6),
     ...love(7.4), ...walk(9.8, 2.2, 9, 0), ...wave(12.7), ...blink(14.3),
   ] },
+  custom: { duration: 14, phase: 0, beats: [
+    ...wave(.3), ...walk(2.4, 2, 0, 9), ...hop(5, 7), ...love(6.6),
+    ...walk(8.8, 2.2, 9, 0), ...hop(11.6, 5), ...blink(12.8),
+  ] },
 };
 
 export const posePosition = (index: number, frames: number) => `${index / (frames - 1) * 100}% 0`;
@@ -73,7 +77,9 @@ export const workoutPosition = (index: number) =>
 export function mascotKeyframes(character: MascotCharacter, frames: number) {
   const routine = MASCOT_ROUTINES[character];
   const start = routine.duration + .4;
-  const end = start + WORKOUT_ATLAS.duration / 1000;
+  // The user's own has no drawn workout here, only on the Dock.
+  const lifts = character !== "custom";
+  const end = lifts ? start + WORKOUT_ATLAS.duration / 1000 : start;
   const duration = end + .4;
   const beats: Beat[] = [{ at: 0, pose: "happy" }, ...routine.beats,
     { at: routine.duration, x: 0, y: 0, sx: 1, sy: 1, tilt: 0, pose: "happy" }];
@@ -87,11 +93,11 @@ export function mascotKeyframes(character: MascotCharacter, frames: number) {
   }
   motion.push({ ...motion.at(-1), offset: 1 });
   // Swap complete poses: the lifting body has no resting hands underneath.
-  for (const [at, opacity] of [[start, 0], [end, 0], [end + .001, 1], [duration, 1]]) {
+  for (const [at, opacity] of lifts ? [[start, 0], [end, 0], [end + .001, 1], [duration, 1]] : [[duration, 1]]) {
     poses.push({ offset: at / duration, opacity, backgroundPosition: posePosition(POSE.happy, frames), easing: "steps(1, end)" });
   }
   const workout: Keyframe[] = [{ offset: 0, opacity: 0, backgroundPosition: workoutPosition(0), easing: "steps(1, end)" }];
-  for (let i = 0; i < WORKOUT_ATLAS.frames; i++) {
+  for (let i = 0; lifts && i < WORKOUT_ATLAS.frames; i++) {
     workout.push({ offset: (start + (end - start) * i / (WORKOUT_ATLAS.frames - 1)) / duration,
       opacity: 1, backgroundPosition: workoutPosition(i), easing: "steps(1, end)" });
   }

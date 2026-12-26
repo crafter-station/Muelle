@@ -27,7 +27,7 @@ use windows::{
     core::Owned,
 };
 
-use crate::worker_job::WorkerJob;
+use muelle_shell::worker_job::WorkerJob;
 
 const MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
 type OutputReceiver = mpsc::Receiver<io::Result<Vec<u8>>>;

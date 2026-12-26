@@ -1,16 +1,17 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import type { MascotCharacter } from "./config";
+import type { MascotArt, MascotCharacter } from "./config";
 import { MASCOT_FRAME_COUNT, MASCOT_PREVIEWS } from "./mascots";
 import { WORKOUT_ATLAS, WORKOUT_PREVIEWS } from "./mascot-workouts";
 import { posePosition, startMascotPreview } from "./mascot-motion";
 
 /** The Dock's poses at a fixed cell size, animated only while the tile is visible. */
-export function MascotPreview({ character, enabled = true }: { character: MascotCharacter; enabled?: boolean }) {
+export function MascotPreview({ character, art, enabled = true }: { character: Exclude<MascotCharacter, "custom">; art?: undefined; enabled?: boolean }
+  | { character: "custom"; art: MascotArt; enabled?: boolean }) {
   const root = useRef<HTMLSpanElement>(null);
   const actor = useRef<HTMLSpanElement>(null);
   const sprite = useRef<HTMLSpanElement>(null);
   const workout = useRef<HTMLSpanElement>(null);
-  const preview = MASCOT_PREVIEWS[character];
+  const preview = character === "custom" ? art : MASCOT_PREVIEWS[character];
   useEffect(() => {
     if (enabled && root.current && actor.current && sprite.current && workout.current) {
       return startMascotPreview(root.current, actor.current, sprite.current, character, MASCOT_FRAME_COUNT, workout.current);
@@ -29,7 +30,7 @@ export function MascotPreview({ character, enabled = true }: { character: Mascot
     <span ref={workout} className="mascot-workout" style={{
       width: WORKOUT_ATLAS.width * 2.8 / WORKOUT_ATLAS.cell,
       height: WORKOUT_ATLAS.height * 2.8 / WORKOUT_ATLAS.cell,
-      backgroundImage: `url(${WORKOUT_PREVIEWS[character]})`,
+      backgroundImage: character === "custom" ? undefined : `url(${WORKOUT_PREVIEWS[character]})`,
       backgroundSize: `${WORKOUT_ATLAS.columns * 100}% ${WORKOUT_ATLAS.rows * 100}%`,
     }} />
   </span>;

@@ -29,7 +29,10 @@ import {
   USAGE_INNER_SPACING,
   MAX_MAGNIFIED_SIZE,
   type IconProblem,
+  type MascotArt,
   type MenuBarIcon,
+  linkedMascot,
+  readMascot,
   menuIconPreview,
   pickMenuIcon,
   checkUpdate,
@@ -62,6 +65,7 @@ import { type SectionId, SectionIcon } from "./icons";
 import { SearchSection } from "./SearchSection";
 import { UpdateBanner } from "./UpdateBanner";
 import { WallpaperGallery } from "./WallpaperGallery";
+import { MascotMaker } from "./MascotMaker";
 import { DockQuoteRows, QuotesCard } from "./QuotesCard";
 import { WeatherSettings } from "./WeatherSettings";
 import { type Texts, LANGUAGE_OPTIONS, resolveLanguage, textsFor } from "./i18n";
@@ -118,6 +122,16 @@ export function App() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const pending = useRef<Partial<Config> | null>(null);
   const pendingMascotPreview = useRef(false);
+  const [makingMascot, setMakingMascot] = useState(false);
+  const [mascotLink, setMascotLink] = useState<string | null>(null);
+  const [ownMascot, setOwnMascot] = useState<MascotArt | null>(null);
+  const mascotDesign = config?.mascotDesign ?? null;
+  useEffect(() => {
+    if (!mascotDesign) return setOwnMascot(null);
+    let current = true;
+    readMascot(JSON.stringify(mascotDesign)).then(({ art }) => { if (current) setOwnMascot(art); }, () => { if (current) setOwnMascot(null); });
+    return () => { current = false; };
+  }, [mascotDesign]);
   const writes = useRef(Promise.resolve(true));
   const timer = useRef<number | undefined>(undefined);
   const resetTimer = useRef<number | undefined>(undefined);
@@ -232,6 +246,19 @@ export function App() {
       if (alive) readTarget();
       return () => { };
     });
+    // "Use in Muelle" on the site: it is shown first, and used if they want.
+    const readMascotLink = () => {
+      void linkedMascot().then((link) => {
+        if (!alive || !link) return;
+        setSection("dock");
+        setMakingMascot(true);
+        setMascotLink(link);
+      }).catch(logError("mascot link"));
+    };
+    const mascotLinks = listen("show-mascot", readMascotLink).then((unlisten) => {
+      if (alive) readMascotLink();
+      return unlisten;
+    }).catch(() => () => { });
     let closing = false;
     const close = getCurrentWindow().onCloseRequested(async (event) => {
       if (!alive || closing) {
@@ -258,6 +285,7 @@ export function App() {
       progress.then((unlisten) => unlisten()).catch(() => { });
       shown.then((unlisten) => unlisten()).catch(() => { });
       navigation.then((unlisten) => unlisten()).catch(() => { });
+      mascotLinks.then((unlisten) => unlisten()).catch(() => { });
       close.then((unlisten) => unlisten()).catch(() => { });
     };
   }, [flushSettings]);
@@ -293,6 +321,14 @@ export function App() {
       timer.current = window.setTimeout(() => void flushSettings(), SAVE_INTERVAL_MS);
     }
   }, [flushSettings]);
+
+  const showMascotMaker = makingMascot && (Boolean(config?.mascot) || mascotLink !== null);
+
+  /** The user's own mascot opens where it is made, also before there is one. */
+  const chooseMascot = (mascotCharacter: MascotCharacter) => {
+    setMakingMascot(mascotCharacter === "custom");
+    if (mascotCharacter !== "custom" || mascotDesign) update({ mascotCharacter }, true);
+  };
 
   const changeAutostart = useCallback((enabled: boolean) => {
     setAutostartState(enabled);
@@ -869,10 +905,22 @@ export function App() {
                       { value: "capybara", label: t.mascotCapybara, preview: <MascotPreview character="capybara" enabled={animations && config.mascot} /> },
                       { value: "mochi", label: t.mascotMochi, preview: <MascotPreview character="mochi" enabled={animations && config.mascot} /> },
                       { value: "girl", label: t.mascotGirl, preview: <MascotPreview character="girl" enabled={animations && config.mascot} /> },
+                      { value: "custom", label: mascotDesign?.name || t.mascotOwn, preview: ownMascot
+                        ? <MascotPreview character="custom" art={ownMascot} enabled={animations && config.mascot} />
+                        : <span className="preview-screen preview-screen-mascot" data-character="custom"><span className="mascot-empty">
+                            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                          </span></span> },
                     ]}
-                    onChange={(mascotCharacter) => update({ mascotCharacter }, true)}
-                    onReselect={(mascotCharacter) => update({ mascotCharacter }, true)}
+                    onChange={chooseMascot}
+                    onReselect={chooseMascot}
                   />
+                </SubRow>
+                <SubRow label={t.mascotMake} stacked open={showMascotMaker}>
+                  {showMascotMaker ? <MascotMaker t={t} saved={mascotDesign} link={mascotLink} enabled={animations}
+                    onUse={({ design }) => {
+                      setMascotLink(null);
+                      update({ ...(config.mascot ? {} : { mascot: true }), mascotDesign: design, mascotCharacter: "custom" }, true);
+                    }} /> : null}
                 </SubRow>
                 <SubRow label={t.mascotAlwaysVisible} hint={t.mascotAlwaysVisibleHint} open={config.mascot}>
                   <Toggle

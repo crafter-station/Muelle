@@ -6,6 +6,32 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- The Open and Save dialogs that Windows runs on their own (File Picker UI
+  Host) no longer appear in the Dock as an app (#360).
+- Make your own mascot: in Settings → Dock → Character, describe it and Claude
+  Code or Codex draws it with the plan you already have. It moves, reacts and
+  brings postcards like the built-in ones. With any other AI, copy the
+  instructions into its chat and paste the answer (#359).
+- Mascot gallery: send your mascot with one click, without an account, or from
+  the website with any AI. Each one is reviewed before it appears. At muelle.crafter.run/mascots, “Use in Muelle”
+  brings anyone's to your Dock (#359).
+
+### Español
+
+- Los diálogos de abrir y guardar que Windows ejecuta por separado (File Picker
+  UI Host) ya no aparecen en el Dock como una app (#360).
+- Crea tu propia mascota: en Ajustes → Dock → Personaje, descríbela y Claude
+  Code o Codex la dibuja con el plan que ya tienes. Se mueve, reacciona y trae
+  postales como las demás. Con cualquier otra IA, copia las instrucciones en su
+  chat y pega la respuesta (#359).
+- Galería de mascotas: envía la tuya con un clic, sin cuenta, o desde la web
+  con cualquier IA. Cada una se revisa antes de aparecer. En muelle.crafter.run/mascots, «Use in Muelle» trae a tu Dock
+  la de cualquiera (#359).
+
 ## [0.1.53]
 
 ### English

@@ -112,6 +112,8 @@ function fixture(section = "menubar", config = {}, save = async () => { }, galle
           case "wallpaper_preview": return galleryNative.preview?.() ?? null;
           case "initial_section": return galleryNative.section ?? null;
           case "menu_icon_preview": return null;
+          case "linked_mascot": { const link = galleryNative.mascotLink ?? null; galleryNative.mascotLink = null; return link; }
+          case "read_mascot": return { design: args.text.startsWith("muelle:") ? { name: "Linked" } : JSON.parse(args.text), art: { src: "data:,", width: 26, height: 19 } };
           case "pick_menu_icon": iconPicks.push({ ...args }); if (galleryNative.iconProblem) throw galleryNative.iconProblem; return galleryNative.icon ?? null;
           case "wallpaper_selection": return typeof galleryNative.selection === "function" ? galleryNative.selection() : galleryNative.selection ?? null;
           case "apply_wallpaper": wallpaperCalls.push({ ...args }); return galleryNative.apply?.(args.id);
@@ -954,7 +956,7 @@ test("Santa is the default mascot, all saved choices stay available, and the pic
   try {
     assert.equal(picker(view).props.columns, 4);
     assert.equal(picker(view).props.value, "santa");
-    assert.deepEqual(picker(view).props.options.map((option) => option.value), ["santa", "crab", "cat", "fox", "capybara", "mochi", "girl"]);
+    assert.deepEqual(picker(view).props.options.map((option) => option.value), ["santa", "crab", "cat", "fox", "capybara", "mochi", "girl", "custom"]);
     // The break reminder is off unless chosen.
     const reminder = [...elements(view.body())].find((node) =>
       node.props.label === texts.en.mascotBreak && "checked" in node.props);
@@ -969,6 +971,46 @@ test("Santa is the default mascot, all saved choices stay available, and the pic
     view.fire(32);
     await settle();
     assert.deepEqual(view.calls, [{ mascotCharacter: "cat", mascotAlwaysVisible: false, mascotBreakReminder: true }]);
+  } finally { unmount(); }
+});
+
+test("the user's own mascot is made before it is chosen, and stays saved when another one is", async () => {
+  const view = fixture("dock", { mascot: true, mascotCharacter: "cat" });
+  const unmount = await view.mount();
+  const picker = () => [...elements(view.body())].find((node) => node.props.label === texts.en.mascotCharacter && "onReselect" in node.props);
+  const maker = () => [...elements(view.body())].find((node) => "onUse" in node.props);
+  try {
+    assert.equal(maker(), undefined);
+    picker().props.onChange("custom");
+    assert.ok(maker(), "choosing it opens where it is made");
+    view.fire(32); await settle();
+    assert.deepEqual(view.calls, [], "there is nothing to use yet");
+    const design = { name: "Pingu" };
+    maker().props.onUse({ design, art: {} });
+    view.fire(32); await settle();
+    assert.deepEqual(view.calls, [{ mascotDesign: design, mascotCharacter: "custom" }]);
+    assert.deepEqual(view.mascotPreviews, [true]);
+    assert.equal(picker().props.options.at(-1).label, "Pingu");
+    picker().props.onChange("fox");
+    view.fire(32); await settle();
+    assert.deepEqual(view.calls.at(-1), { mascotCharacter: "fox" });
+    assert.equal(maker(), undefined);
+  } finally { unmount(); }
+});
+
+test("a mascot chosen on the site is shown before it is used, also with the mascot off", async () => {
+  const link = "muelle://mascot/0b9c1f7e-5a43-4d1c-9f0e-2a6b7c8d9e0f";
+  const view = fixture("system", { mascot: false, mascotCharacter: "cat" }, undefined, { mascotLink: link });
+  const unmount = await view.mount();
+  const maker = () => [...elements(view.body())].find((node) => "onUse" in node.props);
+  try {
+    await settle();
+    assert.equal(maker()?.props.link, link);
+    view.fire(32); await settle();
+    assert.deepEqual(view.calls, [], "following a link changes nothing by itself");
+    maker().props.onUse({ design: { name: "Linked" }, art: {} });
+    view.fire(32); await settle();
+    assert.deepEqual(view.calls, [{ mascot: true, mascotDesign: { name: "Linked" }, mascotCharacter: "custom" }]);
   } finally { unmount(); }
 });
 

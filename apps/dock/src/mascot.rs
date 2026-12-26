@@ -11,7 +11,7 @@
 //!
 //! This file plays an event act (`Mascot`). What it draws comes from `art`,
 //! the shared renderer, and one file per character (`crab`, `cat`, `fox`,
-//! `capybara`, `mochi`, `girl`, `santa`); what it plays, from `script`; where,
+//! `capybara`, `mochi`, `girl`, `santa`, and `custom`, the user's own); what it plays, from `script`; where,
 //! from `placement`. The quiet companion and its acts live in `companion`,
 //! `workout` and `groove`.
 
@@ -25,6 +25,8 @@ mod cat;
 pub mod companion;
 #[path = "mascot/crab.rs"]
 mod crab;
+#[path = "mascot/custom.rs"]
+pub(crate) mod custom;
 #[path = "mascot/desk.rs"]
 mod desk;
 #[path = "mascot/fox.rs"]

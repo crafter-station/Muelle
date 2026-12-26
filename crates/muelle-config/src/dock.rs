@@ -125,6 +125,8 @@ pub enum MascotCharacter {
     Capybara,
     Mochi,
     Girl,
+    /// The user's own (`Config::mascot_design`); Santa while there is none.
+    Custom,
     /// Santa. Also what an unknown value from a newer version reads
     /// as (serde needs the fallback variant last).
     #[default]

@@ -13,10 +13,10 @@ use windows::{
     core::{Owned, Result},
 };
 
-pub(crate) struct WorkerJob(Owned<HANDLE>);
+pub struct WorkerJob(Owned<HANDLE>);
 
 impl WorkerJob {
-    pub(crate) fn new() -> Result<Self> {
+    pub fn new() -> Result<Self> {
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         // SAFETY: Owned takes the sole, non-inheritable handle. The initialized
@@ -33,7 +33,7 @@ impl WorkerJob {
         }
     }
 
-    pub(crate) fn assign(&self, child: &mut Child) -> Result<()> {
+    pub fn assign(&self, child: &mut Child) -> Result<()> {
         let process = HANDLE(child.as_raw_handle());
         // SAFETY: Both handles are borrowed from live owners for this call.
         unsafe { AssignProcessToJobObject(*self.0, process) }.inspect_err(|_| {

@@ -260,6 +260,13 @@ impl App {
             // Labels are drawn text: redraw them in the new language.
             self.assets_for = None;
         }
+        if config.mascot_design != self.config.mascot_design {
+            // What is out wears the old design; `refresh` brings the new one.
+            crate::mascot::custom::set(config.mascot_design.as_ref());
+            if config.mascot_character == muelle_config::MascotCharacter::Custom {
+                self.suspend_companion();
+            }
+        }
         // The dock and the menu bar key their looks on it: `refresh` redraws both.
         crate::appearance::set(config.appearance);
         crate::appearance::set_menu_bar(config.menu_bar_appearance);

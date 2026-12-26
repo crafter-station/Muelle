@@ -49,12 +49,16 @@ function fixture(reduced = false) {
 test("each mascot has several real poses and its own bounded, seamless routine", () => {
   const view = fixture();
   const routines = Object.keys(view.MASCOT_ROUTINES);
-  assert.equal(routines.length, 7);
+  assert.equal(routines.length, 8);
   const unique = new Set();
   for (const character of routines) {
     const sequence = view.mascotKeyframes(character, 7);
     unique.add(JSON.stringify(sequence));
-    assert.ok(sequence.duration >= 18400 && sequence.duration <= 23400);
+    // The user's own mascot has no drawn workout: it must never fade out for one.
+    if (character === "custom") {
+      assert.ok(sequence.poses.every((frame) => frame.opacity === 1));
+      assert.ok(sequence.workout.every((frame) => frame.opacity === 0));
+    } else assert.ok(sequence.duration >= 18400 && sequence.duration <= 23400);
     for (const frames of [sequence.motion, sequence.poses, sequence.workout]) {
       assert.equal(frames[0].offset, 0);
       assert.equal(frames.at(-1).offset, 1);
@@ -72,7 +76,7 @@ test("each mascot has several real poses and its own bounded, seamless routine",
       assert.equal(pose.easing, "steps(1, end)");
     }
   }
-  assert.equal(unique.size, 7);
+  assert.equal(unique.size, 8);
 });
 
 test("preview animation pauses offscreen and in hidden Settings, and cleans up on unmount", () => {
@@ -110,7 +114,7 @@ test("reduced motion renders the resting pose and changes live without leaving a
 test("all pets lift the complete native rig without overlapping their resting hands or losing a frame", () => {
   const view = fixture();
   const atlas = atlasModule.exports.WORKOUT_ATLAS;
-  for (const character of Object.keys(view.MASCOT_ROUTINES)) {
+  for (const character of Object.keys(atlasModule.exports.WORKOUT_PREVIEWS)) {
     const sequence = view.mascotKeyframes(character, 7);
     const frames = sequence.workout.filter((frame) => frame.opacity === 1);
     assert.equal(frames.length, atlas.frames);

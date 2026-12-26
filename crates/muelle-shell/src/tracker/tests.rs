@@ -536,6 +536,13 @@ fn normalize_id_should_keep_packaged_app_ids_untouched() {
 }
 
 #[test]
+fn only_the_file_dialog_host_of_windows_is_a_file_picker() {
+    assert!(is_file_picker(r"C:\Windows\System32\PickerHost.exe"));
+    assert!(!is_file_picker(r"C:\Tools\PickerHost.exe"));
+    assert!(!is_file_picker(r"C:\Windows\System32\notepad.exe"));
+}
+
+#[test]
 fn own_executable_matches_shell_workers_but_not_settings() {
     let own = Some(r"C:\Program Files\Muelle\muelle.exe");
     assert!(is_own_executable(

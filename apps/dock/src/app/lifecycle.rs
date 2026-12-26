@@ -279,6 +279,7 @@ pub fn run() -> Result<()> {
         muelle_config::migrate_legacy_folder();
         let config = load_config();
         strings::set_language(config.language);
+        crate::mascot::custom::set(config.mascot_design.as_ref());
         crate::appearance::set(config.appearance);
         crate::appearance::set_menu_bar(config.menu_bar_appearance);
         let roster = roster_from(&config);

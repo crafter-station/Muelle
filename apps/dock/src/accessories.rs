@@ -20,9 +20,9 @@ use std::{
     thread,
 };
 
-use crate::worker_job::WorkerJob;
 use anyhow::{Context, Result, bail, ensure};
 use muelle_shell::accessories::{Snapshot, State};
+use muelle_shell::worker_job::WorkerJob;
 use serde::{Deserialize, Serialize};
 use windows::Win32::{
     Foundation::{HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, WPARAM},

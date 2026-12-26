@@ -32,7 +32,16 @@ export type GenieSpeed = "normal" | "fast" | "faster";
 export type WindowPreviews = "always" | "multiple" | "never";
 /** A card at the Dock's end, after the apps. */
 export type DockWidget = "weather" | "clock" | "media" | "usage" | "monitor" | "shelf" | "quote" | "accessories" | "status";
+/** The user's own mascot, as `muelle_config::MascotDesign` saves it. */
+export type MascotDesign = { name: string } & Record<string, unknown>;
+export type MascotMaker = "claude" | "codex";
+/** Mirrors `mascot_maker::Problem`. */
+export type MascotProblem = "signin" | "limit" | "failed" | "drawing" | "cancelled" | "gallery" | "missing" | "refused" | "busy";
+/** Its poses side by side, and one pose's size in cells. */
+export interface MascotArt { src: string; width: number; height: number }
+export interface MadeMascot { design: MascotDesign; art: MascotArt }
 export type MascotCharacter =
+  | "custom"
   | "crab"
   | "cat"
   | "fox"
@@ -295,6 +304,7 @@ export interface Config {
   holidayTheme?: boolean;
   mascot: boolean;
   mascotCharacter?: MascotCharacter;
+  mascotDesign?: MascotDesign | null;
   mascotAlwaysVisible?: boolean;
   mascotBreakReminder?: boolean;
   checkUpdates: boolean;
@@ -371,6 +381,27 @@ export const pickClockTarget = (
 export const pickMenuIcon = (current: string | null, images: string) =>
   invoke<string | null>("pick_menu_icon", { current, images });
 export const menuIconPreview = (path: string) => invoke<string | null>("menu_icon_preview", { path });
+/** The AIs on this PC that can draw a mascot at once, with the user's plan. */
+export const mascotMakers = () => invoke<MascotMaker[]>("mascot_makers");
+export const createMascot = (maker: MascotMaker, description: string, version: number) =>
+  invoke<MadeMascot>("create_mascot", { maker, description, version });
+export const cancelMascot = () => invoke<void>("cancel_mascot");
+export const readMascot = (text: string) => invoke<MadeMascot>("read_mascot", { text });
+/** How a mascot is doing in the gallery, and whether this Muelle sent it. */
+export interface MascotPlace {
+  id: string;
+  mine: boolean;
+  /** Null when the gallery did not say. */
+  status: "pending" | "approved" | "rejected" | null;
+  feedback: string | null;
+}
+export const publishMascot = (design: MascotDesign) => invoke<MascotPlace>("publish_mascot", { design });
+export const unpublishMascot = (id: string) => invoke<void>("unpublish_mascot", { id });
+export const publishedMascot = (design: MascotDesign) => invoke<MascotPlace | null>("published_mascot", { design });
+export const openMascotGallery = (id?: string) => invoke<void>("open_mascot_gallery", { id: id ?? null });
+/** The link of "Use in Muelle" on the site, once. */
+export const linkedMascot = () => invoke<string | null>("linked_mascot");
+export const mascotInstructions = (description: string) => invoke<string>("mascot_instructions", { description });
 export interface UpdateInfo {
   version: string;
   /** Release page with the notes, if the manifest has one. */
