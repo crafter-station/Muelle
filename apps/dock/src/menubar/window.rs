@@ -234,7 +234,13 @@ pub(super) unsafe extern "system" fn bar_proc(
             }
         }
         // Also when the Windows panel in front did not give up the focus.
-        MUSIC_FOCUS_LOST | WM_CANCELMODE => app::menu_bar_music_focus_lost(),
+        MUSIC_FOCUS_LOST => app::menu_bar_music_focus_lost(),
+        WM_CANCELMODE => {
+            app::menu_bar_music_focus_lost();
+            // Let Windows release capture, as it does for the mirrors. The
+            // deferred WM_CAPTURECHANGED handler then cancels any tray drag.
+            return unsafe { DefWindowProcW(hwnd, msg, w, l) };
+        }
         TRAY_CHANGED => app::menu_bar_tray_changed(false),
         TRAY_REGISTRY_CHANGED => app::menu_bar_tray_changed(true),
         WM_RBUTTONUP => {

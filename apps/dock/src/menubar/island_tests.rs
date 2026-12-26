@@ -2261,10 +2261,12 @@ fn a_track_between_videos_stays_shown_only_for_the_gap() {
 #[test]
 #[ignore = "Hidden menu bar window; drags blank tray icons without the pointer"]
 fn native_tray_icons_follow_a_drag_and_go_back_if_it_is_cancelled() -> Result<()> {
+    use anyhow::Context;
     use windows::Win32::System::WinRT::{
         CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,
         DispatcherQueueOptions,
     };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture};
     let _queue = unsafe {
         CreateDispatcherQueueController(DispatcherQueueOptions {
             dwSize: size_of::<DispatcherQueueOptions>() as u32,
@@ -2296,17 +2298,41 @@ fn native_tray_icons_follow_a_drag_and_go_back_if_it_is_cancelled() -> Result<()
     assert_eq!(ids(&icons), [1, 2, 3]);
     let (first, last) = (icons[0].1, icons[2].1);
 
+    let marker = |bar: &MenuBar| bar.look.as_ref().and_then(|look| look.tray_marker);
+
     // A press that hardly moves is a click.
     bar.press_tray(first, 5.0);
     assert!(!bar.drag_tray(first + 1.0, true));
+    assert_eq!(bar.tray_marker(&tray::Snapshot::fixture(&[1, 2, 3])), None);
     assert!(!bar.release_tray(true) && bar.tray_order.is_empty());
 
-    // Cancelled: back to Windows' order.
+    // Dropping without crossing a neighbour still removes the marker.
+    bar.press_tray(first, 5.0);
+    assert!(bar.drag_tray(first - 500.0, true));
+    assert!(bar.tray_moved);
+    let unchanged = bar.look.clone().context("original tray")?;
+    bar.apply_look(&gfx, unchanged.clone())?;
+    assert!(marker(&bar).is_some());
+    assert!(bar.release_tray(true));
+    bar.apply_look(&gfx, unchanged)?;
+    assert_eq!(marker(&bar), None);
+    assert!(bar.tray_order.is_empty());
+
+    // Capture lost: back to Windows' order.
     bar.press_tray(first, 5.0);
     assert!(bar.drag_tray(last + 2.0, true));
     assert_eq!(ids(&show(&mut bar)?), [2, 3, 1]);
+    assert!(marker(&bar).is_some());
+    assert_eq!(bar.tray_marker(&tray::Snapshot::fixture(&[2, 3])), None);
+    // SAFETY: Simulate loss of this bar's capture before deferred cancellation.
+    unsafe {
+        if GetCapture() == bar.hwnd {
+            ReleaseCapture()?;
+        }
+    }
     assert!(bar.release_tray(false));
     assert_eq!(ids(&show(&mut bar)?), [1, 2, 3]);
+    assert_eq!(marker(&bar), None);
 
     // Dropped, from right to left, and only then handed over to be saved.
     bar.press_tray(last, 5.0);
@@ -2317,6 +2343,7 @@ fn native_tray_icons_follow_a_drag_and_go_back_if_it_is_cancelled() -> Result<()
     assert_eq!(bar.share_tray_order(&gfx, window)?, Some(vec![3, 1, 2]));
     assert_eq!(bar.share_tray_order(&gfx, window)?, None);
     assert_eq!(ids(&show(&mut bar)?), [3, 1, 2]);
+    assert_eq!(marker(&bar), None);
     Ok(())
 }
 

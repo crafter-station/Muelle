@@ -479,6 +479,29 @@ impl MenuBar {
             }
             let left = right - item.width;
             place(&layers, item, left, 0.0)?;
+            if let Some(x) = look
+                .tray_marker
+                .and_then(|marker| marker.center(*action, left, right, gap))
+            {
+                let line = px(2.0).max(1.0);
+                let tall = px(18.0);
+                let color = if look.light {
+                    rgba(0, 86, 179, 255)
+                } else {
+                    rgba(108, 192, 255, 255)
+                };
+                add_rounded_box(
+                    c,
+                    &layers,
+                    x - line / 2.0,
+                    (height - tall) / 2.0,
+                    line,
+                    tall,
+                    line / 2.0,
+                    color,
+                    None,
+                )?;
+            }
             if *action == Action::Sound {
                 speaker = Some((left, left + item.width));
             }

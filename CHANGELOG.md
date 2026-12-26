@@ -6,6 +6,18 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- A vertical line shows where a tray icon will land as you drag it along the
+  menu bar. It disappears when you drop the icon or cancel the drag.
+
+### Español
+
+- Una línea vertical indica dónde quedará el icono de la bandeja al arrastrarlo
+  por la barra de menús. Desaparece al soltar el icono o cancelar el arrastre.
+
 ## [0.1.53]
 
 ### English

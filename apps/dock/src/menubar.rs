@@ -386,6 +386,7 @@ struct Status {
 #[derive(Clone, PartialEq)]
 struct Look {
     tray: tray::Snapshot,
+    tray_marker: Option<tray_drag::Marker>,
     accessories: [Option<AccessoryReading>; 3],
     /// The system monitor's lines (see `MenuBar::monitor_lines`) while on.
     monitor: Option<[String; 4]>,
@@ -1056,8 +1057,8 @@ pub struct MenuBar {
     /// The user's order of the tray icons, by their Windows id.
     tray_order: Vec<u64>,
     tray_drag: Option<tray_drag::TrayDrag>,
-    /// A drag changed `tray_order`, or ended, and the other displays and the
-    /// configuration do not know yet.
+    /// A drag started, changed the order, or ended. Refresh the bars before
+    /// saving the final order on release.
     tray_moved: bool,
     /// A drag over the window carries files to keep (`shelf_accepts`), and
     /// the shelf is open as the place to drop them (`shelf_dropping`).

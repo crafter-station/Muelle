@@ -11,11 +11,31 @@ use crate::tray::{self, order};
 use anyhow::Result;
 
 pub(super) struct TrayDrag {
-    id: u64,
+    marker: Marker,
     from_x: f32,
     /// The order to go back to if the drag is cancelled; `None` until the
     /// pointer has moved far enough to be a drag and not a click.
     before: Option<Vec<u64>>,
+}
+
+/// The edge of the dragged icon facing the direction of the last move.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Marker {
+    id: u64,
+    after: bool,
+}
+
+impl Marker {
+    pub(super) fn center(self, action: Action, left: f32, right: f32, gap: f32) -> Option<f32> {
+        if action != Action::TrayIcon(self.id) {
+            return None;
+        }
+        Some(if self.after {
+            right + gap / 2.0
+        } else {
+            left - gap / 2.0
+        })
+    }
 }
 
 /// Where the dragged icon goes: after the others whose middle is left of `x`.
@@ -47,7 +67,7 @@ impl MenuBar {
     pub fn press_tray(&mut self, x: f32, y: f32) {
         self.tray_drag = match self.tray_action_at(x, y) {
             Some(Action::TrayIcon(id)) => Some(TrayDrag {
-                id,
+                marker: Marker { id, after: false },
                 from_x: x,
                 before: None,
             }),
@@ -71,6 +91,14 @@ impl MenuBar {
             .any(|bar| bar.tray_drag.as_ref().is_some_and(|d| d.before.is_some()))
     }
 
+    pub(super) fn tray_marker(&self, tray: &tray::Snapshot) -> Option<Marker> {
+        let drag = self.tray_drag.as_ref()?;
+        drag.before.as_ref()?;
+        let icons = tray.icons();
+        let present = icons.iter().any(|icon| icon.id == drag.marker.id);
+        (icons.len() > 1 && present).then_some(drag.marker)
+    }
+
     /// Moves the pressed icon to where the pointer is. Returns whether a drag
     /// is using the pointer.
     pub(super) fn drag_tray(&mut self, x: f32, pressed: bool) -> bool {
@@ -89,12 +117,14 @@ impl MenuBar {
                 return false;
             }
             drag.before = Some(self.tray_order.clone());
+            drag.marker.after = x > drag.from_x;
+            self.tray_moved = true;
             // SAFETY: Our own window, until the button is released.
             unsafe {
                 SetCapture(self.hwnd);
             }
         }
-        let id = drag.id;
+        let id = drag.marker.id;
         let mut shown: Vec<u64> = self
             .look
             .iter()
@@ -116,6 +146,7 @@ impl MenuBar {
         )
         .min(shown.len() - 1);
         if to != from {
+            drag.marker.after = to > from;
             shown.remove(from);
             shown.insert(to, id);
             self.tray_order = order::remember(&self.tray_order, &shown);
@@ -164,7 +195,23 @@ impl MenuBar {
 
 #[cfg(test)]
 mod tests {
-    use super::slot;
+    use super::{Action, Marker, slot};
+
+    #[test]
+    fn the_marker_follows_the_dragged_icon_in_the_gap_without_covering_it() {
+        let mut marker = Marker {
+            id: 7,
+            after: false,
+        };
+        let center = |marker: Marker, action| marker.center(action, 20.0, 44.0, 9.0);
+        assert_eq!(center(marker, Action::TrayIcon(7)), Some(15.5));
+        assert_eq!(center(marker, Action::TrayIcon(8)), None);
+        assert_eq!(center(marker, Action::HiddenIcons), None);
+        marker.after = true;
+        assert_eq!(center(marker, Action::TrayIcon(7)), Some(48.5));
+        let scaled = marker.center(Action::TrayIcon(7), 40.0, 88.0, 18.0);
+        assert_eq!(scaled, Some(97.0));
+    }
 
     #[test]
     fn an_icon_changes_places_once_the_pointer_passes_the_middle_of_the_next() {

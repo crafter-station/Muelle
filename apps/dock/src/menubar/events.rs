@@ -726,6 +726,7 @@ impl MenuBar {
         self.sync_input_timer(shown, input.is_some());
         let look = Look {
             tray: self.tray_snapshot(),
+            tray_marker: None,
             accessories: self
                 .accessories
                 .as_ref()
@@ -969,6 +970,9 @@ impl MenuBar {
     }
 
     pub(super) fn apply_look(&mut self, gfx: &Gfx, mut look: Look) -> Result<()> {
+        // Only the display receiving the drag shows its insertion point.
+        // A drop must repaint even when the icons are already in order.
+        look.tray_marker = self.tray_marker(&look.tray);
         look.active_providers = look.usage.visible_providers(look.active_providers);
         look.usage_enabled &= look.active_providers.any();
         self.panel = available_panel(
