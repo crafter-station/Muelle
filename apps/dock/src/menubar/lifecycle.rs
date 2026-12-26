@@ -394,6 +394,11 @@ impl MenuBar {
             return Ok(());
         }
         self.visible = visible;
+        // Explorer can reset the work area while this bar is hidden.
+        // Let place() make the single reservation as the bar returns.
+        if visible {
+            self.invalidate_missing_strip();
+        }
         if !visible && self.auto_hide {
             self.revealed = false;
         }
