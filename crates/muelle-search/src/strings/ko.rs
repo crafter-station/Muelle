@@ -56,6 +56,7 @@ pub const STRINGS: Strings = Strings {
     ],
     lock: "잠금",
     sleep: "절전",
+    hibernate: "최대 절전 모드",
     sign_out: "로그아웃",
     restart: "다시 시작",
     shut_down: "시스템 종료",

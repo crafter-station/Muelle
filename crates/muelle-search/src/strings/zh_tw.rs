@@ -56,6 +56,7 @@ pub const STRINGS: Strings = Strings {
     ],
     lock: "鎖定",
     sleep: "睡眠",
+    hibernate: "休眠",
     sign_out: "登出",
     restart: "重啟",
     shut_down: "關機",

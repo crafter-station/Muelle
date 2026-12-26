@@ -111,6 +111,7 @@ pub struct Strings {
     pub categories: [&'static str; 10],
     pub lock: &'static str,
     pub sleep: &'static str,
+    pub hibernate: &'static str,
     pub sign_out: &'static str,
     pub restart: &'static str,
     pub shut_down: &'static str,

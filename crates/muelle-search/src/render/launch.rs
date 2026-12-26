@@ -32,6 +32,7 @@ fn label(choice: &Choice, strings: &Strings) -> &'static str {
     match choice {
         Choice::Lock => strings.lock,
         Choice::Sleep => strings.sleep,
+        Choice::Hibernate => strings.hibernate,
         Choice::SignOut => strings.sign_out,
         Choice::Restart => strings.restart,
         Choice::ShutDown => strings.shut_down,
@@ -60,6 +61,7 @@ fn symbol(choice: &Choice) -> &'static str {
     match choice {
         Choice::Lock => "\u{E72E}",
         Choice::Sleep => "\u{E708}",
+        Choice::Hibernate => "\u{E823}",
         Choice::ShutDown => "\u{E7E8}",
         Choice::Restart => "\u{E777}",
         Choice::SignOut => "\u{F3B1}",
@@ -659,6 +661,7 @@ mod tests {
                 let items = vec![
                     Choice::Lock,
                     Choice::Sleep,
+                    Choice::Hibernate,
                     Choice::ShutDown,
                     Choice::Restart,
                 ];

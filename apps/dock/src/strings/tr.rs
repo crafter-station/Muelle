@@ -102,6 +102,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "Çıkmaya Zorla…",
     system_no_apps: "Açık uygulama yok",
     system_sleep: "Uyku",
+    system_hibernate: "Hazırda beklet",
     system_restart: "Yeniden Başlat…",
     system_shut_down: "Bilgisayarı Kapat…",
     system_lock: "Ekranı Kilitle",

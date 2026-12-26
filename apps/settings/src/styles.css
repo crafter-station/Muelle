@@ -1134,7 +1134,15 @@ input:focus-visible {
   gap: 8px;
 }
 
+.mascot-gallery {
+  margin-top: 12px;
+}
+
 /* Published or in review, apart from making one. */
+.mascot-maker-gallery:empty {
+  display: none;
+}
+
 .mascot-maker-gallery {
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -1512,6 +1520,13 @@ input:focus-visible {
   box-shadow:
     0 0 0 0.5px var(--line),
     0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* Opens the browser, as its icon says. */
+.push-web {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .push:not(:disabled):hover {

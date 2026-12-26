@@ -56,6 +56,7 @@ pub const STRINGS: Strings = Strings {
     ],
     lock: "قفل",
     sleep: "خواب",
+    hibernate: "خواب زمستانی",
     sign_out: "خروج از حساب",
     restart: "راه‌اندازی مجدد",
     shut_down: "خاموش‌کردن",

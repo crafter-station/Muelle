@@ -250,7 +250,11 @@ export function initMascots() {
       if (!wanted && !sort) playground.fill(arrived);
       more.hidden = !page.more;
       more.textContent = "Show more";
-      if (!wanted) total.textContent = String(page.total);
+      if (!wanted) {
+        total.textContent = String(page.total);
+        total.setAttribute("aria-label", `${page.total} mascots`);
+        total.hidden = false;
+      }
       say(
         list.childElementCount
           ? ""

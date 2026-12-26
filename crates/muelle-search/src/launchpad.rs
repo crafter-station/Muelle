@@ -339,6 +339,7 @@ pub struct Popup {
 pub enum Choice {
     Lock,
     Sleep,
+    Hibernate,
     SignOut,
     Restart,
     ShutDown,
@@ -833,6 +834,7 @@ mod tests {
             let items = vec![
                 Choice::Lock,
                 Choice::Sleep,
+                Choice::Hibernate,
                 Choice::ShutDown,
                 Choice::Restart,
             ];

@@ -102,6 +102,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "강제 종료…",
     system_no_apps: "열린 앱 없음",
     system_sleep: "절전",
+    system_hibernate: "최대 절전 모드",
     system_restart: "다시 시작…",
     system_shut_down: "시스템 종료…",
     system_lock: "화면 잠금",

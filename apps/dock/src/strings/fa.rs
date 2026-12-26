@@ -102,6 +102,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "خروج اجباری…",
     system_no_apps: "هیچ برنامه‌ای باز نیست",
     system_sleep: "خواب",
+    system_hibernate: "خواب زمستانی",
     system_restart: "راه‌اندازی مجدد…",
     system_shut_down: "خاموش‌کردن…",
     system_lock: "قفل صفحه",

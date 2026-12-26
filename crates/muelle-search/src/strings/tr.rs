@@ -56,6 +56,7 @@ pub const STRINGS: Strings = Strings {
     ],
     lock: "Kilitle",
     sleep: "Uyku",
+    hibernate: "Hazırda beklet",
     sign_out: "Oturumu kapat",
     restart: "Yeniden başlat",
     shut_down: "Bilgisayarı kapat",

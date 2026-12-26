@@ -93,6 +93,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "Force Quit…",
     system_no_apps: "No apps open",
     system_sleep: "Sleep",
+    system_hibernate: "Hibernate",
     system_restart: "Restart…",
     system_shut_down: "Shut Down…",
     system_lock: "Lock Screen",

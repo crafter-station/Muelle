@@ -106,6 +106,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "Forcer à quitter…",
     system_no_apps: "Aucune application ouverte",
     system_sleep: "Mettre en veille",
+    system_hibernate: "Mettre en veille prolongée",
     system_restart: "Redémarrer…",
     system_shut_down: "Éteindre…",
     system_lock: "Verrouiller l’écran",

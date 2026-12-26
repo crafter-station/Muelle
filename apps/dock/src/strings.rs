@@ -133,6 +133,7 @@ pub struct Strings {
     pub system_force_quit: &'static str,
     pub system_no_apps: &'static str,
     pub system_sleep: &'static str,
+    pub system_hibernate: &'static str,
     pub system_restart: &'static str,
     pub system_shut_down: &'static str,
     pub system_lock: &'static str,

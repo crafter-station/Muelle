@@ -16,6 +16,8 @@ copia la sección de la versión que se publica a la release de GitHub.
   floated over its top edge, as a pale band on light wallpapers (#344).
 - Launchpad's right-click menu knows at once what is pinned to the Dock, and
   unpins a browser from it while it is open too (#369).
+- Hibernate, in the menu bar's system menu and in Launchpad's power menu, when
+  it is turned on in Windows' power options, as in Start (#368).
 - Make your own mascot: in Settings → Dock → Character, describe it and Claude
   Code or Codex draws it with the plan you already have. It moves, reacts and
   brings postcards like the built-in ones. With any other AI, copy the
@@ -33,6 +35,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   claros (#344).
 - El clic derecho de Launchpad sabe al momento qué está anclado al Dock, y
   también desancla de él un navegador que está abierto (#369).
+- Hibernar, en el menú del sistema de la barra superior y en el de apagado de
+  Launchpad, si está activado en las opciones de energía de Windows, como en
+  Inicio (#368).
 - Crea tu propia mascota: en Ajustes → Dock → Personaje, descríbela y Claude
   Code o Codex la dibuja con el plan que ya tienes. Se mueve, reacciona y trae
   postales como las demás. Con cualquier otra IA, copia las instrucciones en su

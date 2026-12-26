@@ -102,6 +102,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "فرض الإنهاء…",
     system_no_apps: "لا توجد تطبيقات مفتوحة",
     system_sleep: "سكون",
+    system_hibernate: "إسبات",
     system_restart: "إعادة التشغيل…",
     system_shut_down: "إيقاف التشغيل…",
     system_lock: "قفل الشاشة",

@@ -1,7 +1,7 @@
 import type { Design } from "@/lib/mascot.js";
 import { ask, readMascot, type Mascot } from "./mascot-api";
 import { copyFrom, rest } from "./mascot-feedback";
-import { sprite } from "./mascot-stage";
+import { sprite } from "./mascot-sprite";
 
 /** Long enough to look at the picture before its message, as in the app. */
 const TURN_AFTER = 4200;

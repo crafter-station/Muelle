@@ -56,6 +56,7 @@ pub const STRINGS: Strings = Strings {
     ],
     lock: "लॉक करें",
     sleep: "स्लीप",
+    hibernate: "हाइबरनेट",
     sign_out: "साइन आउट",
     restart: "रीस्टार्ट",
     shut_down: "शट डाउन",

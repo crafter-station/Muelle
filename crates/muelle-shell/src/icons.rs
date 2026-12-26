@@ -753,6 +753,36 @@ mod tests {
         assert_eq!(legacy, [10, 20, 30, 255, 255, 255, 255, 255]);
     }
 
+    /// The one picked in Windows, in the folder's Properties → Customize.
+    #[test]
+    #[ignore = "Writes a folder and reads its icon from the shell"]
+    fn native_a_folder_shows_the_icon_picked_in_its_properties() -> std::io::Result<()> {
+        use std::{fs, process::Command};
+        // SAFETY: This test's own thread; never uninitialized while it runs.
+        let _ = unsafe {
+            windows::Win32::System::Com::CoInitializeEx(
+                None,
+                windows::Win32::System::Com::COINIT_APARTMENTTHREADED,
+            )
+        };
+        let root = std::env::temp_dir().join(format!("muelle-folder-{}", std::process::id()));
+        let (plain, own) = (root.join("plain"), root.join("own"));
+        fs::create_dir_all(&plain)?;
+        fs::create_dir_all(&own)?;
+        fs::write(
+            own.join("desktop.ini"),
+            "[.ShellClassInfo]\r\nIconResource=C:\\Windows\\System32\\notepad.exe,0\r\n",
+        )?;
+        // Windows only reads it in a folder marked as customized.
+        Command::new("attrib").arg("+r").arg(&own).status()?;
+        let icon = |path: &std::path::Path| load_icon(&path.to_string_lossy(), 64).ok();
+        let (plain, picked) = (icon(&plain), icon(&own));
+        Command::new("attrib").arg("-r").arg(&own).status()?;
+        fs::remove_dir_all(&root)?;
+        assert!(plain.is_some() && picked.is_some() && plain != picked);
+        Ok(())
+    }
+
     #[test]
     #[ignore = "Reads a real program's icon; run explicitly"]
     fn program_icon_should_read_an_exe_icon_with_alpha() {

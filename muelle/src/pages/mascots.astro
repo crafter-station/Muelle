@@ -43,7 +43,10 @@ const breadcrumbs = [
     <Container>
       <header class="mg-head">
         <div>
-          <h1>Mascot gallery</h1>
+          <div class="mg-title">
+            <h1>Mascot gallery</h1>
+            <span role="img" data-total hidden></span>
+          </div>
           <p>
             Pixel companions for your Dock, designed by the people who use Muelle. They walk, react
             and rest while you work.
@@ -55,25 +58,6 @@ const breadcrumbs = [
       </header>
 
       <Playground />
-
-      <dl class="mg-specs">
-        <div>
-          <dt>Mascots</dt>
-          <dd data-total>–</dd>
-        </div>
-        <div>
-          <dt>Sprite</dt>
-          <dd>26 px wide</dd>
-        </div>
-        <div>
-          <dt>Expressions</dt>
-          <dd>5</dd>
-        </div>
-        <div>
-          <dt>Published</dt>
-          <dd>After review</dd>
-        </div>
-      </dl>
 
       <section class="mg-mine" aria-labelledby="mine-title" data-mine hidden>
         <h2 id="mine-title">Your submissions</h2>

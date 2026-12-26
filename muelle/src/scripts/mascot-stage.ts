@@ -1,4 +1,6 @@
-import { cellColor, COLUMNS, drawGrid, type Design, type Face } from "@/lib/mascot.js";
+import { COLUMNS, type Design, type Face } from "@/lib/mascot.js";
+import { ACT_MS, drawAct, type Act } from "./mascot-acts";
+import { sprite } from "./mascot-sprite";
 
 /** The stage, in the mascot's own pixels. */
 export const STAGE = { columns: 40, rows: 34 };
@@ -8,7 +10,9 @@ const SHADOW = "rgb(43 20 18 / 0.16)";
 const HEART = ["#.#", "###", ".#."];
 const ZED = ["####", "..#.", ".#..", "####"];
 
-type Beat = { face: Face; step?: boolean; x?: number; y?: number; rise?: "heart" | "zed" };
+type Beat =
+  | { face: Face; step?: boolean; x?: number; y?: number; rise?: "heart" | "zed" }
+  | { act: Act; time: number };
 
 const hold = (beats: number, beat: Beat): Beat[] => Array.from({ length: beats }, () => beat);
 const stand = (beats: number, x = 0) => hold(beats, { face: "neutral", x });
@@ -25,10 +29,17 @@ const wave = (x = 0): Beat[] =>
 const rise = (face: Face, what: "heart" | "zed", beats: number, x = 0) =>
   hold(beats, { face, x, rise: what });
 
+const perform = (act: Act): Beat[] => {
+  const beats = Math.round(ACT_MS[act] / BEAT);
+  return Array.from({ length: beats }, (_, at) => ({ act, time: at / beats }));
+};
+
 /** What one does on its own, like the one on the Dock: quiet between acts. */
 const ROUTINE: Beat[] = [
   ...stand(9),
   ...blink(),
+  ...stand(6),
+  ...perform("style"),
   ...stand(6),
   ...walk(0, 5),
   ...stand(5, 5),
@@ -45,36 +56,14 @@ const ROUTINE: Beat[] = [
   ...walk(-5, 0),
   ...rise("love", "heart", 14),
   ...stand(8),
+  ...perform("weights"),
+  ...stand(8),
   ...rise("sleep", "zed", 22),
   ...stand(6),
 ];
 const GREETING: Beat[] = [...hop(), ...wave(), ...hop(), ...rise("love", "heart", 14)];
-
-const sprites = new WeakMap<Design, Map<string, HTMLCanvasElement>>();
-
-/** One pose, drawn once however many times it is shown. */
-export function sprite(design: Design, face: Face, step = false): HTMLCanvasElement {
-  let poses = sprites.get(design);
-  if (!poses) sprites.set(design, (poses = new Map()));
-  const key = `${face}${step}`;
-  let canvas = poses.get(key);
-  if (canvas) return canvas;
-  canvas = document.createElement("canvas");
-  const grid = drawGrid(design, face, step);
-  canvas.width = COLUMNS;
-  canvas.height = grid.length;
-  const context = canvas.getContext("2d");
-  grid.forEach((row, y) =>
-    row.forEach((cell, x) => {
-      const color = cellColor(design, cell);
-      if (!color || !context) return;
-      context.fillStyle = color;
-      context.fillRect(x, y, 1, 1);
-    }),
-  );
-  poses.set(key, canvas);
-  return canvas;
-}
+/** What it does when someone comes near: another thing each time. */
+const WELCOMES = [GREETING, perform("style"), perform("weights")];
 
 /** Copies a pose into a canvas of the page, at the sprite's own size. */
 export function showPose(canvas: HTMLCanvasElement, design: Design, face: Face) {
@@ -101,16 +90,26 @@ export function createActor(canvas: HTMLCanvasElement, design: Design): Actor {
   let at = Math.floor(Math.random() * ROUTINE.length);
   let kept: Face | null = null;
   let past = 0;
+  let welcomes = 0;
 
-  const draw = ({ face, step = false, x = 0, y = 0, rise: mark }: Beat) => {
+  const draw = (beat: Beat) => {
     if (!context) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
+    const acting = "act" in beat;
+    const {
+      face,
+      step = false,
+      x = 0,
+      y = 0,
+      rise: mark,
+    } = acting ? { face: "neutral" as Face } : beat;
     const pose = sprite(design, face, step);
     const left = (STAGE.columns - COLUMNS) / 2 + x;
     const narrow = 5 + y;
     context.fillStyle = SHADOW;
     context.fillRect(left + narrow, GROUND, COLUMNS - narrow * 2, 1);
     context.fillRect(left + narrow + 1, GROUND + 1, COLUMNS - narrow * 2 - 2, 1);
+    if (acting) return drawAct(context, design, beat.act, beat.time, left, GROUND);
     context.drawImage(pose, left, GROUND - pose.height - y);
     if (!mark) return;
     const lift = past % 8;
@@ -136,8 +135,9 @@ export function createActor(canvas: HTMLCanvasElement, design: Design): Actor {
       draw(beats[at]);
     },
     greet() {
-      if (kept || beats === GREETING) return;
-      beats = GREETING;
+      if (kept || beats !== ROUTINE) return;
+      beats = WELCOMES[welcomes % WELCOMES.length];
+      welcomes += 1;
       at = -1;
     },
     keep(face) {

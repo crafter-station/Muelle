@@ -102,6 +102,7 @@ pub(super) const TEXT: Strings = Strings {
     system_force_quit: "জোর করে বন্ধ করুন…",
     system_no_apps: "কোনো অ্যাপ খোলা নেই",
     system_sleep: "স্লিপ",
+    system_hibernate: "হাইবারনেট",
     system_restart: "রিস্টার্ট করুন…",
     system_shut_down: "শাট ডাউন করুন…",
     system_lock: "স্ক্রিন লক করুন",

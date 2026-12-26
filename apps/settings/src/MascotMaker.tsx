@@ -6,6 +6,7 @@ import {
 import { Segmented } from "./controls";
 import type { Texts } from "./i18n";
 import { MascotPreview } from "./MascotPreview";
+import { SettingIcon } from "./visuals";
 
 /** Where something was asked: its answer is shown there. */
 type Spot = "make" | "gallery" | "paste";
@@ -172,11 +173,10 @@ export function MascotMaker({ t, saved, link, enabled, onUse }: {
       {saved && !place ? <button type="button" className="push" disabled={sending || working} data-busy={sending || undefined} onClick={() => void send(publishMascot(saved))}>
         {sending ? t.mascotWait : t.mascotPublish.replace("{name}", saved.name)}</button> : null}
       {placed ? <span role="status" data-status={place?.status}>{placed.replace("{name}", saved?.name ?? "")}</span> : null}
-      {place?.status === "approved" ? <button type="button" className="push" onClick={() => void openMascotGallery(place.id)}>{t.mascotPublishedView}</button> : null}
+      {place?.status === "approved" ? <button type="button" className="push push-web" onClick={() => void openMascotGallery(place.id)}>{t.mascotPublishedView}<SettingIcon name="external" size={12} /></button> : null}
       {place?.mine && place.status !== "rejected" ? <button type="button" className={removing ? "push push-danger" : "push"} disabled={sending} data-busy={sending || undefined}
         onClick={() => { if (removing) void send(unpublishMascot(place.id)); else setRemoving(true); }}>
         <span aria-live="polite">{sending ? t.mascotWait : removing ? t.mascotRemoveSure : t.mascotPublishedRemove}</span></button> : null}
-      {place?.status === "approved" ? null : <button type="button" className="push" onClick={() => void openMascotGallery()}>{t.mascotGallery}</button>}
     </div>
     {problemAt("gallery")}
     {saved && !place ? <p>{t.mascotPublishHint}</p> : null}

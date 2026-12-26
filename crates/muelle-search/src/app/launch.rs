@@ -566,12 +566,11 @@ impl App {
                 launch.confirming = None;
                 launch.hold = None;
                 // Start's, in its order; signing out is in the user's menu.
-                let items = vec![
-                    Choice::Lock,
-                    Choice::Sleep,
-                    Choice::ShutDown,
-                    Choice::Restart,
-                ];
+                let mut items = vec![Choice::Lock, Choice::Sleep];
+                if session::offers_hibernate() {
+                    items.push(Choice::Hibernate);
+                }
+                items.extend([Choice::ShutDown, Choice::Restart]);
                 launch.popup = launch
                     .screen()
                     .area(Slot::Power)
@@ -747,6 +746,7 @@ impl App {
         let power: fn() -> windows::core::Result<()> = match choice {
             Choice::Lock => session::lock,
             Choice::Sleep => session::sleep,
+            Choice::Hibernate => session::hibernate,
             Choice::SignOut => session::sign_out,
             Choice::Restart => session::restart,
             Choice::ShutDown => session::shut_down,

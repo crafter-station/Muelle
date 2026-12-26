@@ -21,6 +21,20 @@
 .mg-head h1 {
   font-size: clamp(2.25rem, 5vw, 3.5rem);
 }
+.mg-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mg-title span {
+  margin-top: 0.5em;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--color-line);
+  color: var(--color-fg);
+  font-family: var(--mono);
+  font-size: 14px;
+}
 .mg-head p {
   max-width: 540px;
   margin-top: 14px;
@@ -111,29 +125,9 @@
   outline-offset: 2px;
 }
 
-.mg-specs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  margin-top: 44px;
-  border-block: 1px solid var(--color-line);
-}
-.mg-specs div {
-  padding: 18px 20px;
-}
-.mg-specs div:first-child {
-  padding-left: 0;
-}
-.mg-specs div + div {
-  border-left: 1px solid var(--color-line);
-}
 .mg dt {
   color: var(--color-mute);
   font-size: 13px;
-}
-.mg-specs dd {
-  margin-top: 4px;
-  font-family: var(--mono);
-  font-size: 15px;
 }
 
 .mg-bar {
@@ -721,16 +715,6 @@ html:has(.mg-dialog[open]) {
 @media (max-width: 760px) {
   .mg {
     padding-top: 120px;
-  }
-  .mg-specs {
-    grid-template-columns: 1fr 1fr;
-  }
-  .mg-specs div:nth-child(odd) {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .mg-specs div:nth-child(n + 3) {
-    border-top: 1px solid var(--color-line);
   }
   .mg-panel {
     padding: 22px;

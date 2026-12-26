@@ -47,6 +47,7 @@ import {
   logError,
   takeSettingsTarget,
   openReleaseNotes,
+  openMascotGallery,
   openRepository,
   diagnostics,
   importSettings,
@@ -914,6 +915,7 @@ export function App() {
                     onChange={chooseMascot}
                     onReselect={chooseMascot}
                   />
+                  <button type="button" className="push push-web mascot-gallery" onClick={() => void openMascotGallery()}>{t.mascotGallery}<SettingIcon name="external" size={12} /></button>
                 </SubRow>
                 <SubRow label={t.mascotMake} stacked open={showMascotMaker}>
                   {showMascotMaker ? <MascotMaker t={t} saved={mascotDesign} link={mascotLink} enabled={animations}

@@ -1,6 +1,7 @@
 import type { Face } from "@/lib/mascot.js";
+import { ACT_MS, drawAct, type Act } from "./mascot-acts";
 import type { Mascot } from "./mascot-api";
-import { sprite } from "./mascot-stage";
+import { sprite } from "./mascot-sprite";
 
 /** The room each mascot needs, in its own pixels. */
 const ROOM = 38;
@@ -70,6 +71,8 @@ interface Pet {
   /** Until when it stays as it is. */
   until: number;
   heart: number;
+  /** What it is in the middle of, and since when. */
+  act: { what: Act; since: number } | null;
 }
 
 function paint(canvas: HTMLCanvasElement, rows: string[], colors: Record<string, string>) {
@@ -144,6 +147,11 @@ export function initPlayground(
       context.fillStyle = "rgb(8 10 14 / 0.34)";
       context.fillRect(Math.round(pet.x) - near / 2, floor, near, 1);
       context.fillRect(Math.round(pet.x) - near / 2 + 1, floor + 1, near - 2, 1);
+      if (pet.act) {
+        const { what, since } = pet.act;
+        drawAct(context, pet.mascot.design, what, (now - since) / ACT_MS[what], left, floor);
+        continue;
+      }
       context.drawImage(pose, left, Math.round(floor - pet.y - pose.height));
       if (now < pet.heart) {
         const gone = 1 - (pet.heart - now) / 1400;
@@ -191,6 +199,7 @@ export function initPlayground(
     }
     if (now < pet.until) return;
     const chance = Math.random();
+    pet.act = null;
     pet.mood = "neutral";
     pet.until = now + 1200 + Math.random() * 3200;
     if (chance < 0.45) {
@@ -202,6 +211,10 @@ export function initPlayground(
     } else if (chance < 0.68) {
       pet.mood = "sleep";
       pet.until = now + 6000;
+    } else if (chance < 0.84) {
+      const what = chance < 0.76 ? "weights" : "style";
+      pet.act = { what, since: now };
+      pet.until = now + ACT_MS[what];
     }
   };
 
@@ -226,6 +239,7 @@ export function initPlayground(
       // Nobody is left in the air.
       pets.forEach((pet) => {
         pet.y = pet.fall = 0;
+        pet.act = null;
         pet.x = pet.goal;
       });
       draw(performance.now());
@@ -249,6 +263,7 @@ export function initPlayground(
         mood: "happy",
         until: 0,
         heart: 0,
+        act: null,
       });
     }
     pets = kept;
@@ -294,6 +309,7 @@ export function initPlayground(
     );
   };
   const greet = (pet: Pet, now: number) => {
+    pet.act = null;
     pet.mood = "love";
     pet.heart = now + 1400;
     pet.until = now + 1500;
@@ -307,6 +323,7 @@ export function initPlayground(
     // A finger may be about to scroll the page: see `touch-action`.
     canvas.setPointerCapture(event.pointerId);
     held = { pet, fromX: event.clientX, fromY: event.clientY, moved: false, at: pet.x };
+    pet.act = null;
     pet.mood = "happy";
     canvas.dataset.holding = "";
     wind();
@@ -317,7 +334,7 @@ export function initPlayground(
       if (over === hovered) return;
       hovered = over;
       canvas.toggleAttribute("data-over", over !== null);
-      if (over && over.y === 0 && over.mood !== "love") {
+      if (over && over.y === 0 && !over.act && over.mood !== "love") {
         over.mood = "happy";
         over.goal = over.x;
         over.until = performance.now() + 1600;
