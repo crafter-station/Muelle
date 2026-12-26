@@ -250,6 +250,7 @@ impl MenuBar {
             shelf_span: Span::default(),
             shelf_press: None,
             tray_order: Vec::new(),
+            tray_visuals: Vec::new(),
             tray_drag: None,
             tray_moved: false,
             shelf_accepts: false,

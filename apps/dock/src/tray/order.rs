@@ -58,6 +58,7 @@ impl Snapshot {
             id,
             name: String::new(),
             image: image.clone(),
+            from_callback: false,
             png: std::sync::Arc::from([].as_slice()),
         };
         Self(std::sync::Arc::new(ids.iter().map(icon).collect()))

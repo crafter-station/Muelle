@@ -219,6 +219,7 @@ impl MenuBar {
         };
 
         self.zones.clear();
+        self.tray_visuals.clear();
         let mut left_end = px(if look.widgets.circle {
             ICON_MARGIN
         } else {
@@ -478,7 +479,10 @@ impl MenuBar {
                 right -= (6.0 * size).round();
             }
             let left = right - item.width;
-            place(&layers, item, left, 0.0)?;
+            let visual = place(&layers, item, left, 0.0)?;
+            if let Action::TrayIcon(id) = action {
+                self.tray_visuals.push((*id, visual, item.width as u32));
+            }
             if *action == Action::Sound {
                 speaker = Some((left, left + item.width));
             }

@@ -3,6 +3,8 @@
 #[cfg(test)]
 #[path = "tray/fixture.rs"]
 mod fixture;
+#[path = "tray/live.rs"]
+mod live;
 #[path = "tray/native.rs"]
 mod native;
 #[path = "tray/order.rs"]
@@ -35,12 +37,24 @@ pub struct Icon {
     pub name: String,
     pub image: Arc<IconImage>,
     png: Arc<[u8]>,
+    #[cfg(test)]
+    from_callback: bool,
 }
 #[derive(Clone, Default)]
 pub struct Snapshot(Arc<Vec<Icon>>);
 impl Snapshot {
     pub fn icons(&self) -> &[Icon] {
         &self.0
+    }
+
+    pub fn frames_only(&self, next: &Self) -> bool {
+        self != next
+            && self.icons().len() == next.icons().len()
+            && self
+                .icons()
+                .iter()
+                .zip(next.icons())
+                .all(|(a, b)| a.id == b.id && a.name == b.name)
     }
 }
 impl PartialEq for Snapshot {
@@ -54,6 +68,7 @@ impl PartialEq for Snapshot {
 }
 
 enum Command {
+    Frames,
     Refresh,
     Invoke(u64, bool),
 }
@@ -102,6 +117,28 @@ impl Watch {
                     return;
                 }
                 if let Ok(mut client) = native::Client::new(events) {
+                    let mut feed = live::Feed::default();
+                    let mut base = Snapshot::default();
+                    let publish = |next: Snapshot| {
+                        let Ok(mut state) = output.lock() else { return };
+                        if *state == next {
+                            return;
+                        }
+                        *state = next;
+                        drop(state);
+                        let hwnd = window.load(Ordering::Acquire);
+                        if hwnd != 0 {
+                            // SAFETY: Watch clears the target on drop. Post only.
+                            unsafe {
+                                let _ = PostMessageW(
+                                    Some(HWND(hwnd as _)),
+                                    message,
+                                    WPARAM(0),
+                                    LPARAM(0),
+                                );
+                            }
+                        }
+                    };
                     let mut live_buttons: HashMap<u64, native::Button> = HashMap::new();
                     let mut last_scan = Instant::now() - Duration::from_secs(1);
                     let mut retry = None;
@@ -135,6 +172,10 @@ impl Watch {
                                         deferred_refresh = true;
                                         break;
                                     }
+                                    Ok(Command::Frames) => {
+                                        feed.drain();
+                                        publish(feed.overlay(&base));
+                                    }
                                     Ok(Command::Refresh) => {}
                                     Err(_) => break,
                                 }
@@ -143,6 +184,14 @@ impl Watch {
                         }
                         if stop.load(Ordering::Acquire) {
                             break;
+                        }
+                        // Live frames never enumerate windows, query the registry
+                        // or wait for the next hover or structural change.
+                        if feed.drain() {
+                            publish(feed.overlay(&base));
+                        }
+                        if matches!(command, Command::Frames) {
+                            continue;
                         }
                         // Fast path: invoke the live bound button immediately without
                         // paying for a full registry + EnumWindows + UIA rescan while
@@ -174,15 +223,18 @@ impl Watch {
                         } else {
                             None
                         };
-                        let old = output.lock().map(|s| s.clone()).unwrap_or_default();
+                        let mut bindings = Vec::new();
                         let locations: Vec<_> = records
                             .iter()
-                            .filter_map(|r| registry::location(r, &owners).map(|rect| (r.id, rect)))
+                            .filter_map(|r| {
+                                registry::location(r, &owners).map(|(rect, key)| (r.id, rect, key))
+                            })
                             .collect();
                         let mut next_buttons = HashMap::new();
                         let mut icons = Vec::new();
                         for record in records {
-                            let Some((_, rect)) = locations.iter().find(|(id, _)| *id == record.id)
+                            let Some((_, rect, key)) =
+                                locations.iter().find(|(id, _, _)| *id == record.id)
                             else {
                                 continue;
                             };
@@ -198,7 +250,7 @@ impl Watch {
                             // guess which app to activate when identities disagree.
                             if locations
                                 .iter()
-                                .filter(|(_, r)| native::contains(button.rect, *r))
+                                .filter(|(_, r, _)| native::contains(button.rect, *r))
                                 .count()
                                 != 1
                             {
@@ -214,10 +266,15 @@ impl Watch {
                                     error.code()
                                 ));
                             }
-                            let Some(png) = registry::snapshot(record.id) else {
-                                continue;
+                            let live = live::supported(record.executable.as_deref());
+                            let png = match registry::snapshot(record.id) {
+                                Some(png) => png,
+                                // A live button can predate the shell's PNG. Use the
+                                // normal app fallback until the first frame arrives.
+                                None if live => Vec::new(),
+                                None => continue,
                             };
-                            let previous = old
+                            let previous = base
                                 .icons()
                                 .iter()
                                 .find(|i| i.id == record.id && i.png.as_ref() == png);
@@ -232,12 +289,17 @@ impl Watch {
                             let Some(image) = image else {
                                 continue;
                             };
+                            if live {
+                                bindings.push((*key, record.id));
+                            }
                             icons.push((
                                 rect.left,
                                 Icon {
                                     id: record.id,
                                     name: button.name.clone(),
                                     image,
+                                    #[cfg(test)]
+                                    from_callback: false,
                                     png: previous.map_or_else(|| Arc::from(png), |i| i.png.clone()),
                                 },
                             ));
@@ -245,28 +307,10 @@ impl Watch {
                         live_buttons = next_buttons;
                         icons.sort_by_key(|(left, _)| *left);
                         let icons: Vec<_> = icons.into_iter().map(|(_, i)| i).collect();
-                        let changed = icons.len() != old.icons().len()
-                            || icons.iter().zip(old.icons()).any(|(a, b)| {
-                                a.id != b.id || a.name != b.name || !Arc::ptr_eq(&a.image, &b.image)
-                            });
-                        if changed {
-                            if let Ok(mut state) = output.lock() {
-                                *state = Snapshot(Arc::new(icons));
-                            }
-                            let hwnd = window.load(Ordering::Acquire);
-                            if hwnd != 0 {
-                                // SAFETY: Target is cleared before Watch drops. Posting
-                                // only; never wait on the UI thread from a provider.
-                                unsafe {
-                                    let _ = PostMessageW(
-                                        Some(HWND(hwnd as _)),
-                                        message,
-                                        WPARAM(0),
-                                        LPARAM(0),
-                                    );
-                                }
-                            }
-                        }
+                        base = Snapshot(Arc::new(icons));
+                        feed.bind(bindings, &requeue.sender);
+                        feed.drain();
+                        publish(feed.overlay(&base));
                         last_scan = Instant::now();
                         // Refresh signals are interchangeable; leave action commands
                         // ordered rather than draining and losing a click.

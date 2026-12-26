@@ -6,6 +6,20 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- On Windows builds that supply live tray images, the menu bar now follows
+  Stretchly's countdown or progress icon and OneDrive's sync status. The
+  cached picture remains available if Explorer does not provide frames.
+
+### Español
+
+- Cuando Windows ofrece imágenes de la bandeja en tiempo real, la barra de
+  menús muestra la cuenta atrás o el progreso de Stretchly y la sincronización
+  de OneDrive. Si Explorer no ofrece imágenes, se conserva la imagen en caché.
+
 ## [0.1.53]
 
 ### English

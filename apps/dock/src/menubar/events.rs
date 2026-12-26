@@ -968,6 +968,35 @@ impl MenuBar {
         track
     }
 
+    /// When only icon pixels change, replace just the affected brushes.
+    /// Layout, active drag feedback and the other displays remain independent.
+    fn replace_tray_frames(&mut self, gfx: &Gfx, next: &Look) -> Result<bool> {
+        let Some(prev) = self.look.as_mut() else {
+            return Ok(false);
+        };
+        if !prev.tray.frames_only(&next.tray) || self.tray_visuals.len() != next.tray.icons().len()
+        {
+            return Ok(false);
+        }
+        let mut unchanged = prev.clone();
+        unchanged.tray = next.tray.clone();
+        if unchanged != *next {
+            return Ok(false);
+        }
+        for (old, new) in prev.tray.icons().iter().zip(next.tray.icons()) {
+            if std::sync::Arc::ptr_eq(&old.image, &new.image) {
+                continue;
+            }
+            let Some((_, sprite, size)) = self.tray_visuals.iter().find(|(id, _, _)| *id == new.id)
+            else {
+                return Ok(false);
+            };
+            sprite.SetBrush(&gfx.icon_brush(&new.image, *size)?)?;
+        }
+        prev.tray = next.tray.clone();
+        Ok(true)
+    }
+
     pub(super) fn apply_look(&mut self, gfx: &Gfx, mut look: Look) -> Result<()> {
         look.active_providers = look.usage.visible_providers(look.active_providers);
         look.usage_enabled &= look.active_providers.any();
@@ -1019,7 +1048,7 @@ impl MenuBar {
         {
             self.cancel_progress();
         }
-        if self.look.as_ref() == Some(&look) {
+        if self.look.as_ref() == Some(&look) || self.replace_tray_frames(gfx, &look)? {
             self.sync_mirrors(gfx);
             self.sync_music_meter();
             return Ok(());

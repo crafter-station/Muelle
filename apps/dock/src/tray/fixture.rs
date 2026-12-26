@@ -152,16 +152,9 @@ fn set_visibility(path: &[u16], visible: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn run_fixture(with_guid: bool) -> anyhow::Result<()> {
-    println!(
-        "native fixture identity: {}",
-        if with_guid { "GUID" } else { "HWND + UID" }
-    );
-    CLICKS.store(0, Ordering::Relaxed);
-    let native_taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None)? };
-    let native_visibility =
-        unsafe { GetWindowLongPtrW(native_taskbar, GWL_STYLE) } & WS_VISIBLE.0 as isize;
-    let mut fixture = unsafe {
+fn register_fixture(with_guid: bool) -> anyhow::Result<Fixture> {
+    // SAFETY: This thread owns the callback window and the temporary icon.
+    unsafe {
         let instance = GetModuleHandleW(None)?;
         let class = WNDCLASSW {
             hInstance: instance.into(),
@@ -214,8 +207,41 @@ fn run_fixture(with_guid: bool) -> anyhow::Result<()> {
         }
         data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
         let _ = Shell_NotifyIconW(NIM_SETVERSION, &data);
-        Fixture { data, key: None }
-    };
+        Ok(Fixture { data, key: None })
+    }
+}
+
+fn promote_guid_fixture(fixture: &mut Fixture) -> anyhow::Result<(u64, Vec<u16>)> {
+    let mut record_id = None;
+    assert!(
+        pump_until(|| {
+            record_id = registry::records()
+                .iter()
+                .find(|r| r.guid == Some(fixture.data.guidItem))
+                .map(|r| r.id);
+            record_id.is_some()
+        }),
+        "Windows did not cache the fixture icon"
+    );
+    let id = record_id.ok_or_else(|| anyhow::anyhow!("fixture identity missing"))?;
+    let path: Vec<_> = format!("Control Panel\\NotifyIconSettings\\{id}\0")
+        .encode_utf16()
+        .collect();
+    fixture.key = Some(path.clone());
+    set_visibility(&path, true)?;
+    Ok((id, path))
+}
+
+fn run_fixture(with_guid: bool) -> anyhow::Result<()> {
+    println!(
+        "native fixture identity: {}",
+        if with_guid { "GUID" } else { "HWND + UID" }
+    );
+    CLICKS.store(0, Ordering::Relaxed);
+    let native_taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None)? };
+    let native_visibility =
+        unsafe { GetWindowLongPtrW(native_taskbar, GWL_STYLE) } & WS_VISIBLE.0 as isize;
+    let mut fixture = register_fixture(with_guid)?;
     if !with_guid {
         // Windows need not publish metadata for a newly registered legacy
         // icon. Exercise its documented live identity, not a fabricated cache.
@@ -239,33 +265,7 @@ fn run_fixture(with_guid: bool) -> anyhow::Result<()> {
         );
         return Ok(());
     }
-    let mut record_id = None;
-    assert!(
-        pump_until(|| {
-            record_id = registry::records()
-                .iter()
-                .find(|r| {
-                    if with_guid {
-                        r.guid == Some(fixture.data.guidItem)
-                    } else {
-                        r.uid == Some(fixture.data.uID)
-                            && r.executable.as_ref().is_some_and(|p| {
-                                std::env::current_exe()
-                                    .is_ok_and(|own| registry::same_executable(&own, p))
-                            })
-                    }
-                })
-                .map(|r| r.id);
-            record_id.is_some()
-        }),
-        "Windows did not cache the fixture icon (GUID mode: {with_guid})"
-    );
-    let id = record_id.ok_or_else(|| anyhow::anyhow!("fixture identity missing"))?;
-    let path: Vec<_> = format!("Control Panel\\NotifyIconSettings\\{id}\0")
-        .encode_utf16()
-        .collect();
-    fixture.key = Some(path.clone());
-    set_visibility(&path, true)?;
+    let (id, path) = promote_guid_fixture(&mut fixture)?;
     if let Some(ready) = std::env::var_os("MUELLE_TRAY_MENU_OWNER") {
         // A separate process, as with Discord, must acquire foreground rights
         // before opening its own menu. The original in-process fixture cannot
@@ -328,6 +328,108 @@ fn run_fixture(with_guid: bool) -> anyhow::Result<()> {
         unsafe { GetWindowLongPtrW(native_taskbar, GWL_STYLE) } & WS_VISIBLE.0 as isize,
         native_visibility,
         "native taskbar visibility was changed"
+    );
+    Ok(())
+}
+
+/// A flat opaque colour survives any tray DPI rescaling. Own both HICONs
+/// until Explorer has released the fixture, including on assertion failure.
+struct TestIcon(HICON);
+
+impl TestIcon {
+    fn solid(pixel: [u8; 4]) -> anyhow::Result<Self> {
+        let mask = [0u8; 32 * 4];
+        let pixels = pixel.repeat(32 * 32);
+        // SAFETY: One 32x32 one-bit AND mask and a 32-bit BGRA XOR bitmap.
+        let icon = unsafe { CreateIcon(None, 32, 32, 1, 32, mask.as_ptr(), pixels.as_ptr())? };
+        Ok(Self(icon))
+    }
+}
+
+impl Drop for TestIcon {
+    fn drop(&mut self) {
+        // SAFETY: Each handle is created by CreateIcon and owned only here.
+        unsafe {
+            let _ = DestroyIcon(self.0);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires a Windows desktop and temporarily promotes its own tray icon"]
+fn native_tray_icon_only_updates() -> anyhow::Result<()> {
+    let red = [0, 0, 255, 255];
+    let blue = [255, 0, 0, 255];
+    let a = TestIcon::solid(red)?;
+    let b = TestIcon::solid(blue)?;
+    let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None)? };
+    // A taskbar hidden by Muelle can still have WS_VISIBLE with zero alpha.
+    // SAFETY: Read-only queries on Explorer's taskbar, with local outputs.
+    let visible = || unsafe {
+        let mut alpha = 0;
+        let mut flags = LAYERED_WINDOW_ATTRIBUTES_FLAGS::default();
+        let layered = GetLayeredWindowAttributes(taskbar, None, Some(&mut alpha), Some(&mut flags));
+        let opacity = (layered.is_ok() && flags.contains(LWA_ALPHA)).then_some(alpha);
+        (IsWindowVisible(taskbar).as_bool(), opacity)
+    };
+    let original = visible();
+    println!("Taskbar (visible, layered alpha) before test: {original:?}");
+    let mut fixture = register_fixture(true)?;
+    let (id, _) = promote_guid_fixture(&mut fixture)?;
+    let watch = Watch::new(0, 0).ok_or_else(|| anyhow::anyhow!("tray worker unavailable"))?;
+    let current = || {
+        watch
+            .snapshot()
+            .icons()
+            .iter()
+            .find(|icon| icon.id == id)
+            .cloned()
+    };
+    assert!(
+        pump_until(|| current().is_some()),
+        "test icon was not bound"
+    );
+    let initial = current().ok_or_else(|| anyhow::anyhow!("test icon disappeared"))?;
+
+    // No RegistryWatch, watch.refresh(), tooltip change or click. Require
+    // pixels from each icon-only update, including the return to frame A.
+    for (label, handle, expected) in [("A", a.0, red), ("B", b.0, blue), ("A again", a.0, red)] {
+        let data = NOTIFYICONDATAW {
+            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: fixture.data.hWnd,
+            uID: fixture.data.uID,
+            guidItem: fixture.data.guidItem,
+            uFlags: NIF_GUID | NIF_ICON,
+            hIcon: handle,
+            ..Default::default()
+        };
+        // SAFETY: Only the live test GUID changes, both icon handles live through this call.
+        assert!(
+            unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool(),
+            "NIM_MODIFY {label} failed"
+        );
+        assert!(
+            pump_until(|| current().is_some_and(|icon| {
+                let image = &icon.image;
+                let center = ((image.height / 2) * image.width + image.width / 2) as usize * 4;
+                icon.from_callback
+                    && icon.name == initial.name
+                    && image.bgra.get(center..center + 4) == Some(expected.as_slice())
+            })),
+            "missing BGRA frame {label} with unchanged tooltip"
+        );
+        assert_eq!(
+            visible(),
+            original,
+            "taskbar visibility changed during frame {label}"
+        );
+    }
+    drop(watch);
+    drop(fixture);
+    assert_eq!(
+        visible(),
+        original,
+        "taskbar visibility changed after cleanup"
     );
     Ok(())
 }
