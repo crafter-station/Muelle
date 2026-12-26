@@ -715,7 +715,7 @@ impl App {
             items.push(Choice::Reveal(path));
         }
         items.extend(pins::listed_app_id(target).map(|id| {
-            match self.dock_pins.iter().find(|pin| pins::is_pin_of(pin, &id)) {
+            match pins::pin_of(&self.dock_pins, &id) {
                 Some(pin) => Choice::UnpinFromDock(pin.clone()),
                 None => Choice::PinToDock(id),
             }

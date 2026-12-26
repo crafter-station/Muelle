@@ -1,0 +1,23 @@
+---
+/** Mascots of the gallery living on a Dock: they can be picked up and moved. */
+import { postcards } from "@/data/postcards";
+
+const picture = (scene: string) => postcards.find((card) => card.scene === scene)?.picture ?? "";
+---
+
+<section
+  class="mp"
+  aria-label="Mascots at play"
+  data-playground
+  data-morning={picture("candy-land")}
+  data-evening={picture("machu-picchu")}
+  data-night={picture("northern-lights")}
+>
+  <i class="mp-sky" data-sky aria-hidden="true"></i>
+  <canvas class="mp-stage" aria-hidden="true" data-play-stage></canvas>
+  <span class="mp-name" dir="auto" aria-hidden="true" data-play-name hidden></span>
+  <button class="mp-box" type="button" aria-label="Write a postcard" data-mailbox>
+    <canvas width="24" height="33" aria-hidden="true"></canvas>
+  </button>
+  <p class="mp-hint">Drop one by the mailbox to send a postcard</p>
+</section>

@@ -12,6 +12,10 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - The Open and Save dialogs that Windows runs on their own (File Picker UI
   Host) no longer appear in the Dock as an app (#360).
+- With the Christmas theme off, the cold mist stays within the Dock's glass. It
+  floated over its top edge, as a pale band on light wallpapers (#344).
+- Launchpad's right-click menu knows at once what is pinned to the Dock, and
+  unpins a browser from it while it is open too (#369).
 - Make your own mascot: in Settings → Dock → Character, describe it and Claude
   Code or Codex draws it with the plan you already have. It moves, reacts and
   brings postcards like the built-in ones. With any other AI, copy the
@@ -24,6 +28,11 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - Los diálogos de abrir y guardar que Windows ejecuta por separado (File Picker
   UI Host) ya no aparecen en el Dock como una app (#360).
+- Con el tema de Navidad apagado, la niebla fría se queda dentro del cristal del
+  Dock. Flotaba sobre su borde superior, como una banda pálida en los fondos
+  claros (#344).
+- El clic derecho de Launchpad sabe al momento qué está anclado al Dock, y
+  también desancla de él un navegador que está abierto (#369).
 - Crea tu propia mascota: en Ajustes → Dock → Personaje, descríbela y Claude
   Code o Codex la dibuja con el plan que ya tienes. Se mueve, reacciona y trae
   postales como las demás. Con cualquier otra IA, copia las instrucciones en su

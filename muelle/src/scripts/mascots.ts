@@ -1,4 +1,4 @@
-import { COLUMNS, FACES, type Design, type Face } from "@/lib/mascot.js";
+import { COLUMNS, FACES, mainColor, type Design, type Face } from "@/lib/mascot.js";
 import {
   ask,
   keepSent,
@@ -10,6 +10,10 @@ import {
   type Sent,
   type Status,
 } from "./mascot-api";
+import { copyFrom, isSure, rest, tellOn } from "./mascot-feedback";
+import { initLikes } from "./mascot-likes";
+import { initPlayground } from "./mascot-playground";
+import { initPostcardStudio } from "./mascot-postcard";
 import { createTheatre, showPose, type Actor } from "./mascot-stage";
 import { initSubmit } from "./mascot-submit";
 
@@ -35,6 +39,9 @@ export function initMascots() {
   const total = find<HTMLElement>("total");
   const detail = find<HTMLDialogElement>("detail");
   const theatre = createTheatre();
+  const likes = initLikes(root);
+  const studio = initPostcardStudio(root);
+  const playground = initPlayground(root, studio.write);
   const copyOf = (name: string) =>
     find<HTMLTemplateElement>(name).content.firstElementChild?.cloneNode(true) as HTMLElement;
 
@@ -52,16 +59,21 @@ export function initMascots() {
   // ------------------------------------------------------------ One mascot
 
   let shownId = "";
+  let shownMascot: Mascot | null = null;
   const faces = find<HTMLElement>("faces", detail);
   const open = (mascot: Mascot, review?: Reviewed) => {
     const { id, design, author, created } = mascot;
     shownId = id;
+    shownMascot = mascot;
     const part = <T extends Element>(name: string) => find<T>(name, detail);
     part("detail-name").textContent = design.name;
     part("detail-author").textContent = author ? `by ${author}` : "Anonymous";
     part("detail-size").textContent = `${size(design)} px`;
     part("detail-colors").textContent = String(Object.keys(design.palette).length);
     part("detail-date").textContent = date.format(new Date(created));
+    likes.bind(part<HTMLButtonElement>("like"), mascot);
+    part<HTMLElement>("detail-used").hidden = mascot.uses === undefined;
+    part("detail-uses").textContent = `${mascot.uses} ${mascot.uses === 1 ? "person" : "people"}`;
     part("detail-id").textContent = id.slice(0, 8);
     swatches(part("detail-palette"), design, true);
     const actor = theatre.enter(part<HTMLCanvasElement>("detail-stage"), design);
@@ -97,33 +109,66 @@ export function initMascots() {
       part("review-feedback").textContent = review.feedback || "None yet";
     }
     part<HTMLAnchorElement>("detail-use").href = `muelle://mascot/${id}`;
-    const note = part<HTMLElement>("detail-note");
-    note.textContent =
-      "Opens Muelle's Settings. If nothing happens, update Muelle or paste the link there.";
-    part<HTMLButtonElement>("report").disabled = false;
+    note("");
+    rest(part<HTMLElement>("detail-copy"));
+    const report = part<HTMLButtonElement>("report");
+    rest(report);
+    report.disabled = false;
     if (!detail.open) detail.showModal();
   };
   const note = (text: string) => (find("detail-note", detail).textContent = text);
-  find("detail-copy", detail).addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(link(shownId));
-      note("Link copied. Share it, or paste it in Muelle's Settings.");
-    } catch {
-      note(link(shownId));
-    }
+  find<HTMLElement>("detail-copy", detail).addEventListener("click", async ({ currentTarget }) => {
+    const copied = await copyFrom(currentTarget as HTMLElement, link(shownId));
+    note(copied ? "" : link(shownId));
   });
   find<HTMLButtonElement>("report", detail).addEventListener("click", async ({ currentTarget }) => {
     const button = currentTarget as HTMLButtonElement;
+    const id = shownId;
+    if (!isSure(button, "Press again to report it")) return;
     button.disabled = true;
-    try {
-      await tell({ action: "report", id: shownId });
-      note("Reported. Thank you, we will look at it.");
-    } catch {
-      button.disabled = false;
-      note("The report was not sent. Try again.");
-    }
+    tellOn(button, "busy", "Reporting…");
+    const sent = await tell({ action: "report", id }).then(
+      () => true,
+      () => false,
+    );
+    // Another one may be open by now.
+    if (shownId !== id) return;
+    button.disabled = sent;
+    if (sent) tellOn(button, "done", "Reported. Thank you, we will look at it.");
+    else tellOn(button, "wrong", "Not sent. Try again", 4000);
+  });
+
+  find<HTMLElement>("detail-post", detail).addEventListener("click", () => {
+    const mascot = shownMascot;
+    detail.close();
+    if (mascot) studio.write(mascot);
+  });
+
+  // A page cannot know whether an app opens its link: it loses the focus if so.
+  const help = find<HTMLDialogElement>("use-help");
+  root.addEventListener("click", (event) => {
+    const use = (event.target as Element).closest<HTMLAnchorElement>('a[href^="muelle:"]');
+    if (!use) return;
+    tellOn(use, "busy", "Opening Muelle…");
+    let left = false;
+    const leave = () => (left = true);
+    addEventListener("blur", leave, { once: true });
+    window.setTimeout(() => {
+      removeEventListener("blur", leave);
+      rest(use);
+      if (left || document.hidden || help.open) return;
+      const code = find<HTMLInputElement>("use-link", help);
+      code.value = link(use.href.split("/").pop() ?? "");
+      rest(find<HTMLElement>("use-copy", help));
+      help.showModal();
+    }, 1800);
+  });
+  find<HTMLElement>("use-copy", help).addEventListener("click", async ({ currentTarget }) => {
+    const code = find<HTMLInputElement>("use-link", help);
+    if (!(await copyFrom(currentTarget as HTMLElement, code.value))) code.select();
   });
   detail.addEventListener("close", () => {
+    shownId = "";
     theatre.leave(find("detail-stage", detail));
     if (location.search || location.hash) history.replaceState(null, "", location.pathname);
   });
@@ -139,11 +184,13 @@ export function initMascots() {
   const card = (mascot: Mascot) => {
     const { id, design, author } = mascot;
     const item = copyOf("card");
+    item.style.setProperty("--own", mainColor(design));
     const name = find<HTMLButtonElement>("name", item);
     name.textContent = design.name;
     find("author", item).textContent = author ? `by ${author}` : "Anonymous";
     find("size", item).textContent = size(design);
     swatches(find("palette", item), design);
+    likes.bind(find<HTMLButtonElement>("like", item), mascot);
     const use = find<HTMLAnchorElement>("use", item);
     use.href = `muelle://mascot/${id}`;
     use.setAttribute("aria-label", `Use ${design.name} in Muelle`);
@@ -169,10 +216,18 @@ export function initMascots() {
     request = new AbortController();
     const { signal } = request;
     const wanted = String(new FormData(form).get("q") ?? "").trim();
+    const sort = String(new FormData(form).get("sort") ?? "");
     more.disabled = true;
+    if (!fresh) more.textContent = "Loading…";
+    list.setAttribute("aria-busy", "true");
     try {
       const page = await ask(
-        { ...(wanted && { q: wanted }), ...(!fresh && last && { before: last }) },
+        {
+          ...(wanted && { q: wanted }),
+          ...(sort
+            ? { sort, skip: String(fresh ? 0 : shown.size) }
+            : !fresh && last && { before: last }),
+        },
         signal,
       );
       if (fresh) {
@@ -180,13 +235,19 @@ export function initMascots() {
         list.replaceChildren();
         shown.clear();
       }
+      const arrived: Mascot[] = [];
       for (const value of page.mascots) {
         last = value.created;
         const mascot = readMascot<Mascot>(value);
         if (!mascot || shown.has(mascot.id)) continue;
         shown.add(mascot.id);
-        list.append(card(mascot));
+        arrived.push(mascot);
+        const item = card(mascot);
+        const marks = sort === "liked" ? mascot.likes : sort === "used" ? mascot.uses : 0;
+        if (marks && !wanted && shown.size <= 3) item.dataset.rank = String(shown.size);
+        list.append(item);
       }
+      if (!wanted && !sort) playground.fill(arrived);
       more.hidden = !page.more;
       more.textContent = "Show more";
       if (!wanted) total.textContent = String(page.total);
@@ -199,11 +260,13 @@ export function initMascots() {
       );
     } catch {
       if (signal.aborted) return;
+      list.querySelectorAll(".is-ghost").forEach((ghost) => ghost.remove());
       more.hidden = false;
       more.textContent = "Try again";
       say("The gallery did not answer.");
     }
     more.disabled = false;
+    list.removeAttribute("aria-busy");
   };
 
   // ------------------------------------------------- Sent from this browser
@@ -245,13 +308,16 @@ export function initMascots() {
           act.setAttribute("aria-label", `${act.textContent} ${one.design.name}`);
           again.addEventListener("click", () => submit?.(one.design));
           act.addEventListener("click", async () => {
+            if (state !== "rejected" && !isSure(act, "Press again to withdraw")) return;
             act.disabled = true;
+            tellOn(act, "busy", "One moment…");
             try {
               if (state !== "rejected") await tell({ action: "remove", id: one.id, key: one.key });
               forget(one.id);
               if (state === "approved") void load(true);
             } catch {
               act.disabled = false;
+              rest(act);
               text.textContent = "It was not withdrawn. Try again.";
             }
           });
@@ -280,6 +346,7 @@ export function initMascots() {
     const paused = motion.getAttribute("aria-pressed") !== "true";
     motion.setAttribute("aria-pressed", String(paused));
     theatre.pause(paused);
+    playground.pause(paused);
   });
 
   let typing = 0;
@@ -292,12 +359,15 @@ export function initMascots() {
     clearTimeout(typing);
     typing = window.setTimeout(() => void load(true), 300);
   });
+  find("sort").addEventListener("change", () => void load(true));
   more.addEventListener("click", () => void load(list.childElementCount === 0));
 
   const linked = async () => {
     // After the #, so that opening it never writes the key in a log.
     const review = new URLSearchParams(location.hash.slice(1)).get("review");
-    const pet = new URLSearchParams(location.search).get("pet");
+    const query = new URLSearchParams(location.search);
+    // With a postcard, the studio opens it.
+    const pet = query.has("card") ? null : query.get("pet");
     if (!review && !pet) return;
     try {
       const found = readMascot<Reviewed>(

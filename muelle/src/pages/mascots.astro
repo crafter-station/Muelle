@@ -2,6 +2,9 @@
 import Container from "@/components/layout/Container.astro";
 import SiteFooter from "@/components/layout/SiteFooter.astro";
 import SiteHeader from "@/components/layout/SiteHeader.astro";
+import LikeButton from "@/components/mascots/LikeButton.astro";
+import Playground from "@/components/mascots/Playground.astro";
+import PostcardStudio from "@/components/mascots/PostcardStudio.astro";
 import Icon from "@/components/ui/Icon.astro";
 import { site } from "@/data/site";
 import BaseLayout from "@/layouts/BaseLayout.astro";
@@ -51,6 +54,8 @@ const breadcrumbs = [
         </button>
       </header>
 
+      <Playground />
+
       <dl class="mg-specs">
         <div>
           <dt>Mascots</dt>
@@ -76,7 +81,7 @@ const breadcrumbs = [
       </section>
 
       <div class="mg-bar">
-        <form role="search" data-search>
+        <form id="mascot-search" role="search" data-search>
           <Icon name="search" size={16} />
           <input
             type="search"
@@ -87,16 +92,37 @@ const breadcrumbs = [
             autocomplete="off"
           />
         </form>
+        <fieldset class="mg-sort" data-sort>
+          <legend class="sr-only">Order</legend>
+          {[
+            ["", "New"],
+            ["liked", "Most liked"],
+            ["used", "Most used"],
+          ].map(([value, label]) => (
+            <label>
+              <input
+                type="radio"
+                name="sort"
+                form="mascot-search"
+                value={value}
+                checked={value === ""}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
         <button class="mg-button" type="button" aria-pressed="false" data-motion>
           Pause motion
         </button>
       </div>
 
       <h2 class="sr-only">Mascots</h2>
-      <ul class="mg-list" data-list></ul>
-      <p class="mg-status" role="status" data-status>
-        Loading…
-      </p>
+      <ul class="mg-list" aria-busy="true" data-list>
+        {Array.from({ length: 8 }, () => (
+          <li class="mg-card is-ghost" aria-hidden="true" />
+        ))}
+      </ul>
+      <p class="mg-status" role="status" data-status hidden></p>
       <noscript>
         <p class="mg-status">The gallery needs JavaScript to draw the mascots.</p>
       </noscript>
@@ -147,6 +173,10 @@ const breadcrumbs = [
               <dt>Submitted</dt>
               <dd data-detail-date></dd>
             </div>
+            <div data-detail-used hidden>
+              <dt>Used by</dt>
+              <dd data-detail-uses></dd>
+            </div>
             <div>
               <dt>ID</dt>
               <dd data-detail-id></dd>
@@ -160,78 +190,165 @@ const breadcrumbs = [
                 Use in Muelle
               </a>
               <button class="mg-button" type="button" data-detail-copy>
-                Copy link
+                <Icon name="copy" size={16} class="mg-rest" />
+                <Icon name="check" size={16} class="mg-ok" />
+                <span aria-live="polite" data-label>
+                  Copy link
+                </span>
               </button>
+              <LikeButton class="mg-button" />
             </div>
             <p class="mg-note" role="status" data-detail-note></p>
+            <button class="mg-button mg-send" type="button" data-detail-post>
+              Send a postcard with it
+            </button>
             <button class="mg-report" type="button" data-report>
-              Report this mascot
+              <Icon name="check" size={14} class="mg-ok" />
+              <span aria-live="polite" data-label>
+                Report this mascot
+              </span>
             </button>
           </div>
         </div>
       </div>
     </dialog>
 
-    <dialog class="mg-dialog" aria-labelledby="submit-title" data-submit-dialog>
-      <form class="mg-panel mg-submit" data-submit-form>
+    <PostcardStudio />
+
+    <dialog class="mg-dialog is-small" aria-labelledby="use-title" data-use-help>
+      <div class="mg-panel">
         <button class="mg-close" type="button" aria-label="Close" data-close>
           <Icon name="close" size={18} />
         </button>
-        <h2 id="submit-title">Submit a mascot</h2>
+        <h2 id="use-title">Muelle did not open</h2>
         <p class="mg-lead">
-          Any AI chat can draw it: ChatGPT, Claude, Gemini… In Muelle, Settings does it for you with
-          Claude Code or Codex.
+          Mascots from the gallery need a version of Muelle for Windows newer than 0.1.53.
         </p>
-        <div class="mg-columns">
-          <div class="mg-fields">
-            <label for="submit-wanted">1. Describe it</label>
+        <ol class="mg-steps">
+          <li>
+            <h3>Get the latest Muelle</h3>
+            <p class="mg-note">Already have it? Go to the next step.</p>
+            <a class="mg-button" href="/download">
+              Download Muelle
+            </a>
+          </li>
+          <li>
+            <h3>Copy this mascot’s link</h3>
             <div class="mg-inline">
-              <input
-                id="submit-wanted"
-                maxlength="300"
-                placeholder="A penguin with a red scarf"
-                autocomplete="off"
-                data-wanted
-              />
-              <button class="mg-button" type="button" data-copy-prompt>
-                Copy prompt
+              <input aria-label="Link of the mascot" readonly data-use-link />
+              <button class="mg-button is-main" type="button" data-use-copy>
+                <Icon name="copy" size={16} class="mg-rest" />
+                <Icon name="check" size={16} class="mg-ok" />
+                <span aria-live="polite" data-label>
+                  Copy
+                </span>
               </button>
             </div>
-            <p class="mg-note">
-              Paste the prompt in your AI chat. It answers with a block of text: that is the
-              drawing.
-            </p>
+          </li>
+          <li>
+            <h3>Paste it in Muelle</h3>
+            <p class="mg-note">Settings → Dock → Character → Your own.</p>
+          </li>
+        </ol>
+      </div>
+    </dialog>
 
-            <label for="submit-answer">2. Paste the answer</label>
-            <textarea
-              id="submit-answer"
-              rows="6"
-              spellcheck="false"
-              maxlength="60000"
-              placeholder={'{"name": "Penguin", "palette": …}'}
-              aria-describedby="submit-wrong"
-              data-answer
-            ></textarea>
-            <p class="mg-wrong" id="submit-wrong" role="alert" data-wrong hidden></p>
-
-            <div class="mg-pair">
-              <div>
-                <label for="submit-name">3. Name</label>
-                <input id="submit-name" maxlength="24" autocomplete="off" data-submit-name />
-              </div>
-              <div>
-                <label for="submit-author">
-                  Author <span>optional, public</span>
-                </label>
+    <dialog class="mg-dialog" aria-labelledby="submit-title" data-submit-dialog>
+      <button class="mg-close" type="button" aria-label="Close" data-close>
+        <Icon name="close" size={18} />
+      </button>
+      <form class="mg-panel mg-submit" data-submit-form>
+        <h2 id="submit-title">Submit a mascot</h2>
+        <p class="mg-lead">
+          Any AI chat can draw it. In Muelle, Settings does it for you with Claude Code or Codex.
+        </p>
+        <div class="mg-columns">
+          <ol class="mg-steps">
+            <li data-step-describe>
+              <label for="submit-wanted">Describe it and copy the prompt</label>
+              <div class="mg-inline">
                 <input
-                  id="submit-author"
-                  maxlength="24"
-                  autocomplete="nickname"
-                  data-submit-author
+                  id="submit-wanted"
+                  autofocus
+                  maxlength="300"
+                  placeholder="A penguin with a red scarf"
+                  autocomplete="off"
+                  data-wanted
                 />
+                <button class="mg-button is-main" type="button" data-copy-prompt>
+                  <Icon name="copy" size={16} class="mg-rest" />
+                  <Icon name="check" size={16} class="mg-ok" />
+                  <span aria-live="polite" data-label>
+                    Copy prompt
+                  </span>
+                </button>
               </div>
-            </div>
-          </div>
+              <div class="mg-next" data-next hidden>
+                <p role="status" data-next-text></p>
+                <textarea rows="4" readonly aria-label="Prompt" data-by-hand hidden></textarea>
+                <p class="mg-chats">
+                  {[
+                    ["ChatGPT", "https://chatgpt.com/"],
+                    ["Claude", "https://claude.ai/new"],
+                    ["Gemini", "https://gemini.google.com/app"],
+                  ].map(([chat, href]) => (
+                    <a class="mg-button" href={href} target="_blank" rel="noopener noreferrer">
+                      {chat}
+                      <Icon name="arrow-up-right" size={14} />
+                    </a>
+                  ))}
+                </p>
+              </div>
+            </li>
+            <li data-step-paste>
+              <label for="submit-answer">Paste its answer</label>
+              <textarea
+                id="submit-answer"
+                rows="6"
+                spellcheck="false"
+                maxlength="60000"
+                placeholder={'{"name": "Penguin", "palette": …}'}
+                aria-describedby="submit-wrong submit-right"
+                data-answer
+              ></textarea>
+              <div class="mg-wrong" id="submit-wrong" role="alert" data-wrong hidden>
+                <p data-problem></p>
+                <button class="mg-button" type="button" data-copy-fix>
+                  <Icon name="copy" size={16} class="mg-rest" />
+                  <Icon name="check" size={16} class="mg-ok" />
+                  <span aria-live="polite" data-label>
+                    Copy the correction for your AI
+                  </span>
+                </button>
+              </div>
+              <p class="mg-right" id="submit-right" role="status" data-right hidden></p>
+            </li>
+            <li data-step-name>
+              <div class="mg-pair">
+                <div>
+                  <label for="submit-name">Name it</label>
+                  <input
+                    id="submit-name"
+                    maxlength="24"
+                    autocomplete="off"
+                    placeholder="From the drawing"
+                    data-submit-name
+                  />
+                </div>
+                <div>
+                  <label for="submit-author">
+                    Author <span>optional, public</span>
+                  </label>
+                  <input
+                    id="submit-author"
+                    maxlength="24"
+                    autocomplete="nickname"
+                    data-submit-author
+                  />
+                </div>
+              </div>
+            </li>
+          </ol>
           <div class="mg-preview">
             <div class="mg-frame">
               <canvas
@@ -242,19 +359,32 @@ const breadcrumbs = [
                 data-submit-stage
                 hidden
               ></canvas>
-              <p data-submit-empty>Preview</p>
+              <p data-submit-empty>Your mascot will come to life here</p>
             </div>
             <button class="mg-button is-main" type="submit" data-send disabled>
-              Send for review
+              <span data-label>Send for review</span>
             </button>
+            <p class="mg-wrong" role="alert" data-result hidden></p>
             <p class="mg-note">
               We look at each one before it appears. By sending it you confirm the design is yours
               and let anyone use it in Muelle. <a href="/privacy">Privacy</a>
             </p>
           </div>
         </div>
-        <p class="mg-result" role="status" data-result hidden></p>
       </form>
+      <div class="mg-panel mg-done" data-done hidden>
+        <canvas class="mg-stage" width="40" height="34" aria-hidden="true" data-done-stage></canvas>
+        <h2 tabindex="-1" data-done-title></h2>
+        <p class="mg-lead" data-done-text></p>
+        <div class="mg-actions">
+          <button class="mg-button" type="button" data-another>
+            Submit another
+          </button>
+          <button class="mg-button is-main" type="button" data-close>
+            Done
+          </button>
+        </div>
+      </div>
     </dialog>
 
     <template data-card>
@@ -265,6 +395,7 @@ const breadcrumbs = [
             <button type="button" dir="auto" data-name></button>
           </h3>
           <p class="mg-by" dir="auto" data-author></p>
+          <LikeButton />
           <div class="mg-meta">
             <ul class="mg-palette" aria-hidden="true" data-palette></ul>
             <span data-size></span>

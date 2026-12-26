@@ -3,6 +3,8 @@
 .mg {
   --mono: var(--font-jetbrains), ui-monospace, monospace;
   --paper: #e8e6de;
+  --ok: #7fd19b;
+  --bad: #ff9a8f;
   padding: 150px 0 60px;
 }
 .mg [hidden] {
@@ -39,12 +41,53 @@
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
+  gap: 8px;
+  cursor: pointer;
   transition:
     background-color 140ms,
-    border-color 140ms;
+    border-color 140ms,
+    color 140ms,
+    transform 100ms;
 }
 .mg-button:hover {
   border-color: var(--color-mute);
+  background: rgb(255 255 255 / 0.05);
+}
+.mg-button:active {
+  transform: scale(0.97);
+}
+.mg :is(button, a) .mg-ok,
+.mg :is(button, a)[data-mood="done"] .mg-rest {
+  display: none;
+}
+.mg :is(button, a)[data-mood="done"] .mg-ok {
+  display: inline-block;
+}
+.mg-button[data-mood="done"],
+.mg-button.is-main[data-mood="done"] {
+  border-color: var(--ok);
+  background: rgb(127 209 155 / 0.12);
+  color: var(--ok);
+}
+.mg-button:is([data-mood="wrong"], [data-mood="sure"]),
+.mg-button.is-main[data-mood="wrong"] {
+  border-color: var(--bad);
+  background: rgb(255 154 143 / 0.1);
+  color: var(--bad);
+}
+.mg-button[data-mood="busy"]::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mg-spin 700ms linear infinite;
+  content: "";
+}
+@keyframes mg-spin {
+  to {
+    rotate: 1turn;
+  }
 }
 .mg-button.is-main {
   border-color: var(--color-fg);
@@ -58,6 +101,9 @@
   border-color: var(--color-fg);
 }
 .mg-button:disabled {
+  cursor: default;
+}
+.mg-button:disabled:not([data-mood]) {
   opacity: 0.45;
 }
 .mg :is(a, button, input, textarea):focus-visible {
@@ -139,8 +185,17 @@
 
 .mg-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1100px) {
+  .mg-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  }
+}
+/* Each on its own tone, light enough for its outline. */
+.mg-card .mg-stage {
+  background-color: color-mix(in oklab, var(--own, var(--paper)) 34%, #f6f3ea);
 }
 .mg-card {
   position: relative;
@@ -152,11 +207,29 @@
   background: var(--color-card);
   transition: border-color 140ms;
 }
+.mg-card.is-ghost {
+  aspect-ratio: 0.68;
+  background: linear-gradient(var(--color-line) 58%, transparent 0);
+  animation: mg-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes mg-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-card.is-ghost {
+    animation: none;
+  }
+  .mg-button:active {
+    transform: none;
+  }
+}
 .mg-card:hover {
   border-color: var(--color-mute);
 }
 .mg-body {
-  padding: 18px;
+  padding: 14px;
 }
 .mg-card h3 {
   font-size: 1.0625rem;
@@ -263,10 +336,10 @@
   color: var(--color-signal);
 }
 .mg-chip[data-state="approved"] {
-  color: #7fd19b;
+  color: var(--ok);
 }
 .mg-chip:is([data-state="rejected"], [data-state="reported"]) {
-  color: #ff9a8f;
+  color: var(--bad);
 }
 
 .mg-mine {
@@ -320,6 +393,9 @@
   background: var(--color-card);
   color: var(--color-fg);
 }
+.mg-dialog.is-small {
+  width: min(520px, calc(100% - 2rem));
+}
 .mg-dialog::backdrop {
   background: rgb(5 7 8 / 0.74);
 }
@@ -332,9 +408,11 @@ html:has(.mg-dialog[open]) {
 }
 .mg-close {
   position: absolute;
+  z-index: 1;
   top: 16px;
   right: 16px;
   display: grid;
+  cursor: pointer;
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -412,11 +490,34 @@ html:has(.mg-dialog[open]) {
 .mg-actions .is-main {
   flex: 1;
 }
+.mg-send {
+  width: 100%;
+  margin-top: 10px;
+}
 .mg-report {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 14px;
   color: var(--color-mute);
+  cursor: pointer;
   font-size: 13px;
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mg-report:hover {
+  color: var(--color-fg);
+}
+.mg-report:is([data-mood="sure"], [data-mood="wrong"]) {
+  color: var(--bad);
+  font-weight: 600;
+}
+.mg-report:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+.mg-report[data-mood="done"] {
+  color: var(--ok);
 }
 .mg-review {
   display: grid;
@@ -446,17 +547,68 @@ html:has(.mg-dialog[open]) {
   grid-template-columns: 1.5fr 1fr;
   gap: 32px;
 }
-.mg-submit label {
+/* Numbered, and ticked once done. */
+.mg-steps {
+  min-width: 0;
+  counter-reset: step;
+}
+.mg-steps > li {
+  position: relative;
+  padding: 0 0 26px 42px;
+  counter-increment: step;
+}
+.mg-steps > li:last-child {
+  padding-bottom: 0;
+}
+.mg-steps > li::before {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  color: var(--color-mute);
+  content: counter(step);
+  font-size: 13px;
+  font-weight: 600;
+  place-items: center;
+}
+.mg-steps > li:not(:last-child)::after {
+  position: absolute;
+  top: 29px;
+  bottom: 9px;
+  left: 13px;
+  width: 1px;
+  background: var(--color-line);
+  content: "";
+}
+.mg-steps > li[data-passed]::before {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--color-ink);
+  content: "✓" / "Done";
+}
+.mg-steps :is(label, h3) {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+.mg-steps .mg-note + .mg-button {
+  margin-top: 10px;
+}
+.mg-steps h3 + .mg-note {
+  margin-top: -6px;
 }
 .mg-submit label span {
   color: var(--color-mute);
   font-weight: 400;
 }
-.mg-submit :is(input, textarea) {
+.mg-steps :is(input, textarea) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -467,10 +619,36 @@ html:has(.mg-dialog[open]) {
   color: var(--color-fg);
   font-size: 14px;
 }
-.mg-submit input {
+.mg-steps input {
   height: 40px;
 }
-.mg-submit textarea {
+.mg-steps :is(input, textarea):focus-visible {
+  outline-offset: -1px;
+}
+.mg-steps textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.mg-next {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--ok);
+  font-size: 13px;
+}
+.mg-next[data-by-hand-only] {
+  color: var(--color-fg);
+}
+.mg-chats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mg-chats .mg-button {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.mg-steps textarea {
   padding: 12px 14px;
   font-family: var(--mono);
   font-size: 12px;
@@ -480,14 +658,10 @@ html:has(.mg-dialog[open]) {
   display: flex;
   gap: 10px;
 }
-.mg-fields > .mg-note {
-  margin: 10px 0 24px;
-}
 .mg-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  margin-top: 24px;
 }
 .mg-frame {
   display: grid;
@@ -499,21 +673,49 @@ html:has(.mg-dialog[open]) {
   font-size: 14px;
   place-items: center;
 }
+.mg-frame p {
+  max-width: 170px;
+  text-align: center;
+}
 .mg-preview .mg-button {
   width: 100%;
   margin-bottom: 14px;
 }
 .mg-wrong {
-  margin-top: 8px;
-  color: #ff9a8f;
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--bad);
+  font-size: 13px;
+  justify-items: start;
+}
+.mg-preview .mg-wrong {
+  margin: 0 0 14px;
+}
+.mg-right {
+  margin-top: 10px;
+  color: var(--ok);
   font-size: 13px;
 }
-.mg-result {
-  margin-top: 22px;
-  padding: 12px 16px;
-  border: 1px solid var(--color-line);
-  border-radius: 10px;
-  font-size: 14px;
+.mg-done {
+  display: grid;
+  max-width: 460px;
+  margin: 0 auto;
+  justify-items: center;
+  text-align: center;
+}
+.mg-done .mg-stage {
+  width: 260px;
+  margin-bottom: 26px;
+  border-radius: 12px;
+}
+.mg-done h2 {
+  padding: 0;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.mg-done :is(.mg-lead, .mg-actions) {
+  margin-bottom: 0;
 }
 
 @media (max-width: 760px) {

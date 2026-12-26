@@ -21,6 +21,8 @@ const HALF = 12;
 const MIRROR = 23;
 export const COLUMNS = 26;
 const MAX_NAME = 24;
+/** A row of the body this long was miscounted; any other is another thing. */
+const SLIP = [8, 16];
 const MAX_PIECES = 6;
 const MAX_COLORS = 16;
 
@@ -183,9 +185,82 @@ export function checkDesign(value) {
 }
 
 /**
+ * Puts right the slips AIs make when they count cells, as `mend` does in the
+ * app: a row of the body too long or too short, a hole in the face or belly, a
+ * piece that sticks out of the grid. The silhouette is counted from its outer
+ * edge, so a row is cut or filled at the centre.
+ * @param {Record<string, unknown>} value
+ */
+function mend(value) {
+  const { body, eyes, mouth } = value;
+  if (!Array.isArray(body)) return;
+  const rows = body.map((row) => {
+    if (typeof row !== "string" || row.length < SLIP[0] || row.length > SLIP[1]) return row;
+    const cut = row.slice(0, HALF);
+    return cut.padEnd(HALF, cut.at(-1));
+  });
+  if (isRecord(eyes) && isRecord(mouth) && isPlace(eyes.row) && isPlace(mouth.row)) {
+    const end = Math.min(mouth.row + 3, rows.length - 2);
+    for (let y = Math.max(eyes.row - 3, 0); y < end; y += 1) {
+      if (typeof rows[y] !== "string") continue;
+      let near = ".";
+      rows[y] = [...rows[y]]
+        .map((key, x) => {
+          if (x < HALF / 2) return key;
+          if (key !== ".") near = key;
+          return near;
+        })
+        .join("");
+    }
+  }
+  value.body = rows;
+  for (const side of ["back", "front"]) {
+    const pieces = value[side];
+    if (!Array.isArray(pieces)) continue;
+    value[side] = pieces.flatMap((piece) => {
+      if (!isRecord(piece) || !Array.isArray(piece.rows)) return [piece];
+      if (typeof piece.row !== "number" || typeof piece.col !== "number") return [piece];
+      const room = Math.max(COLUMNS - piece.col, 0);
+      const kept = piece.rows
+        .slice(0, Math.max(rows.length - piece.row, 0))
+        .map((row) => (typeof row === "string" ? row.slice(0, room) : row));
+      return kept.some((row) => row !== "") ? [{ ...piece, rows: kept }] : [];
+    });
+  }
+}
+
+/** What to tell the AI about a drawing that `checkDesign` refuses.
+ *  @param {Record<string, unknown>} value */
+function explain({ palette, body, back, front, eyes, mouth, hand }) {
+  const colors = isRecord(palette) ? Object.keys(palette) : [];
+  if (!colors.some((key) => !(key in SHARED))) return "The palette has no colors.";
+  if (isRecord(palette))
+    for (const [key, color] of Object.entries(palette))
+      if (
+        !(key in SHARED) &&
+        (!/^[A-Za-z0-9]$/.test(key) || !/^#[0-9a-f]{6}$/i.test(String(color)))
+      )
+        return `The palette entry ${key}: ${color} is not one letter and a #rrggbb color.`;
+  if (colors.length > MAX_COLORS) return `The palette has more than ${MAX_COLORS} colors.`;
+  const pieces = [back, front].flatMap((side) => (Array.isArray(side) ? side : []));
+  const drawn = [body, ...pieces.map((piece) => piece?.rows)].flat().join("") + String(hand ?? "");
+  const unknown = [...new Set(drawn)].filter((key) => key !== "." && !(key in SHARED));
+  const missing = unknown.filter((key) => !colors.includes(key));
+  if (missing.length) return `These characters are not in the palette: ${missing.join(" ")}.`;
+  const height = Array.isArray(body) ? body.length : 0;
+  if (!isRecord(eyes) || !isPlace(eyes.row) || eyes.row < 2 || eyes.row + 5 > height)
+    return "eyes.row leaves no room for the eyes.";
+  if (!isRecord(mouth) || !isPlace(mouth.row) || mouth.row <= eyes.row || mouth.row + 3 > height)
+    return "mouth.row has to be 2 or 3 rows under eyes.row, on the face.";
+  return "The drawing breaks one of the rules: check the body, the feet and the hand against them.";
+}
+
+/**
  * The design in an AI's answer, whatever surrounds it, or what to tell the AI.
+ * `mended` says that some cells had to be put right.
  * @param {string} text
- * @returns {{ design: Design, problem?: undefined } | { design?: undefined, problem: string }}
+ * @returns {{ design: Design, mended: boolean, problem?: undefined }
+ *   | { design?: undefined, mended?: undefined, problem: string }}
  */
 export function readDesign(text) {
   const from = text.indexOf("{");
@@ -197,7 +272,11 @@ export function readDesign(text) {
   } catch {
     return { problem: "The JSON is cut or broken. Answer with the whole object." };
   }
-  if (isRecord(value) && Array.isArray(value.body)) {
+  if (!isRecord(value)) return { problem: "There is no JSON object in the answer." };
+  const given = JSON.stringify(value);
+  mend(value);
+  const mended = JSON.stringify(value) !== given;
+  if (Array.isArray(value.body)) {
     const rows = value.body;
     const wrong = rows.findIndex((row) => typeof row !== "string" || row.length !== HALF);
     if (wrong >= 0)
@@ -212,12 +291,7 @@ export function readDesign(text) {
       value.eyes.col = Math.min(Math.max(value.eyes.col, 6), 8);
   }
   const design = checkDesign(value);
-  return design
-    ? { design }
-    : {
-        problem:
-          "The drawing breaks one of the rules. Check it again and answer with the whole JSON.",
-      };
+  return design ? { design, mended } : { problem: explain(value) };
 }
 
 /** A dark cell on every free side of what is drawn. @param {string[][]} grid */
@@ -311,3 +385,12 @@ export function drawGrid(design, face, step) {
 
 /** @param {Design} design @param {string} cell */
 export const cellColor = (design, cell) => SHARED[cell] ?? design.palette[cell];
+
+/** The colour there is most of in its body: its card takes a little of it.
+ *  @param {Design} design */
+export function mainColor({ body, palette }) {
+  const cells = body.join("");
+  /** @param {string} key */
+  const count = (key) => cells.split(key).length;
+  return palette[Object.keys(palette).reduce((a, b) => (count(b) > count(a) ? b : a))];
+}

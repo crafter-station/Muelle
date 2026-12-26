@@ -15,7 +15,7 @@ use std::{
 use anyhow::Result;
 use muelle_config::Config;
 use muelle_core::roster::Roster;
-use muelle_shell::pins::{app_exists, forget_shortcut, taskbar_pins_if_readable};
+use muelle_shell::pins::{app_exists, forget_shortcut, pin_of, taskbar_pins_if_readable};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, WPARAM},
     System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
@@ -91,6 +91,17 @@ fn follow_taskbar(config: &mut Config, roster: &mut Roster, current: Vec<String>
 }
 
 impl App {
+    /// The same as [`Self::set_pinned`], by the name Launchpad gives the app.
+    pub(super) fn set_pinned_from_launchpad(
+        &mut self,
+        id: &str,
+        pinned: bool,
+    ) -> Result<Option<Outside>> {
+        let pins = self.roster.pinned_apps();
+        let id = pin_of(&pins, id).map_or(id, String::as_str).to_owned();
+        self.set_pinned(id, pinned)
+    }
+
     /// Pins or unpins the app `id`, from its menu or from Launchpad's.
     /// Unpinning here also unpins on the Windows taskbar, as there is only one
     /// taskbar for the user. Pinning cannot go the other way.

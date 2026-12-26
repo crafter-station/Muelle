@@ -7,14 +7,19 @@ import { checkDesign, tidyName } from "../src/lib/mascot.js";
 // checked here again, because anyone can call an API without the app.
 //
 // GET              ?before=<created>&q=<name>  a page, newest first
+// GET              ?sort=liked|used&skip=<n>&q=<name>  the same, those first
 // GET              ?id=<uuid>                  one mascot
 // POST   {action: "publish", design, author?}  {id, status, key?}, to be reviewed
 // POST   {action: "review", key}               one in any state, for the maintainer
 // POST   {action: "status", id, key}           its author asks how it went
 // POST   {action: "remove", id, key}
 // POST   {action: "report", id}
+// POST   {action: "like", id, on}         {likes, uses}
+// POST   {action: "use", id}              {likes, uses}
 
 const PAGE = 48;
+const SORTS: Record<string, string> = { liked: "like", used: "use" };
+const MAX_SKIP = 10_000;
 const MAX_BODY = 16 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -98,8 +103,15 @@ async function read(request: Request): Promise<Response> {
   if (before !== null && (before.length > 40 || Number.isNaN(Date.parse(before))))
     throw new Problem(400, "invalid");
   const wanted = query.get("q")?.trim().slice(0, 24) || null;
+  const sort = query.get("sort");
+  const skip = Number(query.get("skip") ?? 0);
+  if (sort !== null && !Object.hasOwn(SORTS, sort)) throw new Problem(400, "invalid");
+  if (!Number.isInteger(skip) || skip < 0 || skip > MAX_SKIP) throw new Problem(400, "invalid");
   // One more than a page tells whether there is another.
-  const found = (await database("list_mascots", { before, wanted, how_many: PAGE + 1 })) as {
+  const how_many = PAGE + 1;
+  const found = (await (sort === null
+    ? database("list_mascots", { before, wanted, how_many })
+    : database("top_mascots", { by_kind: SORTS[sort], wanted, how_many, skip }))) as {
     mascots: unknown[];
     total: number;
   };
@@ -159,6 +171,16 @@ async function write(request: Request): Promise<Response> {
   if (body.action === "report") {
     await database("report_mascot", { wanted: id, by_reporter: caller(request, `report ${id}`) });
     return json({});
+  }
+  if (body.action === "like" || body.action === "use") {
+    const counts = await database("mark_mascot", {
+      wanted: id,
+      as_kind: body.action,
+      by_person: caller(request, `${body.action} ${id}`),
+      leave: body.action === "use" || body.on !== false,
+    });
+    if (!counts) throw new Problem(404, "missing");
+    return json(counts);
   }
   if (body.action === "status" && typeof body.key === "string") {
     const status = await database("mascot_status", { wanted: id, with_key_hash: sha256(body.key) });

@@ -62,3 +62,29 @@ test("a name cannot carry a link or markup", () => {
   assert.equal(named("  \u202e\n "), "Mascot");
   assert.equal([...named("a".repeat(150))].length, 24);
 });
+
+test("miscounted cells are put right, as the app does", () => {
+  const read = (edit) => {
+    const design = cat();
+    edit(design);
+    return readDesign(JSON.stringify(design));
+  };
+  const whole = checkDesign(cat());
+  assert.equal(readDesign(JSON.stringify(cat())).mended, false);
+  for (const [y, row] of [
+    [3, "...OOOOOSOSOO"],
+    [6, "...OOccccc"],
+    [6, "...OOccc.ccc"],
+    [6, "...OOccccc.."],
+  ]) {
+    const { design, mended } = read((d) => { d.body[y] = row; });
+    assert.deepEqual(design, whole, row);
+    assert.equal(mended, true);
+  }
+  assert.equal(read((d) => { d.back[0].col = 24; }).design.back[0].rows[4], "OO");
+  assert.deepEqual(read((d) => { d.back[0].row = 1e9; }).design.back, []);
+  assert.match(read((d) => { d.hand = "?"; }).problem, /not in the palette: \?/);
+  assert.match(read((d) => { d.palette.O = "orange"; }).problem, /O: orange/);
+  assert.match(read((d) => { d.mouth.row = 3; }).problem, /mouth\.row/);
+  assert.match(read((d) => { d.eyes = null; }).problem, /eyes\.row/);
+});

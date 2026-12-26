@@ -14,6 +14,8 @@ const MIRROR: usize = 23;
 /// Every design's width, in cells: the built-in pets' too.
 pub const MASCOT_COLUMNS: usize = 26;
 const ROWS: std::ops::RangeInclusive<usize> = 14..=25;
+/// A row of the body this long was miscounted; any other is another thing.
+const SLIP: std::ops::RangeInclusive<usize> = 8..=16;
 const MAX_PIECES: usize = 6;
 const MAX_COLORS: usize = 16;
 const MAX_NAME: usize = 24;
@@ -137,8 +139,60 @@ impl MascotDesign {
             .checked()
     }
 
+    /// Puts right the slips AIs make when they count cells: a row of the body
+    /// too long or too short, a hole in the face or belly, a piece that sticks
+    /// out of the grid. The silhouette is counted from its outer edge, so a row
+    /// is cut or filled at the centre. `mend` in the site's port does the same.
+    fn mend(&mut self) {
+        for row in &mut self.body {
+            let columns = row.len();
+            if !row.is_ascii() || !SLIP.contains(&columns) {
+                continue;
+            }
+            row.truncate(HALF);
+            if let Some(last) = row.chars().last() {
+                row.extend(std::iter::repeat_n(last, HALF - row.len()));
+            }
+        }
+        for y in self.solid() {
+            if let Some(row) = self.body.get_mut(y).filter(|row| row.is_ascii()) {
+                let mut near = '.';
+                *row = row
+                    .char_indices()
+                    .map(|(x, key)| {
+                        if x >= HALF / 2 && key != '.' {
+                            near = key;
+                        }
+                        if x >= HALF / 2 { near } else { key }
+                    })
+                    .collect();
+            }
+        }
+        let height = self.body.len();
+        for piece in self.back.iter_mut().chain(&mut self.front) {
+            piece.rows.truncate(height.saturating_sub(piece.row));
+            for row in &mut piece.rows {
+                *row = row
+                    .chars()
+                    .take(MASCOT_COLUMNS.saturating_sub(piece.col))
+                    .collect();
+            }
+        }
+        for pieces in [&mut self.back, &mut self.front] {
+            pieces.retain(|piece| piece.rows.iter().any(|row| !row.is_empty()));
+        }
+    }
+
+    /// The rows of the face and the belly. Mirrored, a hole there splits it in
+    /// two. The last two rows are its feet, with a gap between them.
+    fn solid(&self) -> std::ops::Range<usize> {
+        let end = self.mouth.row.saturating_add(3);
+        self.eyes.row.saturating_sub(3)..end.min(self.body.len().saturating_sub(2))
+    }
+
     /// Itself, tidied, if it can be drawn.
     fn checked(mut self) -> Result<Self, String> {
+        self.mend();
         let mut wrong = Vec::new();
         self.name = self
             .name
@@ -209,15 +263,8 @@ impl MascotDesign {
         if self.mouth.row <= self.eyes.row || self.mouth.row.saturating_add(3) > height {
             wrong.push(format!("mouth.row {} leaves no room", self.mouth.row));
         }
-        // Mirrored, a hole in the head or the belly splits it in two.
-        // The last two rows are its feet, with a gap between them. Further
-        // out than the face, gills or an arm may stand apart.
-        let solid = self.eyes.row.saturating_sub(3)
-            ..self
-                .mouth
-                .row
-                .saturating_add(3)
-                .min(height.saturating_sub(2));
+        // Further out than the face, gills or an arm may stand apart.
+        let solid = self.solid();
         for (y, row) in self.body.iter().enumerate() {
             let inner = row.get(HALF / 2..).unwrap_or_default();
             if solid.contains(&y) && inner.trim_start_matches('.').contains('.') {
@@ -490,17 +537,36 @@ mod tests {
         refused(|v| v["body"] = serde_json::json!([]), "0 rows");
         refused(|v| v["body"][3] = "....?OOOOOOO".into(), "'?'");
         refused(|v| v["palette"]["O"] = "orange".into(), "not a color");
-        refused(|v| v["back"][0]["col"] = 24.into(), "leaves the grid");
-        refused(|v| v["back"][0]["row"] = u64::MAX.into(), "leaves the grid");
         refused(|v| v["eyes"]["row"] = 0.into(), "eyes.row");
         refused(|v| v["mouth"]["row"] = 99.into(), "mouth.row");
         refused(|v| v["hand"] = "?".into(), "hand");
-        refused(|v| v["body"][6] = "...OOccccc..".into(), "hole");
         refused(|v| v["body"][6] = "............".into(), "row 6 is empty");
         assert!(edited(|v| v["body"][6] = ".O.OOccccccc".into()).is_ok());
         assert!(MascotDesign::from_text("no").is_err());
         assert!(MascotDesign::from_text("} {").is_err());
         assert!(MascotDesign::from_text(&"{".repeat(MAX_TEXT + 1)).is_err());
+    }
+
+    /// The site's port is tested with the same slips.
+    #[test]
+    fn miscounted_cells_are_put_right() -> Result<(), String> {
+        let cat = MascotDesign::from_text(CAT)?;
+        for (y, row) in [
+            (3, "...OOOOOSOSOO"),
+            (6, "...OOccccc"),
+            (6, "...OOccc.ccc"),
+            (6, "...OOccccc.."),
+        ] {
+            assert_eq!(edited(|v| v["body"][y] = row.into())?, cat, "{row}");
+        }
+        let clipped = edited(|v| v["back"][0]["col"] = 24.into())?;
+        assert_eq!(clipped.back[0].rows[4], "OO");
+        assert!(
+            edited(|v| v["back"][0]["row"] = u64::MAX.into())?
+                .back
+                .is_empty()
+        );
+        Ok(())
     }
 
     /// The site draws the gallery with a port of this (`muelle/src/lib/mascot.js`),

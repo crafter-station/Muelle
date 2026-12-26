@@ -18,6 +18,7 @@
     "@astrojs/sitemap": "^3.7.4",
     "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/vite": "^4.3.5",
+    "@vercel/functions": "^4.0.8",
     "astro": "^7.4.12",
     "gsap": "^3.15.1",
     "tailwindcss": "^4.3.5"

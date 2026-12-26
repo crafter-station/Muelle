@@ -427,6 +427,14 @@ pub fn mascot_instructions(description: String) -> String {
     whole_prompt(&wanted(&description, 1))
 }
 
+/// What to paste in the chat that gave a drawing with mistakes.
+#[tauri::command]
+pub fn mascot_correction(text: String) -> Option<String> {
+    MascotDesign::from_text(&text).err().map(|wrong| {
+        format!("Your drawing was refused: {wrong}\nAnswer with the whole corrected JSON object and nothing else.")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

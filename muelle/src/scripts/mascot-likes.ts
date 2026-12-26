@@ -1,0 +1,87 @@
+import { tell, type Mascot } from "./mascot-api";
+
+const STORE = "muelle-likes";
+
+function liked(): Set<string> {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(STORE) ?? "[]");
+    return new Set(Array.isArray(all) ? all.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+const people = new Intl.NumberFormat("en", { notation: "compact" });
+
+export interface Likes {
+  /** Makes `button` the heart of `mascot`. */
+  bind(button: HTMLButtonElement, mascot: Mascot): void;
+}
+
+/** The hearts of the page, and who presses "Use in Muelle". */
+export function initLikes(root: HTMLElement): Likes {
+  const mine = liked();
+  const shown = new WeakMap<HTMLButtonElement, Mascot>();
+  const show = (button: HTMLButtonElement, { id, design, likes = 0 }: Mascot) => {
+    const on = mine.has(id);
+    button.setAttribute("aria-pressed", String(on));
+    button.setAttribute(
+      "aria-label",
+      `Like ${design.name}, ${likes} ${likes === 1 ? "like" : "likes"}`,
+    );
+    const count = button.querySelector("[data-count]");
+    if (count) count.textContent = people.format(likes);
+  };
+  const showAll = (mascot: Mascot) => {
+    root.querySelectorAll<HTMLButtonElement>("[data-like]").forEach((button) => {
+      const other = shown.get(button);
+      if (other?.id !== mascot.id) return;
+      other.likes = mascot.likes;
+      show(button, other);
+    });
+  };
+
+  const waiting = new Set<string>();
+  root.addEventListener("click", async (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-like]");
+    const mascot = button && shown.get(button);
+    if (!button || !mascot || waiting.has(mascot.id)) return;
+    const { id, likes = 0 } = mascot;
+    const on = !mine.has(id);
+    const set = (now: boolean, count: number) => {
+      if (now) mine.add(id);
+      else mine.delete(id);
+      showAll({ ...mascot, likes: Math.max(0, count) });
+    };
+    // Shown at once, and put back if it was not kept.
+    waiting.add(id);
+    set(on, likes + (on ? 1 : -1));
+    if (on) {
+      button.dataset.pop = "";
+      button.addEventListener("animationend", () => delete button.dataset.pop, { once: true });
+    }
+    try {
+      const { likes: now } = await tell({ action: "like", id, on });
+      set(on, Number(now) || 0);
+      localStorage.setItem(STORE, JSON.stringify([...mine]));
+    } catch {
+      set(!on, likes);
+    }
+    waiting.delete(id);
+  });
+
+  root.addEventListener("click", (event) => {
+    const use = (event.target as Element).closest<HTMLAnchorElement>('a[href^="muelle://mascot/"]');
+    // Counting is not worth an error in the way.
+    if (use) tell({ action: "use", id: use.href.split("/").pop() }).catch(() => undefined);
+  });
+
+  return {
+    bind(button, mascot) {
+      // Before the database counts them there is nothing to press.
+      button.hidden = mascot.likes === undefined;
+      shown.set(button, mascot);
+      show(button, mascot);
+    },
+  };
+}

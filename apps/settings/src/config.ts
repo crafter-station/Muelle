@@ -402,6 +402,8 @@ export const openMascotGallery = (id?: string) => invoke<void>("open_mascot_gall
 /** The link of "Use in Muelle" on the site, once. */
 export const linkedMascot = () => invoke<string | null>("linked_mascot");
 export const mascotInstructions = (description: string) => invoke<string>("mascot_instructions", { description });
+/** What to tell the AI that gave a drawing with mistakes. */
+export const mascotCorrection = (text: string) => invoke<string | null>("mascot_correction", { text });
 export interface UpdateInfo {
   version: string;
   /** Release page with the notes, if the manifest has one. */

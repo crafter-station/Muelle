@@ -527,6 +527,7 @@ fn main() {
             mascot_maker::cancel_mascot,
             mascot_maker::read_mascot,
             mascot_maker::mascot_instructions,
+            mascot_maker::mascot_correction,
             mascot_gallery::publish_mascot,
             mascot_gallery::unpublish_mascot,
             mascot_gallery::published_mascot,

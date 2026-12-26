@@ -490,10 +490,18 @@ fn plain_arguments(arguments: &str) -> bool {
         || (arguments.starts_with("--source-shortcut-location=") && !arguments.contains(' '))
 }
 
+/// The dock's pin, of `pins`, that stands for the app `id` of
+/// [`listed_app_id`]: the same one before a browser's default profile.
+#[must_use]
+pub fn pin_of<'a>(pins: &'a [String], id: &str) -> Option<&'a String> {
+    pins.iter()
+        .find(|pin| *pin == id)
+        .or_else(|| pins.iter().find(|pin| is_pin_of(pin, id)))
+}
+
 /// Whether the dock's `pin` stands for the app `id` of [`listed_app_id`]: the
 /// same one, or a browser pinned by its default profile.
-#[must_use]
-pub fn is_pin_of(pin: &str, id: &str) -> bool {
+fn is_pin_of(pin: &str, id: &str) -> bool {
     pin == id
         || crate::browser_profiles::Profile::parse(pin).is_some_and(|profile| {
             profile.is_default()
@@ -1317,6 +1325,12 @@ mod tests {
         assert!(is_pin_of(&id, &id) && is_pin_of(&profile("Default"), &id));
         assert!(!is_pin_of(&profile("Profile 1"), &id));
         assert!(!is_pin_of(&profile("Default"), "c:\\other\\msedge.exe"));
+        let pins = [profile("Profile 1"), profile("Default"), "a".to_owned()];
+        assert_eq!(pin_of(&pins, &id), Some(&pins[1]));
+        assert_eq!(pin_of(&pins, "a"), Some(&pins[2]));
+        assert_eq!(pin_of(&pins[..1], &id), None);
+        let both = [profile("Default"), id.clone()];
+        assert_eq!(pin_of(&both, &id), Some(&id));
         assert!(plain_arguments("") && plain_arguments("--source-shortcut-location=start-menu"));
         assert!(!plain_arguments("--app-id=abc") && !plain_arguments("-k start"));
         assert!(!plain_arguments(

@@ -1605,6 +1605,8 @@ fn reload(window: HWND) {
     // The dock also writes this file, for its pinned and recent apps.
     let changed = with_app(|app| {
         app.config_stamp = stamp;
+        // On their own, they change nothing on screen: only what a menu offers.
+        app.dock_pins = dock_pins(&config);
         let same = config.search == app.config
             && config.appearance == app.appearance
             && chosen_tiles(&config) == app.tiles

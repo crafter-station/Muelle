@@ -1396,7 +1396,9 @@ pub(super) unsafe extern "system" fn wndproc(
                 // Launchpad does not wait while the dock is drawn.
                 // SAFETY: Answers the message being handled.
                 let _ = unsafe { ReplyMessage(LRESULT(1)) };
-                with_app_then("fijar desde Launchpad", |app| app.set_pinned(id, pinned));
+                with_app_then("fijar desde Launchpad", |app| {
+                    app.set_pinned_from_launchpad(&id, pinned)
+                });
                 return LRESULT(1);
             }
         }

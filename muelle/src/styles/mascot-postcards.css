@@ -1,0 +1,408 @@
+/* The gallery's Dock full of mascots, the postcards they carry and the hearts
+   they get. */
+.mp {
+  position: relative;
+  height: 300px;
+  margin-top: 44px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 28px;
+  corner-shape: squircle;
+}
+.mp-sky {
+  position: absolute;
+  z-index: -2;
+  inset: -40px;
+  background-position: 50% 62%;
+  background-size: cover;
+  filter: blur(22px) saturate(125%);
+}
+/* The glass they stand on. */
+.mp::after {
+  position: absolute;
+  z-index: -1;
+  right: 16px;
+  bottom: 14px;
+  left: 16px;
+  height: 58px;
+  border: 1px solid rgb(255 255 255 / 0.42);
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: rgb(255 255 255 / 0.26);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 14px 34px rgb(0 0 0 / 0.22);
+  content: "";
+}
+.mp-stage {
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  width: calc(100% - 32px);
+  height: calc(100% - 14px);
+  image-rendering: pixelated;
+  touch-action: pan-y;
+}
+.mp-stage[data-over] {
+  cursor: grab;
+}
+.mp-stage[data-holding] {
+  cursor: grabbing;
+}
+.mp-name {
+  position: absolute;
+  bottom: auto;
+  top: 0;
+  left: 16px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: rgb(24 26 30 / 0.82);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.mp-box {
+  position: absolute;
+  right: 34px;
+  bottom: 44px;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: scale 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.mp-box canvas {
+  width: 96px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.mp-box:hover {
+  scale: 1.05;
+}
+.mp-box[data-open] {
+  scale: 1.16;
+}
+.mp-hint {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: rgb(20 22 26 / 0.62);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.mc {
+  width: min(980px, calc(100% - 2rem));
+  overflow: hidden auto;
+}
+.mc-panel {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+}
+.mc .mc-mail {
+  align-content: center;
+  margin: 0;
+  padding: 24px 16px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.mc .mail-post {
+  /* The open card ends well above the envelope's foot. */
+  margin-block: -12px;
+}
+.mc .is-front > .mail-mascot,
+.mc .is-back > .mail-mascot {
+  background-size: 100% 100%;
+}
+.mc .is-back > :is(b, span, small) {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.mc-write {
+  min-width: 0;
+  padding: 34px 32px 28px;
+}
+.mc-write h2 {
+  padding-right: 36px;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.mc-lead {
+  margin: 8px 0 22px;
+  color: var(--color-mute);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mc-places legend,
+.mc-field label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mc-field label span {
+  color: var(--color-mute);
+  font-weight: 400;
+}
+.mc-places div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.mc-places label {
+  position: relative;
+  cursor: pointer;
+}
+.mc-places input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.mc-places img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  image-rendering: pixelated;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 140ms;
+}
+.mc-places label:hover img {
+  outline-color: var(--color-line);
+}
+.mc-places input:checked + img {
+  outline-color: var(--color-fg);
+}
+.mc-places input:focus-visible + img {
+  outline-color: var(--color-primary);
+}
+.mc-field {
+  margin-top: 18px;
+}
+.mc-field :is(input, textarea) {
+  display: block;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-size: 14px;
+}
+.mc-field input {
+  height: 40px;
+}
+.mc-field textarea {
+  padding-block: 10px;
+  resize: none;
+}
+.mc .mg-actions {
+  margin: 22px 0 10px;
+}
+
+/* One that was sent: nothing but the envelope and who brought it. */
+.mc[data-received] {
+  width: min(560px, calc(100% - 2rem));
+}
+.mc[data-received] .mc-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mc[data-received] .mc-mail {
+  padding-top: 74px;
+}
+.mc[data-received] .mc-write {
+  padding-bottom: 0;
+  text-align: center;
+}
+.mc[data-received] .mc-write h2 {
+  padding: 0;
+}
+.mc[data-received] .mc-write > :not(h2, .mc-lead) {
+  display: none;
+}
+.mc[data-received] .mc-lead {
+  margin-bottom: 0;
+}
+.mc .mc-reply {
+  margin: 20px 32px 30px;
+}
+
+@media (max-width: 1000px) and (min-width: 761px) {
+  .mc:not([data-received]) .mail {
+    --c: 2.5px;
+  }
+}
+@media (max-width: 760px) {
+  .mp {
+    height: 220px;
+    border-radius: 22px;
+  }
+  .mp::after {
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    height: 46px;
+  }
+  .mp-stage {
+    bottom: 10px;
+    left: 10px;
+    width: calc(100% - 20px);
+  }
+  .mp-name {
+    left: 10px;
+  }
+  .mp-box {
+    right: 22px;
+    bottom: 32px;
+  }
+  .mp-box canvas {
+    width: 72px;
+  }
+  .mp-hint {
+    top: 12px;
+    left: 12px;
+    margin-right: 12px;
+    font-size: 12px;
+  }
+  .mc-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mc .mail {
+    --c: 2px;
+  }
+  .mc-write {
+    padding: 24px 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-box {
+    transition: none;
+  }
+}
+
+.mg-bar {
+  flex-wrap: wrap;
+}
+.mg-sort {
+  display: flex;
+  height: 40px;
+  margin-inline: 0 auto;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.mg-sort label {
+  position: relative;
+  display: grid;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: var(--color-mute);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  place-items: center;
+  transition: color 140ms;
+  white-space: nowrap;
+}
+.mg-sort label:hover {
+  color: var(--color-fg);
+}
+.mg-sort label:has(:checked) {
+  background: var(--color-line);
+  color: var(--color-fg);
+}
+.mg-sort label:has(:focus-visible) {
+  outline: 2px solid var(--color-primary);
+}
+.mg-sort input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.mg-like {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-mute);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 13px;
+  gap: 7px;
+  transition: color 140ms;
+}
+.mg-like:hover,
+.mg-like[aria-pressed="true"] {
+  color: #ff6b66;
+}
+.mg-like[data-pop] svg {
+  animation: mg-pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes mg-pop {
+  40% {
+    scale: 1.55;
+  }
+}
+/* Over the button that covers the whole card. */
+.mg-card .mg-like {
+  position: absolute;
+  z-index: 1;
+  right: 8px;
+  top: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgb(20 22 26 / 0.72);
+  color: #fff;
+}
+.mg-card .mg-like:is(:hover, [aria-pressed="true"]) {
+  color: #ff8a85;
+}
+/* The three first when they are in order. */
+.mg-card[data-rank]::before {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  min-width: 30px;
+  height: 28px;
+  border-radius: 9px;
+  background: #ffcf4a;
+  color: #2b1412;
+  content: attr(data-rank);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  place-items: center;
+}
+.mg-card[data-rank="2"]::before {
+  background: #d5dce4;
+}
+.mg-card[data-rank="3"]::before {
+  background: #e0a070;
+}
+.mg-actions .mg-like {
+  padding: 0 14px;
+}
+
+@media (max-width: 760px) {
+  .mg-bar form {
+    flex: 1 1 100%;
+  }
+  .mg-sort label {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-like[data-pop] svg {
+    animation-duration: 1ms;
+  }
+}

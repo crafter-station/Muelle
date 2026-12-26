@@ -6,6 +6,8 @@ export interface Mascot {
   design: Design;
   author: string | null;
   created: string;
+  likes?: number;
+  uses?: number;
 }
 export interface Reviewed extends Mascot {
   status: Status;
