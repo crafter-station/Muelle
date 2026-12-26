@@ -44,7 +44,53 @@ use super::{
     window::{ISLAND_HOOK_WINDOW, hit_zones, outside_click_proc},
 };
 
+// Ignore stale bar bounds during display changes and never take space
+// from a work area that already clears the entire bar.
+fn missing_top_strip(strip: RECT, screen: RECT, work_top: i32) -> bool {
+    strip.left == screen.left
+        && strip.right == screen.right
+        && strip.top == screen.top
+        && strip.bottom > strip.top
+        && strip.bottom <= screen.bottom
+        && work_top < strip.bottom
+}
+
 impl MenuBar {
+    /// On unlock the shell may have forgotten a strip on any display.
+    /// Stay out of our own settings broadcasts and never move the app.
+    pub(crate) fn repair_work_areas(&mut self) {
+        self.repair_work_area();
+        for mirror in &mut self.mirrors {
+            mirror.repair_work_area();
+        }
+    }
+
+    pub(crate) fn repair_work_area(&mut self) {
+        if self.invalidate_missing_strip()
+            && let Some(appbar) = &mut self.appbar
+        {
+            appbar.reserve(Edge::Top, self.bounds, self.bounds.bottom - self.bounds.top);
+        }
+    }
+
+    pub(super) fn invalidate_missing_strip(&mut self) -> bool {
+        let Some(strip) = self.reserved_strip() else {
+            return false;
+        };
+        let origin = POINT {
+            x: strip.left,
+            y: strip.top,
+        };
+        if let Some(monitor) = system::monitor_at(origin)
+            && missing_top_strip(strip, monitor.screen, monitor.work_top)
+            && let Some(appbar) = &mut self.appbar
+        {
+            appbar.invalidate();
+            return true;
+        }
+        false
+    }
+
     /// The pointer reached the top edge or left the bar.
     pub fn hover(&mut self, gfx: &Gfx, inside: bool) -> Result<()> {
         if (self.volume_drag.is_some()
@@ -916,5 +962,34 @@ impl MenuBar {
             );
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_repair_a_missing_strip_on_the_same_monitor() {
+        let screen = RECT {
+            left: -1920,
+            top: -1080,
+            right: 0,
+            bottom: 0,
+        };
+        let strip = RECT {
+            bottom: -1045,
+            ..screen
+        };
+        assert!(missing_top_strip(strip, screen, -1080));
+        assert!(missing_top_strip(strip, screen, -1046));
+        assert!(!missing_top_strip(strip, screen, -1045));
+        assert!(!missing_top_strip(strip, screen, -1030));
+        let old = RECT {
+            left: -2560,
+            ..strip
+        };
+        assert!(!missing_top_strip(old, screen, -1080));
+        assert!(!missing_top_strip(RECT::default(), screen, -1080));
     }
 }

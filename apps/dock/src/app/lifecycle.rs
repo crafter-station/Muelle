@@ -833,9 +833,12 @@ impl App {
         self.refresh()
     }
 
-    /// Forces the primary dock and all display mirrors to re-reserve their
-    /// AppBar strips on the next layout pass.
+    /// Refresh the Dock reservations on the next layout pass. A menu bar
+    /// can skip layout entirely when its appearance hasn't changed.
     pub(super) fn invalidate_appbars(&mut self) {
+        if let Some(bar) = &mut self.menubar {
+            bar.repair_work_areas();
+        }
         if let Some(appbar) = &mut self.appbar {
             appbar.invalidate();
         }
