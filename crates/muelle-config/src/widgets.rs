@@ -86,3 +86,15 @@ pub enum IslandStyle {
     #[serde(other)]
     Notch,
 }
+
+/// Layout of the menu bar speaker volume popup.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VolumeStyle {
+    /// Horizontal card with output/input device picker and per-app volume rows.
+    Horizontal,
+    /// Classic vertical capsule with an optional extend button for vertical per-app sliders.
+    #[default]
+    #[serde(other)]
+    Vertical,
+}

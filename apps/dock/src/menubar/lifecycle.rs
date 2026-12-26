@@ -316,6 +316,19 @@ impl MenuBar {
             notifications: ToastSummary::default(),
             notifications_seen: 0,
             notifications_silenced: false,
+            audio_outputs: Vec::new(),
+            audio_inputs: Vec::new(),
+            app_sessions: Vec::new(),
+            volume_output_picker_open: false,
+            volume_mixer_expanded: false,
+            app_volume_drag: None,
+            suppress_app_volume_release: false,
+            app_volume_controls: Vec::new(),
+            pending_app_volume: None,
+            hover_zones: Vec::new(),
+            hovered_zone: None,
+            app_tip_zones: Vec::new(),
+            app_icon_cache: Vec::new(),
         };
         // A copy draws once the primary bar gives it something to draw.
         if primary {
@@ -389,6 +402,9 @@ impl MenuBar {
             self.keyboard = None;
             self.cancel_progress();
             self.release_volume(None)?;
+            self.release_app_volume(None);
+            self.volume_mixer_expanded = false;
+            self.volume_output_picker_open = false;
         }
         if self.visible == visible {
             return Ok(());
@@ -587,6 +603,28 @@ impl MenuBar {
         look.library_search = self.library_search.clone();
         look.library_search_focused = self.library_search_focused;
         look.library_selected = self.library_selected;
+        look.audio_outputs_count = self.audio_outputs.len();
+        look.audio_inputs_count = self.audio_inputs.len();
+        look.default_output_name = self
+            .audio_outputs
+            .iter()
+            .find(|d| d.default)
+            .map(|d| d.name.clone());
+        look.volume_output_picker_open = self.volume_output_picker_open;
+        look.volume_mixer_expanded = self.volume_mixer_expanded && !self.app_sessions.is_empty();
+        look.app_sessions = self
+            .app_sessions
+            .iter()
+            .map(|s| {
+                (
+                    s.name.clone(),
+                    s.percent,
+                    s.muted,
+                    s.active,
+                    s.exe_path.clone(),
+                )
+            })
+            .collect();
     }
 
     /// Draws the primary bar's `look` on this copy's display.
@@ -882,8 +920,17 @@ impl MenuBar {
         self.refresh(gfx)
     }
 
-    /// The volume slider under the speaker icon (issue #55).
+    /// The volume popup under the speaker icon (vertical capsule or horizontal mixer).
     pub(super) fn open_volume_panel(&mut self, gfx: &Gfx) -> Result<()> {
+        self.app_sessions = muelle_shell::status::list_app_audio_sessions();
+        self.volume_output_picker_open = false;
+        self.volume_mixer_expanded = false;
+        if self.widgets.volume_style == muelle_config::VolumeStyle::Horizontal {
+            self.audio_outputs =
+                muelle_shell::audio_devices::devices(muelle_shell::audio_devices::Flow::Output);
+            self.audio_inputs =
+                muelle_shell::audio_devices::devices(muelle_shell::audio_devices::Flow::Input);
+        }
         self.open_icon_panel(gfx, Island::Volume)
     }
 

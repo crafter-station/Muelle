@@ -2,7 +2,9 @@
 //! bubbles) on it.
 
 use anyhow::Result;
-use muelle_config::{IslandPosition, IslandStyle, MenuBarIcon, PlayerStyle, UsageGauge};
+use muelle_config::{
+    IslandPosition, IslandStyle, MenuBarIcon, PlayerStyle, UsageGauge, VolumeStyle,
+};
 use muelle_shell::{accessories::Kind as AccessoryKind, status::Network, system};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,7 +30,7 @@ use super::{
     ISLAND_EXPANDED_WIDTH, ITEM_GAP, Island, IslandAction, IslandHit, Look, MONITOR_COLUMN_GAP,
     MONITOR_FONT, MONITOR_TUCK, MenuBar, PANEL_GAP, PANEL_RADIUS, PANEL_SHADOW_MARGIN,
     PLAYER_CARD_WIDTH, SIDE_MARGIN, SQUARES_GAP, Span, animate_scale,
-    controls::{volume_popover_layout, volume_span_under},
+    controls::volume_popover_layout,
     glyph, icon_side, icon_time,
     island::{
         IslandGeometry, bubble_panel_span, bubble_surface, bubble_trigger_layout,
@@ -40,6 +42,7 @@ use super::{
     paint::{add_rounded_box, add_visual, retained_rounded_box, rgba},
     pressed_fill,
     usage_capsules::{draw_groups, draw_ring_usage, groups_width, resize_usage, usage_groups},
+    volume_mixer,
     window::{HitZones, set_hit_zones},
 };
 
@@ -506,6 +509,10 @@ impl MenuBar {
 
         self.island_hits.clear();
         self.volume_controls = None;
+        self.app_volume_controls.clear();
+        self.hover_zones.clear();
+        self.hovered_zone = None;
+        self.app_tip_zones.clear();
         self.progress_controls = None;
         self.usage_viewport = None;
         self.library_viewport = None;
@@ -516,6 +523,7 @@ impl MenuBar {
         self.usage_span = Span::default();
         // Where an open grown notch stands, to move on from there.
         self.previous_reveal = self.merged_clip.take().map(|clip| clip.open);
+        let prev_panel_span = self.panel_span;
         self.panel_span = Span::default();
         self.draw_island(gfx, look, &layers, width, height, left_end, right)?;
         // Without an island to grow from, the notice hangs from the middle.
@@ -598,7 +606,32 @@ impl MenuBar {
         self.icon_row_span = Span::default();
         if let Some((left, right)) = icon_zone {
             let center = (left + right) / 2.0;
-            let span = volume_span_under(center, width, look.scale);
+            let (span, radius, vertical_only) = match look.widgets.volume_style {
+                VolumeStyle::Vertical => {
+                    let expanded_apps = if look.volume_mixer_expanded {
+                        look.app_sessions.len()
+                    } else {
+                        0
+                    };
+                    let span = volume_mixer::vertical_volume_span_under(
+                        center,
+                        width,
+                        look.scale,
+                        expanded_apps,
+                    );
+                    let radius = if expanded_apps == 0 {
+                        span.width() / 2.0
+                    } else {
+                        px(22.0)
+                    };
+                    (span, radius, expanded_apps == 0)
+                }
+                VolumeStyle::Horizontal => (
+                    volume_mixer::horizontal_volume_span_under(center, width, look.scale),
+                    px(PANEL_RADIUS),
+                    false,
+                ),
+            };
             let geometry = IslandGeometry::new(span, height + px(PANEL_GAP), look);
             let theme = look.popup_theme();
             let panel_group = c.CreateContainerVisual()?;
@@ -609,22 +642,91 @@ impl MenuBar {
                 &panel_layers,
                 geometry,
                 px(look.panel_height()),
-                span.width() / 2.0,
+                radius,
             )?;
-            self.draw_volume_capsule(gfx, &content, geometry)?;
-            layers.InsertAtTop(&panel_group)?;
             let prev_panel = self.look.as_ref().and_then(|prev| prev.panel);
-            if prev_panel != look.panel && system::animations_enabled() {
-                let anchor_x = (span.left + span.right) * 0.5;
-                let _ = animate_island_enter(
-                    gfx,
-                    &panel_group,
-                    anchor_x,
-                    height,
-                    px(12.0),
-                    prev_panel.is_some(),
-                    true,
-                );
+            let prev_volume = self
+                .look
+                .as_ref()
+                .filter(|prev| prev.panel == Some(Island::Volume))
+                .map(|prev| {
+                    (
+                        prev.widgets.volume_style,
+                        prev.volume_mixer_expanded,
+                        prev.volume_output_picker_open,
+                        px(prev.panel_height()),
+                    )
+                });
+            let animate_apps = prev_volume.is_some_and(|(prev_style, prev_expanded, _, _)| {
+                prev_style == VolumeStyle::Vertical
+                    && look.widgets.volume_style == VolumeStyle::Vertical
+                    && !prev_expanded
+                    && look.volume_mixer_expanded
+            });
+            let animate_picker = prev_volume.is_some_and(|(prev_style, _, prev_picker, _)| {
+                prev_style == VolumeStyle::Horizontal
+                    && look.widgets.volume_style == VolumeStyle::Horizontal
+                    && !prev_picker
+                    && look.volume_output_picker_open
+            });
+            match look.widgets.volume_style {
+                VolumeStyle::Vertical => {
+                    self.draw_vertical_volume_panel(gfx, &content, geometry, look, animate_apps)?;
+                }
+                VolumeStyle::Horizontal => {
+                    self.draw_horizontal_volume_panel(
+                        gfx,
+                        &content,
+                        geometry,
+                        look,
+                        animate_picker,
+                    )?;
+                }
+            }
+            layers.InsertAtTop(&panel_group)?;
+            if system::animations_enabled() {
+                let panel_h = px(look.panel_height());
+                if prev_panel != look.panel {
+                    let anchor_x = center.clamp(span.left + px(16.0), span.right - px(16.0));
+                    let _ = animate_volume_enter(
+                        gfx,
+                        &panel_group,
+                        anchor_x,
+                        height,
+                        px(6.0),
+                        vertical_only,
+                    );
+                } else if let Some((prev_style, prev_expanded, prev_picker, prev_h)) = prev_volume {
+                    if prev_style == VolumeStyle::Vertical
+                        && look.widgets.volume_style == VolumeStyle::Vertical
+                        && prev_expanded != look.volume_mixer_expanded
+                        && prev_panel_span.width() > 0.0
+                        && span.width() > 0.0
+                    {
+                        let _ = animate_volume_clip_x(
+                            gfx,
+                            &panel_group,
+                            geometry,
+                            prev_panel_span,
+                            panel_h,
+                            radius,
+                        );
+                    } else if prev_style == VolumeStyle::Horizontal
+                        && look.widgets.volume_style == VolumeStyle::Horizontal
+                        && prev_picker != look.volume_output_picker_open
+                        && prev_h > 0.0
+                        && panel_h > 0.0
+                    {
+                        let _ = animate_volume_clip_y(
+                            gfx,
+                            &panel_group,
+                            geometry,
+                            prev_h,
+                            panel_h,
+                            radius,
+                        );
+                    }
+                }
             }
             self.panel_visual = Some(panel_group);
             self.panel_span = span;
@@ -643,6 +745,15 @@ impl MenuBar {
             });
             if new_span != Some(drag) {
                 self.release_volume(None)?;
+            }
+        }
+        if let Some((drag_idx, drag_track)) = self.app_volume_drag {
+            let new_track = self.island_hits.iter().find_map(|hit| match hit.action {
+                IslandAction::AppVolume(idx, track) if idx == drag_idx => Some(track),
+                _ => None,
+            });
+            if new_track != Some(drag_track) {
+                self.release_app_volume(None);
             }
         }
         if let Some(gesture) = &self.seek_gesture
@@ -1363,6 +1474,146 @@ pub(super) fn animate_island_enter(
     visual.StartAnimation(h!("Scale"), &scale)?;
     visual.StartAnimation(h!("Offset.Y"), &slide)?;
     visual.StartAnimation(h!("Opacity"), &fade)?;
+    Ok(())
+}
+
+fn animate_volume_enter(
+    gfx: &Gfx,
+    visual: &ContainerVisual,
+    anchor_x: f32,
+    anchor_y: f32,
+    lift_px: f32,
+    vertical_only: bool,
+) -> Result<()> {
+    let c = &gfx.compositor;
+    visual.SetCenterPoint(Vector3::new(anchor_x, anchor_y, 0.0))?;
+    let ease =
+        c.CreateCubicBezierEasingFunction(Vector2::new(0.22, 1.0), Vector2::new(0.36, 1.0))?;
+
+    let motion = TimeSpan {
+        Duration: 210 * 10_000,
+    };
+    let scale = c.CreateVector3KeyFrameAnimation()?;
+    scale.SetDuration(motion)?;
+    scale.InsertKeyFrame(
+        0.0,
+        Vector3::new(if vertical_only { 1.0 } else { 0.92 }, 0.86, 1.0),
+    )?;
+    scale.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(1.0, 1.0, 1.0), &ease)?;
+
+    let slide = c.CreateScalarKeyFrameAnimation()?;
+    slide.SetDuration(motion)?;
+    slide.InsertKeyFrame(0.0, -lift_px)?;
+    slide.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+
+    let fade = c.CreateScalarKeyFrameAnimation()?;
+    fade.SetDuration(TimeSpan {
+        Duration: 130 * 10_000,
+    })?;
+    fade.InsertKeyFrame(0.0, 0.0)?;
+    fade.InsertKeyFrameWithEasingFunction(1.0, 1.0, &ease)?;
+
+    visual.StartAnimation(h!("Scale"), &scale)?;
+    visual.StartAnimation(h!("Offset.Y"), &slide)?;
+    visual.StartAnimation(h!("Opacity"), &fade)?;
+    Ok(())
+}
+
+fn animate_volume_clip_x(
+    gfx: &Gfx,
+    visual: &ContainerVisual,
+    geometry: IslandGeometry,
+    prev_span: Span,
+    panel_h: f32,
+    radius: f32,
+) -> Result<()> {
+    let c = &gfx.compositor;
+    let ease =
+        c.CreateCubicBezierEasingFunction(Vector2::new(0.22, 1.0), Vector2::new(0.36, 1.0))?;
+    let from_offset_x = prev_span.left - geometry.left;
+
+    if geometry.width > prev_span.width() {
+        let shadow_pad = geometry.px(20.0);
+        let clip_geom = c.CreateRoundedRectangleGeometry()?;
+        let clip_radius = radius + shadow_pad;
+        clip_geom.SetCornerRadius(Vector2::new(clip_radius, clip_radius))?;
+        clip_geom.SetOffset(Vector2::new(
+            geometry.left.round() - shadow_pad,
+            geometry.top - shadow_pad,
+        ))?;
+        let end_size = Vector2::new(
+            geometry.width + 2.0 * shadow_pad,
+            panel_h + 2.0 * shadow_pad,
+        );
+        let start_size = Vector2::new(prev_span.width() + shadow_pad, panel_h + 2.0 * shadow_pad);
+        clip_geom.SetSize(end_size)?;
+        visual.SetClip(&c.CreateGeometricClipWithGeometry(&clip_geom)?)?;
+
+        let motion = TimeSpan {
+            Duration: 220 * 10_000,
+        };
+        let size_anim = c.CreateVector2KeyFrameAnimation()?;
+        size_anim.SetDuration(motion)?;
+        size_anim.InsertKeyFrame(0.0, start_size)?;
+        size_anim.InsertKeyFrameWithEasingFunction(1.0, end_size, &ease)?;
+        clip_geom.StartAnimation(h!("Size"), &size_anim)?;
+
+        if from_offset_x.abs() > 0.5 {
+            let slide = c.CreateScalarKeyFrameAnimation()?;
+            slide.SetDuration(motion)?;
+            slide.InsertKeyFrame(0.0, from_offset_x)?;
+            slide.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+            visual.StartAnimation(h!("Offset.X"), &slide)?;
+        }
+    } else if from_offset_x.abs() > 0.5 {
+        let slide = c.CreateScalarKeyFrameAnimation()?;
+        slide.SetDuration(TimeSpan {
+            Duration: 180 * 10_000,
+        })?;
+        slide.InsertKeyFrame(0.0, from_offset_x)?;
+        slide.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+        visual.StartAnimation(h!("Offset.X"), &slide)?;
+    }
+    Ok(())
+}
+
+fn animate_volume_clip_y(
+    gfx: &Gfx,
+    visual: &ContainerVisual,
+    geometry: IslandGeometry,
+    prev_h: f32,
+    panel_h: f32,
+    radius: f32,
+) -> Result<()> {
+    if panel_h <= prev_h {
+        return Ok(());
+    }
+    let c = &gfx.compositor;
+    let ease =
+        c.CreateCubicBezierEasingFunction(Vector2::new(0.22, 1.0), Vector2::new(0.36, 1.0))?;
+    let shadow_pad = geometry.px(20.0);
+    let clip_geom = c.CreateRoundedRectangleGeometry()?;
+    let clip_radius = radius + shadow_pad;
+    clip_geom.SetCornerRadius(Vector2::new(clip_radius, clip_radius))?;
+    clip_geom.SetOffset(Vector2::new(
+        geometry.left.round() - shadow_pad,
+        geometry.top - shadow_pad,
+    ))?;
+    let end_size = Vector2::new(
+        geometry.width + 2.0 * shadow_pad,
+        panel_h + 2.0 * shadow_pad,
+    );
+    let start_size = Vector2::new(geometry.width + 2.0 * shadow_pad, prev_h + shadow_pad);
+    clip_geom.SetSize(end_size)?;
+    visual.SetClip(&c.CreateGeometricClipWithGeometry(&clip_geom)?)?;
+
+    let size_anim = c.CreateVector2KeyFrameAnimation()?;
+    size_anim.SetDuration(TimeSpan {
+        Duration: 200 * 10_000,
+    })?;
+    size_anim.InsertKeyFrame(0.0, start_size)?;
+    size_anim.InsertKeyFrameWithEasingFunction(1.0, end_size, &ease)?;
+    clip_geom.StartAnimation(h!("Size"), &size_anim)?;
     Ok(())
 }
 

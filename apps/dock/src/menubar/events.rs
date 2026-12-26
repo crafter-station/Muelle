@@ -108,6 +108,23 @@ impl MenuBar {
         {
             monitor.audio_changed();
         }
+        if route_changed && self.panel == Some(Island::Volume) {
+            if self.widgets.volume_style == muelle_config::VolumeStyle::Horizontal {
+                self.audio_outputs =
+                    muelle_shell::audio_devices::devices(muelle_shell::audio_devices::Flow::Output);
+                self.audio_inputs =
+                    muelle_shell::audio_devices::devices(muelle_shell::audio_devices::Flow::Input);
+            }
+            self.app_sessions = muelle_shell::status::list_app_audio_sessions();
+            if self.app_sessions.is_empty() {
+                self.volume_mixer_expanded = false;
+            }
+            self.status.volume = volume;
+            if let Some(volume) = volume {
+                self.retell_status_tip(status_tip::Tip::Volume, || format!("{}%", volume.percent));
+            }
+            return self.refresh(gfx);
+        }
         self.apply_volume_reading(gfx, volume)
     }
 
@@ -360,7 +377,53 @@ impl MenuBar {
                     }
                     return Ok(());
                 }
-                IslandAction::Volume(_) | IslandAction::Seek(_) => return Ok(()), // Handled on press/drag.
+                IslandAction::Volume(_) | IslandAction::AppVolume(_, _) | IslandAction::Seek(_) => {
+                    return Ok(());
+                } // Handled on press/drag.
+                IslandAction::ToggleVerticalMixer => {
+                    if !self.volume_mixer_expanded {
+                        self.app_sessions = muelle_shell::status::list_app_audio_sessions();
+                        self.volume_mixer_expanded = !self.app_sessions.is_empty();
+                    } else {
+                        self.volume_mixer_expanded = false;
+                    }
+                }
+                IslandAction::ToggleVolumeOutputPicker => {
+                    self.volume_output_picker_open = !self.volume_output_picker_open;
+                    if self.volume_output_picker_open {
+                        self.audio_outputs = muelle_shell::audio_devices::devices(
+                            muelle_shell::audio_devices::Flow::Output,
+                        );
+                        self.audio_inputs = muelle_shell::audio_devices::devices(
+                            muelle_shell::audio_devices::Flow::Input,
+                        );
+                    }
+                }
+                IslandAction::SelectAudioOutput(idx) => {
+                    if let Some(dev) = self.audio_outputs.get(idx).cloned() {
+                        let _ = muelle_shell::audio_devices::set_default(&dev.id);
+                        self.audio_outputs = muelle_shell::audio_devices::devices(
+                            muelle_shell::audio_devices::Flow::Output,
+                        );
+                        self.volume_output_picker_open = false;
+                    }
+                }
+                IslandAction::SelectAudioInput(idx) => {
+                    if let Some(dev) = self.audio_inputs.get(idx).cloned() {
+                        let _ = muelle_shell::audio_devices::set_default(&dev.id);
+                        self.audio_inputs = muelle_shell::audio_devices::devices(
+                            muelle_shell::audio_devices::Flow::Input,
+                        );
+                        self.volume_output_picker_open = false;
+                    }
+                }
+                IslandAction::ToggleAppMute(idx) => {
+                    if let Some(session) = self.app_sessions.get_mut(idx) {
+                        let next = !session.muted;
+                        let _ = muelle_shell::status::set_app_audio_mute(&session.pids, next);
+                        session.muted = next;
+                    }
+                }
                 IslandAction::Mute => {
                     if let Some(audio) = &mut self.audio {
                         audio.toggle_mute()?;
@@ -785,6 +848,28 @@ impl MenuBar {
                 crate::shelf::Snapshot::default()
             },
             shelf_dropping: self.shelf_dropping,
+            audio_outputs_count: self.audio_outputs.len(),
+            audio_inputs_count: self.audio_inputs.len(),
+            default_output_name: self
+                .audio_outputs
+                .iter()
+                .find(|d| d.default)
+                .map(|d| d.name.clone()),
+            volume_output_picker_open: self.volume_output_picker_open,
+            volume_mixer_expanded: self.volume_mixer_expanded && !self.app_sessions.is_empty(),
+            app_sessions: self
+                .app_sessions
+                .iter()
+                .map(|s| {
+                    (
+                        s.name.clone(),
+                        s.percent,
+                        s.muted,
+                        s.active,
+                        s.exe_path.clone(),
+                    )
+                })
+                .collect(),
         };
         self.apply_look(gfx, look)
     }

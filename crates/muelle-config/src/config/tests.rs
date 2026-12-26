@@ -888,3 +888,26 @@ fn the_dock_quote_is_opt_in_and_takes_no_room_without_phrases() {
     assert_eq!(shown.dock_widgets()[0], Quote);
     assert!(shown.dock_widgets().contains(&Clock));
 }
+
+#[test]
+fn volume_style_defaults_to_vertical_and_round_trips() -> Result<(), serde_json::Error> {
+    assert_eq!(
+        Config::default().menu_bar_volume_style,
+        VolumeStyle::Vertical
+    );
+    assert_eq!(
+        serde_json::from_str::<Config>("{}")?.menu_bar_volume_style,
+        VolumeStyle::Vertical
+    );
+    let horizontal: Config = serde_json::from_str(r#"{"menuBarVolumeStyle":"horizontal"}"#)?;
+    assert_eq!(horizontal.menu_bar_volume_style, VolumeStyle::Horizontal);
+    let saved = serde_json::to_value(&horizontal)?;
+    assert_eq!(saved["menuBarVolumeStyle"], "horizontal");
+    assert_eq!(serde_json::from_value::<Config>(saved)?, horizontal);
+    assert_eq!(
+        serde_json::from_str::<Config>(r#"{"menuBarVolumeStyle":"unknown"}"#)?
+            .menu_bar_volume_style,
+        VolumeStyle::Vertical
+    );
+    Ok(())
+}

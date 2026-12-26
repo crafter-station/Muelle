@@ -390,6 +390,7 @@ impl App {
             usage_grouping: self.config.menu_bar_usage_grouping,
             usage_gauge: self.config.menu_bar_usage_gauge,
             player_style: self.config.menu_bar_player_style,
+            volume_style: self.config.menu_bar_volume_style,
             icon_size: self.config.menu_bar_icon_size.clamp(12, 18),
             icon_spacing: self.config.menu_bar_icon_spacing.clamp(4, 32),
             clock_format: self.config.menu_bar_clock_format,
