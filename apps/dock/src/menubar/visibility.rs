@@ -261,6 +261,14 @@ impl MenuBar {
             }
             self.release_library_scroll(gfx, Some(y))?;
         }
+        if self.app_volume_drag.is_some() {
+            let y = (point.y - self.bounds.top) as f32;
+            self.drag_app_volume(gfx, x, y)?;
+            if primary_button_pressed() {
+                return Ok(());
+            }
+            self.release_app_volume(Some((x, y)));
+        }
         if let Some(span) = self.volume_drag {
             let y = (point.y - self.bounds.top) as f32;
             self.queue_volume(span, x, y);
@@ -291,6 +299,7 @@ impl MenuBar {
         if (within_bar || within_panel) && self.hide_until.is_some() {
             self.hover(gfx, true)?;
         } else if !within_bar && !within_panel {
+            self.clear_hover(Some(gfx));
             self.hover(gfx, false)?;
         }
         Ok(())
@@ -313,6 +322,10 @@ impl MenuBar {
         }
         if self.library_drag.is_some() {
             self.drag_library_scroll(gfx, y)?;
+            return Ok(());
+        }
+        if self.app_volume_drag.is_some() {
+            self.drag_app_volume(gfx, x, y)?;
             return Ok(());
         }
         if let Some(span) = self.volume_drag {
@@ -340,8 +353,64 @@ impl MenuBar {
             self.catch_closing_panel(gfx)?;
         }
         self.update_status_tip(x, y);
+        self.update_hover(gfx, x, y);
         self.update_island_hover(x, y)?;
         self.hover(gfx, true)
+    }
+
+    fn set_hover_opacity(
+        gfx: Option<&Gfx>,
+        visual: &windows::UI::Composition::ShapeVisual,
+        to: f32,
+    ) {
+        if let Some(gfx) = gfx
+            && system::animations_enabled()
+            && let Ok(ease) = gfx
+                .compositor
+                .CreateCubicBezierEasingFunction(Vector2::new(0.22, 1.0), Vector2::new(0.36, 1.0))
+            && let Ok(fade) = gfx.compositor.CreateScalarKeyFrameAnimation()
+            && fade
+                .SetDuration(TimeSpan {
+                    Duration: 90 * 10_000,
+                })
+                .is_ok()
+            && fade
+                .InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))
+                .is_ok()
+            && fade
+                .InsertKeyFrameWithEasingFunction(1.0, to, &ease)
+                .is_ok()
+            && visual.StartAnimation(h!("Opacity"), &fade).is_ok()
+        {
+            return;
+        }
+        let _ = visual.SetOpacity(to);
+    }
+
+    fn update_hover(&mut self, gfx: &Gfx, x: f32, y: f32) {
+        let next = self.hover_zones.iter().position(|zone| zone.at(x, y));
+        if next == self.hovered_zone {
+            return;
+        }
+        if let Some(prev) = self.hovered_zone.take()
+            && let Some(zone) = self.hover_zones.get(prev)
+        {
+            Self::set_hover_opacity(Some(gfx), &zone.visual, 0.0);
+        }
+        if let Some(idx) = next
+            && let Some(zone) = self.hover_zones.get(idx)
+        {
+            Self::set_hover_opacity(Some(gfx), &zone.visual, 1.0);
+            self.hovered_zone = Some(idx);
+        }
+    }
+
+    fn clear_hover(&mut self, gfx: Option<&Gfx>) {
+        if let Some(prev) = self.hovered_zone.take()
+            && let Some(zone) = self.hover_zones.get(prev)
+        {
+            Self::set_hover_opacity(gfx, &zone.visual, 0.0);
+        }
     }
 
     /// The tip on `tip`'s icon, if the pointer rests there, says `text` now.
@@ -356,8 +425,49 @@ impl MenuBar {
 
     /// The battery, the speaker and a clock that shows only the time tell
     /// their figure in Windows' own tooltip while pointed at, with no panel
-    /// open: the bar itself is left as it is.
+    /// open; in the expanded vertical volume mixer, hovering an app column
+    /// shows its full name.
     fn update_status_tip(&mut self, x: f32, y: f32) {
+        if self.panel == Some(Island::Volume) && !self.app_tip_zones.is_empty() {
+            let app_at = if self.held.is_some() {
+                None
+            } else {
+                self.app_tip_zones
+                    .iter()
+                    .find(|(_, (l, t, r, b))| x >= *l && x < *r && y >= *t && y < *b)
+                    .map(|(idx, (l, t, r, b))| {
+                        (
+                            Tip::AppVolume(*idx),
+                            windows::Win32::Foundation::RECT {
+                                left: *l as i32,
+                                top: *t as i32,
+                                right: r.ceil() as i32,
+                                bottom: b.ceil() as i32,
+                            },
+                        )
+                    })
+            };
+            if app_at.is_none() && self.status_tip.is_none() {
+                return;
+            }
+            if self.status_tip.is_none() {
+                self.status_tip = StatusTip::new(self.hwnd);
+            }
+            let text = app_at.and_then(|(tip, _)| match tip {
+                Tip::AppVolume(idx) => self.app_sessions.get(idx).map(|s| {
+                    if s.muted {
+                        format!("{} — {}", s.name, crate::strings::text().volume_muted)
+                    } else {
+                        s.name.clone()
+                    }
+                }),
+                _ => None,
+            });
+            if let Some(status_tip) = &mut self.status_tip {
+                status_tip.cover_rect(app_at, || text.unwrap_or_default());
+            }
+            return;
+        }
         let height = self.bounds.bottom - self.bounds.top;
         let at = if self.held.is_some() || self.panel.is_some() || y < 0.0 || y >= height as f32 {
             None
@@ -399,7 +509,7 @@ impl MenuBar {
                     battery.map_or_else(String::new, |b| format!("{}%", b.percent))
                 }
                 Some(Tip::Volume) => volume.map_or_else(String::new, |v| format!("{}%", v.percent)),
-                None => String::new(),
+                Some(Tip::AppVolume(_)) | None => String::new(),
             });
         }
     }
@@ -563,6 +673,9 @@ impl MenuBar {
         self.cancel_panel_close();
         self.panel_visual = None;
         self.forget_closed_notice();
+        self.volume_mixer_expanded = false;
+        self.volume_output_picker_open = false;
+        self.clear_hover(Some(gfx));
         if self.panel.take().is_some() {
             self.refresh(gfx)?;
         }
@@ -573,6 +686,8 @@ impl MenuBar {
         self.cancel_island_hover();
         self.cancel_progress();
         self.release_volume(None)?;
+        self.release_app_volume(None);
+        self.clear_hover(Some(gfx));
         self.release_library_scroll(gfx, None)?;
         self.release_library_search(gfx, None)?;
         if self.panel.is_none() || self.holds_notice() {
@@ -676,6 +791,8 @@ impl MenuBar {
         self.cancel_panel_close();
         self.panel_visual = None;
         self.forget_closed_notice();
+        self.volume_mixer_expanded = false;
+        self.volume_output_picker_open = false;
         if self.panel.take().is_some() {
             self.refresh(gfx)?;
         }

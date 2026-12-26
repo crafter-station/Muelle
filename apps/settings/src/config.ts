@@ -18,6 +18,7 @@ export type Language =
   | "tr";
 export type IslandStyle = "notch" | "bubble";
 export type PlayerStyle = "classic" | "card";
+export type VolumeStyle = "vertical" | "horizontal";
 export type IslandPosition = "left" | "center" | "right";
 /** One capsule for every AI, or one each. */
 export type UsageGrouping = "together" | "capsules";
@@ -275,6 +276,7 @@ export interface Config {
   menuBarUsageInnerSpacing?: number;
   /** The player's popup; "classic" unless chosen. */
   menuBarPlayerStyle?: PlayerStyle;
+  menuBarVolumeStyle?: VolumeStyle;
   /** The notch grows as one piece with its panel; off by default. */
   menuBarIslandMerged?: boolean;
   menuBarIslandCoverTint?: boolean;

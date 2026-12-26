@@ -77,6 +77,8 @@ pub(super) const TEXT: Strings = Strings {
     sound_input: "Entrada",
     sound_settings: "Configurações de som…",
     volume_mixer: "Mixer de volume…",
+    volume_muted: "Silenciado",
+    volume_no_apps: "Nenhum app de áudio ativo",
     edit_quotes: "Editar frases…",
     power_mode: "Modo de energia",
     power_modes: [

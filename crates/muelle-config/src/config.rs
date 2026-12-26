@@ -8,8 +8,8 @@ use crate::{
     FolderSort, FolderView, GenieSpeed, ICON_SIZE_RANGE, ICON_TILE_SCALE_RANGE, IconPlate,
     IconTileStyle, IslandPosition, IslandStyle, MAX_ICON_TILE_COLORS, MAX_MAGNIFIED_SIZE,
     MAX_QUOTE_CHARS, MAX_QUOTES, MascotCharacter, MenuBarIcon, PinnedFolder, PlayerStyle,
-    QuoteChange, SearchConfig, StartIcon, UsageGauge, UsageGrouping, WeatherCity, WeatherLocation,
-    WeatherLocationMode, WeatherStyle, WeatherTemperatureUnit, WindowPreviews,
+    QuoteChange, SearchConfig, StartIcon, UsageGauge, UsageGrouping, VolumeStyle, WeatherCity,
+    WeatherLocation, WeatherLocationMode, WeatherStyle, WeatherTemperatureUnit, WindowPreviews,
 };
 
 pub const CURRENT_VERSION: u32 = 1;
@@ -217,6 +217,8 @@ pub struct Config {
     /// Percentages beside each AI in the menu bar; without them, only logos.
     pub menu_bar_usage_percent: bool,
     pub menu_bar_player_style: PlayerStyle,
+    /// Layout of the menu bar speaker volume popup.
+    pub menu_bar_volume_style: VolumeStyle,
     /// Size of the icons and percentages on the right of the menu bar: the
     /// icon font size in logical pixels.
     pub menu_bar_icon_size: u8,
@@ -725,6 +727,7 @@ impl Default for Config {
             menu_bar_usage_weekly: false,
             menu_bar_usage_percent: true,
             menu_bar_player_style: PlayerStyle::Classic,
+            menu_bar_volume_style: VolumeStyle::Vertical,
             menu_bar_icon_size: 15,
             menu_bar_icon_spacing: 16,
             menu_bar_clock_format: ClockFormat::Full,

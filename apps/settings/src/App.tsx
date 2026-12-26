@@ -15,7 +15,7 @@ import {
   type StartIcon,
   type GenieSpeed,
   type MascotCharacter,
-  type IslandStyle, type IslandPosition, type PlayerStyle,
+  type IslandStyle, type IslandPosition, type PlayerStyle, type VolumeStyle,
   type UsageGrouping, type UsageGauge, type ClockFormat,
   type Language,
   type UpdateInfo,
@@ -1246,6 +1246,17 @@ export function App() {
                           { value: "time", label: t.menuBarClockTime },
                         ]}
                         onChange={(menuBarClockFormat) => update({ menuBarClockFormat })}
+                      />
+                    </Row>
+                    <Row label={t.menuBarVolumeStyle}>
+                      <Segmented<VolumeStyle>
+                        label={t.menuBarVolumeStyle}
+                        value={config.menuBarVolumeStyle ?? "vertical"}
+                        options={[
+                          { value: "vertical", label: t.menuBarVolumeStyleVertical },
+                          { value: "horizontal", label: t.menuBarVolumeStyleHorizontal },
+                        ]}
+                        onChange={(menuBarVolumeStyle) => update({ menuBarVolumeStyle })}
                       />
                     </Row>
                     <Row label={t.menuBarClockSize}>

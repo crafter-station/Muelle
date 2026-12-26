@@ -2117,3 +2117,16 @@ test("every Dock card is drawn beside its switch, even while all are off", () =>
     ["clock", "weather", "media", "usage", "monitor", "shelf", "quote", "accessories", "status"]);
   assert.ok(html.includes(texts.en.quotesSample.split("\n")[0]), "a sample phrase stands in until there is one");
 });
+
+test("menu bar volume style defaults to vertical and switches to horizontal", async () => {
+  const saved = [];
+  const view = fixture("menubar", {}, async (config) => saved.push(config.menuBarVolumeStyle));
+  const control = [...elements(view.body())].find((node) => node.props.label === texts.en.menuBarVolumeStyle && "options" in node.props);
+  assert.ok(control);
+  assert.equal(control.props.value, "vertical");
+  assert.deepEqual(control.props.options.map((option) => option.value), ["vertical", "horizontal"]);
+  control.props.onChange("horizontal");
+  await view.advance(1000);
+  await settle();
+  assert.deepEqual(saved, ["horizontal"]);
+});

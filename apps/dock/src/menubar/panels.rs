@@ -1623,6 +1623,8 @@ impl PlayerCanvas<'_> {
             geometry,
             length,
             horizontal: true,
+            track_height: 4.0,
+            value_anchor: None,
             position_percent: None,
             label_percent: percent,
         };
@@ -1723,6 +1725,11 @@ impl PlayerCanvas<'_> {
                 geometry,
                 length: height,
                 horizontal: false,
+                track_height: 4.0,
+                value_anchor: Some(super::ValueAnchor::CenteredTop {
+                    center_x: geometry.width / 2.0,
+                    top_y: px(12.0),
+                }),
                 position_percent: None,
                 label_percent: percent,
             };
