@@ -1,6 +1,7 @@
 ---
 /** The picture of one feature: drawn with the site's own pieces, no screenshots. */
 import { Image } from "astro:assets";
+import finder from "@/assets/icons/finder.webp";
 import microsoftTeams from "@/assets/icons/microsoft-teams.webp";
 import mediaPlayer from "@/assets/icons/windows-media-player.webp";
 import DockCard from "@/components/dock/DockCard.astro";
@@ -55,7 +56,7 @@ const sprite = (mascot: keyof typeof MASCOT_PREVIEWS) => {
   {
     name === "dock" && (
       <div class="fv-glass fv-magnify">
-        {[...previewIcons.slice(0, 4), mediaPlayer, microsoftTeams, ...previewIcons.slice(4)].map((icon, index) => (
+        {[finder, ...previewIcons.slice(1, 4), mediaPlayer, microsoftTeams, ...previewIcons.slice(4)].map((icon, index) => (
           <span style={`--i: ${index}`}>
             <Image src={icon} alt="" />
           </span>

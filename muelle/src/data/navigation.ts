@@ -3,6 +3,7 @@ import { site } from "@/data/site";
 export const navigation = [
   { label: "Dock", href: "/#dock" },
   { label: "Features", href: "/features" },
+  { label: "Mascots", href: "/mascots" },
   { label: "Compare", href: "/compare" },
   { label: "Settings", href: "/#customize" },
   { label: "FAQ", href: "/#faq" },
@@ -16,6 +17,7 @@ export const footerGroups = [
       { label: "The Dock", href: "/#dock", external: false },
       { label: "Dock cards", href: "/#cards", external: false },
       { label: "All features", href: "/features", external: false },
+      { label: "Mascot gallery", href: "/mascots", external: false },
       { label: "Compare docks", href: "/compare", external: false },
       { label: "Make Windows look like macOS", href: "/make-windows-11-look-like-mac", external: false },
       { label: "AI usage", href: "/#ai-usage", external: false },

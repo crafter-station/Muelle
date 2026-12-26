@@ -1,0 +1,302 @@
+---
+import Container from "@/components/layout/Container.astro";
+import SiteFooter from "@/components/layout/SiteFooter.astro";
+import SiteHeader from "@/components/layout/SiteHeader.astro";
+import Icon from "@/components/ui/Icon.astro";
+import { site } from "@/data/site";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import "@/styles/mascots.css";
+
+const description =
+  "Pixel-art mascots made by people who use Muelle. Pick one and it moves into your Windows dock, or design your own with any AI and submit it.";
+const canonical = new URL("/mascots", site.url).href;
+const schema = [
+  {
+    "@type": "CollectionPage",
+    "@id": `${canonical}#page`,
+    name: "Muelle mascot gallery",
+    url: canonical,
+    description,
+    isPartOf: { "@id": new URL("/#website", site.url).href },
+    about: { "@id": new URL("/#app", site.url).href },
+  },
+];
+const breadcrumbs = [
+  { name: "Home", href: "/" },
+  { name: "Mascots", href: "/mascots" },
+];
+---
+
+<BaseLayout
+  title="Mascot Gallery — Pixel Pets for Your Windows Dock | Muelle"
+  {description}
+  product={false}
+  {breadcrumbs}
+  {schema}
+>
+  <SiteHeader />
+
+  <main id="main" class="mg" data-mascots>
+    <Container>
+      <header class="mg-head">
+        <div>
+          <h1>Mascot gallery</h1>
+          <p>
+            Pixel companions for your Dock, designed by the people who use Muelle. They walk, react
+            and rest while you work.
+          </p>
+        </div>
+        <button class="mg-button is-main" type="button" data-open-submit>
+          Submit a mascot
+        </button>
+      </header>
+
+      <dl class="mg-specs">
+        <div>
+          <dt>Mascots</dt>
+          <dd data-total>–</dd>
+        </div>
+        <div>
+          <dt>Sprite</dt>
+          <dd>26 px wide</dd>
+        </div>
+        <div>
+          <dt>Expressions</dt>
+          <dd>5</dd>
+        </div>
+        <div>
+          <dt>Published</dt>
+          <dd>After review</dd>
+        </div>
+      </dl>
+
+      <section class="mg-mine" aria-labelledby="mine-title" data-mine hidden>
+        <h2 id="mine-title">Your submissions</h2>
+        <ul data-mine-list></ul>
+      </section>
+
+      <div class="mg-bar">
+        <form role="search" data-search>
+          <Icon name="search" size={16} />
+          <input
+            type="search"
+            name="q"
+            maxlength="24"
+            placeholder="Search name or author"
+            aria-label="Search mascots by name or author"
+            autocomplete="off"
+          />
+        </form>
+        <button class="mg-button" type="button" aria-pressed="false" data-motion>
+          Pause motion
+        </button>
+      </div>
+
+      <h2 class="sr-only">Mascots</h2>
+      <ul class="mg-list" data-list></ul>
+      <p class="mg-status" role="status" data-status>
+        Loading…
+      </p>
+      <noscript>
+        <p class="mg-status">The gallery needs JavaScript to draw the mascots.</p>
+      </noscript>
+      <button class="mg-button mg-more" type="button" data-more hidden>
+        Show more
+      </button>
+    </Container>
+
+    <dialog class="mg-dialog" aria-labelledby="detail-name" data-detail>
+      <div class="mg-panel mg-detail">
+        <button class="mg-close" type="button" aria-label="Close" data-close>
+          <Icon name="close" size={18} />
+        </button>
+        <div class="mg-view">
+          <canvas
+            class="mg-stage"
+            width="40"
+            height="34"
+            aria-hidden="true"
+            data-detail-stage
+          ></canvas>
+          <div class="mg-faces" role="group" aria-label="Expression" data-faces></div>
+        </div>
+        <div class="mg-info">
+          <h2 id="detail-name" dir="auto" data-detail-name></h2>
+          <p class="mg-by" dir="auto" data-detail-author></p>
+          <div class="mg-review" data-review hidden>
+            <p>
+              <b class="mg-chip" data-review-status></b> <span data-review-reports></span> reports
+            </p>
+            <p>
+              <b>Feedback:</b> <span dir="auto" data-review-feedback></span>
+            </p>
+            <p>
+              To decide, set <code>status</code> and <code>feedback</code> on its row in Neon.
+            </p>
+          </div>
+          <dl class="mg-table">
+            <div>
+              <dt>Size</dt>
+              <dd data-detail-size></dd>
+            </div>
+            <div>
+              <dt>Colors</dt>
+              <dd data-detail-colors></dd>
+            </div>
+            <div>
+              <dt>Submitted</dt>
+              <dd data-detail-date></dd>
+            </div>
+            <div>
+              <dt>ID</dt>
+              <dd data-detail-id></dd>
+            </div>
+          </dl>
+          <h3>Palette</h3>
+          <ul class="mg-palette is-named" data-detail-palette></ul>
+          <div data-detail-actions>
+            <div class="mg-actions">
+              <a class="mg-button is-main" data-detail-use>
+                Use in Muelle
+              </a>
+              <button class="mg-button" type="button" data-detail-copy>
+                Copy link
+              </button>
+            </div>
+            <p class="mg-note" role="status" data-detail-note></p>
+            <button class="mg-report" type="button" data-report>
+              Report this mascot
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="mg-dialog" aria-labelledby="submit-title" data-submit-dialog>
+      <form class="mg-panel mg-submit" data-submit-form>
+        <button class="mg-close" type="button" aria-label="Close" data-close>
+          <Icon name="close" size={18} />
+        </button>
+        <h2 id="submit-title">Submit a mascot</h2>
+        <p class="mg-lead">
+          Any AI chat can draw it: ChatGPT, Claude, Gemini… In Muelle, Settings does it for you with
+          Claude Code or Codex.
+        </p>
+        <div class="mg-columns">
+          <div class="mg-fields">
+            <label for="submit-wanted">1. Describe it</label>
+            <div class="mg-inline">
+              <input
+                id="submit-wanted"
+                maxlength="300"
+                placeholder="A penguin with a red scarf"
+                autocomplete="off"
+                data-wanted
+              />
+              <button class="mg-button" type="button" data-copy-prompt>
+                Copy prompt
+              </button>
+            </div>
+            <p class="mg-note">
+              Paste the prompt in your AI chat. It answers with a block of text: that is the
+              drawing.
+            </p>
+
+            <label for="submit-answer">2. Paste the answer</label>
+            <textarea
+              id="submit-answer"
+              rows="6"
+              spellcheck="false"
+              maxlength="60000"
+              placeholder={'{"name": "Penguin", "palette": …}'}
+              aria-describedby="submit-wrong"
+              data-answer
+            ></textarea>
+            <p class="mg-wrong" id="submit-wrong" role="alert" data-wrong hidden></p>
+
+            <div class="mg-pair">
+              <div>
+                <label for="submit-name">3. Name</label>
+                <input id="submit-name" maxlength="24" autocomplete="off" data-submit-name />
+              </div>
+              <div>
+                <label for="submit-author">
+                  Author <span>optional, public</span>
+                </label>
+                <input
+                  id="submit-author"
+                  maxlength="24"
+                  autocomplete="nickname"
+                  data-submit-author
+                />
+              </div>
+            </div>
+          </div>
+          <div class="mg-preview">
+            <div class="mg-frame">
+              <canvas
+                class="mg-stage"
+                width="40"
+                height="34"
+                aria-hidden="true"
+                data-submit-stage
+                hidden
+              ></canvas>
+              <p data-submit-empty>Preview</p>
+            </div>
+            <button class="mg-button is-main" type="submit" data-send disabled>
+              Send for review
+            </button>
+            <p class="mg-note">
+              We look at each one before it appears. By sending it you confirm the design is yours
+              and let anyone use it in Muelle. <a href="/privacy">Privacy</a>
+            </p>
+          </div>
+        </div>
+        <p class="mg-result" role="status" data-result hidden></p>
+      </form>
+    </dialog>
+
+    <template data-card>
+      <li class="mg-card">
+        <canvas class="mg-stage" width="40" height="34" aria-hidden="true" data-stage></canvas>
+        <div class="mg-body">
+          <h3>
+            <button type="button" dir="auto" data-name></button>
+          </h3>
+          <p class="mg-by" dir="auto" data-author></p>
+          <div class="mg-meta">
+            <ul class="mg-palette" aria-hidden="true" data-palette></ul>
+            <span data-size></span>
+          </div>
+          <a class="mg-button" data-use>
+            Use in Muelle
+          </a>
+        </div>
+      </li>
+    </template>
+    <template data-mine-row>
+      <li>
+        <canvas width="26" height="19" aria-hidden="true" data-mine-pose></canvas>
+        <div>
+          <p>
+            <b dir="auto" data-mine-name></b> <span class="mg-chip" data-mine-status></span>
+          </p>
+          <p class="mg-note" dir="auto" data-mine-text></p>
+        </div>
+        <button class="mg-button" type="button" data-mine-again hidden>
+          Edit and resend
+        </button>
+        <button class="mg-button" type="button" data-mine-act></button>
+      </li>
+    </template>
+  </main>
+
+  <SiteFooter />
+</BaseLayout>
+
+<script>
+  import { initMascots } from "@/scripts/mascots";
+
+  initMascots();
+</script>

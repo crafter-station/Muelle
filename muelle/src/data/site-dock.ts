@@ -18,7 +18,8 @@ export type Glyph =
   | "shield"
   | "document"
   | "tag"
-  | "issue";
+  | "issue"
+  | "paw";
 
 /** Gradient families, defined in `site-dock.css` as `.tint-*`. */
 export type Tint =
@@ -47,6 +48,7 @@ export interface DockApp {
 const looks: Record<string, { glyph: Glyph; tint: Tint }> = {
   "/#dock": { glyph: "anchor", tint: "orange" },
   "/features": { glyph: "star", tint: "pink" },
+  "/mascots": { glyph: "paw", tint: "violet" },
   "/compare": { glyph: "columns", tint: "teal" },
   "/#customize": { glyph: "gear", tint: "graphite" },
   "/#faq": { glyph: "question", tint: "indigo" },

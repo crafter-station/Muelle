@@ -10,11 +10,13 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "test": "node --test",
     "format": "prettier --write .",
     "astro": "astro"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
+    "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.12",
     "gsap": "^3.15.1",

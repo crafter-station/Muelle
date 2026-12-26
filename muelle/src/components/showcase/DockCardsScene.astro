@@ -1,17 +1,17 @@
 ---
 import { Image } from "astro:assets";
-import fileExplorer from "@/assets/icons/file-explorer.webp";
+import finder from "@/assets/icons/finder.webp";
 import microsoftStore from "@/assets/icons/microsoft-store.webp";
 import windowsTerminal from "@/assets/icons/windows-terminal.webp";
 import DockCard from "@/components/dock/DockCard.astro";
 import Section from "@/components/layout/Section.astro";
 import SectionIntro from "@/components/showcase/SectionIntro.astro";
 import { type DockCardInfo, dockCards, dockCardsIntro } from "@/data/dock-cards";
-import { desktop01 as wallpaper } from "@/data/wallpapers";
+import { desktop24 as wallpaper } from "@/data/wallpapers";
 import "@/styles/showcase.css";
 
 const apps = [
-  { icon: fileExplorer, open: true },
+  { icon: finder, open: true },
   { icon: microsoftStore, open: false },
   { icon: windowsTerminal, open: true },
 ];

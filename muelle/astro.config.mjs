@@ -20,6 +20,7 @@ const pageSources = {
   "/": ["src/pages/index.astro", "src/components/sections", "src/components/showcase", "src/data", "../Cargo.toml"],
   "/download": ["src/pages/download.astro", "src/components/showcase/Download.astro", "../Cargo.toml"],
   "/changelog": ["src/pages/changelog.astro", "../CHANGELOG.md"],
+  "/mascots": ["src/pages/mascots.astro", "src/scripts/mascots.ts"],
   "/privacy": ["src/pages/privacy.astro", "src/data/policies.ts"],
   "/code-signing-policy": ["src/pages/code-signing-policy.astro", "src/data/policies.ts"],
 };
@@ -49,7 +50,7 @@ export default defineConfig({
         if (path === "/") {
           item.changefreq = ChangeFreqEnum.WEEKLY;
           item.priority = 1.0;
-        } else if (["/compare", "/features", "/download", "/make-windows-11-look-like-mac"].includes(path)) {
+        } else if (["/compare", "/features", "/mascots", "/download", "/make-windows-11-look-like-mac"].includes(path)) {
           item.changefreq = ChangeFreqEnum.WEEKLY;
           item.priority = 0.9;
         } else if (path === "/changelog") {

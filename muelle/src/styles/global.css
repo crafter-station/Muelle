@@ -108,3 +108,21 @@
     }
   }
 }
+
+/* The frost the app draws on the Dock's glass, from its top left corner. The
+   docks set their own `background`, so this has to weigh more than they do. */
+:root body
+  :is(
+    .dock,
+    .cards-glass,
+    .anatomy-glass,
+    .preview-dock,
+    .flip-dock,
+    .moments-dock,
+    .fv-glass
+  ) {
+  background-image: url("../assets/decorators/frost.webp");
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: auto 95%;
+}
