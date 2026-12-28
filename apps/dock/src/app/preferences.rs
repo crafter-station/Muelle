@@ -386,6 +386,7 @@ impl App {
     /// shows it again when it no longer does.
     /// Creates or removes the menu bar to match the settings.
     pub(super) fn apply_menu_bar_setting(&mut self) {
+        self.apply_island_bar_setting();
         // Never from tests: it writes the real settings of Claude Code.
         if !cfg!(test) {
             crate::claude::sync_settings(self.config.claude_notices());
@@ -441,7 +442,7 @@ impl App {
         self.sync_dock_status_watchers();
         self.sync_usage_monitor();
         self.sync_shelf_listener();
-        if !self.config.menu_bar {
+        if !self.config.menu_bar || self.config.island_bar {
             self.menubar = None;
         } else if self.menubar.is_none() {
             let bar_media = self
@@ -528,6 +529,23 @@ impl App {
         self.apply_edge_settings();
         self.sync_desktop_icons();
         self.sync_weather();
+    }
+
+    /// Starts, updates or stops the island used as an alternative top bar.
+    /// Its own watcher reloads the TOML written here, so settings apply live.
+    fn apply_island_bar_setting(&mut self) {
+        if cfg!(test) || !self.config.island_bar {
+            self.island_bar = None;
+            return;
+        }
+        let Ok(toml) = self.config.island_bar_settings.to_toml() else {
+            eprintln!("muelle: isla como barra superior: no se pudo serializar la configuración");
+            return;
+        };
+        match &mut self.island_bar {
+            Some(bar) => bar.update(&toml),
+            None => self.island_bar = muelle_island::IslandBar::start(&toml),
+        }
     }
 
     /// Copies of the menu bar on the other displays, when chosen; run again

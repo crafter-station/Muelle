@@ -63,6 +63,7 @@ impl Fixture {
         };
         let config = Config::default();
         let app = App {
+            island_bar: None,
             visual,
             owns_visual: false,
             input,

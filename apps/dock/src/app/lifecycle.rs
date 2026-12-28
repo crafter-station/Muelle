@@ -365,6 +365,7 @@ pub fn run() -> Result<()> {
             flights: Vec::new(),
             snapshots: Vec::new(),
             menubar: None,
+            island_bar: None,
             dock_mirrors: Vec::new(),
             desktop_corner: None,
             edge_watch: None,

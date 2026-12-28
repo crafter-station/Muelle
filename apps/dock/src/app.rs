@@ -1049,6 +1049,8 @@ pub(crate) struct App {
     /// What the windows minimized with the genie looked like, oldest first.
     snapshots: Vec<(isize, Snapshot)>,
     menubar: Option<MenuBar>,
+    /// Alternative top bar: the island, mutually exclusive with `menubar`.
+    island_bar: Option<muelle_island::IslandBar>,
     dock_mirrors: Vec<mirrors::DockMirror>,
     /// Bottom-right corner hit target that toggles Show Desktop (issue #211).
     desktop_corner: Option<crate::desktop_corner::DesktopCorner>,
