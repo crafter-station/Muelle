@@ -1925,14 +1925,15 @@ mod tests {
     fn picture_settings_languages() {
         use crate::i18n::{Lang, set};
         for (lang, name) in [
-            (Lang::Ja, "ja"),
+            (Lang::Ar, "ar"),
             (Lang::Hi, "hi"),
             (Lang::De, "de"),
             (Lang::Ru, "ru"),
-            (Lang::ZhCn, "zh"),
+            (Lang::Zh, "zh"),
+            (Lang::ZhTw, "zh-TW"),
             (Lang::Ko, "ko"),
             (Lang::Es, "es"),
-            (Lang::He, "he"),
+            (Lang::Fa, "fa"),
         ] {
             set(lang);
             drawn(

@@ -904,3 +904,18 @@ fn the_dock_quote_is_opt_in_and_takes_no_room_without_phrases() {
     assert_eq!(shown.dock_widgets()[0], Quote);
     assert!(shown.dock_widgets().contains(&Clock));
 }
+
+#[test]
+fn the_two_top_bar_modes_are_never_both_on() {
+    let read = |json: &str| {
+        serde_json::from_str::<Config>(json)
+            .unwrap_or_default()
+            .sanitized()
+    };
+    assert!(read(r#"{"menuBar":true,"islandBar":true}"#).island_bar);
+    assert!(!read(r#"{"menuBar":true,"islandBar":true}"#).menu_bar);
+    assert!(read(r#"{"menuBar":true,"islandBar":false}"#).menu_bar);
+    assert!(!read(r#"{"menuBar":true,"islandBar":false}"#).island_bar);
+    assert!(!read(r#"{"menuBar":false,"islandBar":false}"#).menu_bar);
+    assert!(!read(r#"{"menuBar":false,"islandBar":false}"#).island_bar);
+}

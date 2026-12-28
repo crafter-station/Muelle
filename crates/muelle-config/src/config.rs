@@ -494,6 +494,11 @@ impl Config {
     /// Brings out-of-range values (a hand-edited file) back into range.
     #[must_use]
     pub fn sanitized(mut self) -> Self {
+        // The island and the classic menu bar are two top-bar modes: both may
+        // be off, but never both on.
+        if self.island_bar {
+            self.menu_bar = false;
+        }
         let order = self.tray_order();
         self.menu_bar_tray_order = order.iter().map(u64::to_string).collect();
         self.icon_size = self.icon_size.clamp(ICON_SIZE_RANGE.0, ICON_SIZE_RANGE.1);

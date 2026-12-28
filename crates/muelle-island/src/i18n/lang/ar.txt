@@ -1,0 +1,396 @@
+# Muelle translations: العربية (Arabic) (ar)
++{} background	+{} background
+0 min	0 min
+7 days	7 days
+AI	AI
+AI apps on this PC, a website, or any program	AI apps on this PC, a website, or any program
+Accessibility	Accessibility
+Add a task, e.g. Pay rent friday	Add a task, e.g. Pay rent friday
+Add your own	Add your own
+Airplane mode	Airplane mode
+Allow it in Windows Settings › Privacy & security › Notifications	Allow it in Windows Settings › Privacy & security › Notifications
+Alt+`	Alt+`
+Always show clock in fullscreen	Always show clock in fullscreen
+Anime	Anime
+App	App
+Appearance	Appearance
+Apps show up here once they play something.	Apps show up here once they play something.
+Area	Area
+Assistants	Assistants
+Automatic	تلقائي
+Behaviour	Behaviour
+Black	Black
+Bluetooth	Bluetooth
+Bluetooth devices	Bluetooth devices
+Bluetooth devices disconnecting	Bluetooth devices disconnecting
+Bluetooth is off	Bluetooth is off
+Brightness	Brightness
+Brightness can't be changed on this screen	Brightness can't be changed on this screen
+Built-in screen	Built-in screen
+Calm	Calm
+Cancel	إلغاء
+Caps Lock	Caps Lock
+Cast	Cast
+Changing…	Changing…
+Choose files	Choose files
+City	City
+Clear	مسح
+Clear all	Clear all
+Clear all?	Clear all?
+Clear?	Clear?
+Click	Click
+Click one to show or hide it in the AI tab	Click one to show or hide it in the AI tab
+Click to add	Click to add
+Clipboard	Clipboard
+Clock	Clock
+Clock size	Clock size
+Clock while music plays	Clock while music plays
+Close after leaving	Close after leaving
+Closed corners	Closed corners
+Closed height	Closed height
+Closed width	Closed width
+Color filters	Color filters
+Colours of the island	Colours of the island
+Connect	Connect
+Connected	Connected
+Connected, secured	Connected, secured
+Convert	Convert
+Convert files	Convert files
+Converted	Converted
+Copied, and kept in the Tools tab	Copied, and kept in the Tools tab
+Copy	نسخ
+Copy screenshots	Copy screenshots
+Couldn't keep a copy of your own wallpaper, so nothing was changed	Couldn't keep a copy of your own wallpaper, so nothing was changed
+Couldn't save the picture	Couldn't save the picture
+Couldn't save the picture: {}	Couldn't save the picture: {}
+Ctrl+Print Screen	Ctrl+Print Screen
+Ctrl+Shift+S	Ctrl+Shift+S
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Daily	Daily
+Data & about	Data & about
+Data folder	Data folder
+Date on the island's clock	Date on the island's clock
+Day and month	Day and month
+Delete it?	Delete it?
+Disconnect	Disconnect
+Disconnected	Disconnected
+Drag all	Drag all
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
+Drop files here	Drop files here
+Drop pictures, videos or documents here	Drop pictures, videos or documents here
+Duplicate	Duplicate
+Empty pill	Empty pill
+Energy saver	Energy saver
+Extend	Extend
+Fetched from LRCLIB using only the song title and artist	Fetched from LRCLIB using only the song title and artist
+File shelf	رف الملفات
+Floating	Floating
+Floating shape only	Floating shape only
+Follow mouse	Follow mouse
+Forest	Forest
+From the section you switch "Daily" on for in the Wallpapers tab	From the section you switch "Daily" on for in the Wallpapers tab
+Games and videos get the whole screen	Games and videos get the whole screen
+Gap from top	Gap from top
+General	General
+Get LibreOffice	Get LibreOffice
+Getting today's pictures…	Getting today's pictures…
+Ghibli	Ghibli
+Glass	Glass
+Graphite	Graphite
+Hanging	Hanging
+Hanging joins the top edge like a laptop notch	Hanging joins the top edge like a laptop notch
+Hidden	Hidden
+Hide in fullscreen	Hide in fullscreen
+Hold it down and drag	Hold it down and drag
+Hover	Hover
+How long the pointer rests before it opens	How long the pointer rests before it opens
+How long volume, caps lock… popups stay	How long volume, caps lock… popups stay
+How quickly the island opens and closes	How quickly the island opens and closes
+How thick the line is over maximised windows	How thick the line is over maximised windows
+In {} days	In {} days
+Into Word it needs Office or LibreOffice	Into Word it needs Office or LibreOffice
+Into another format	Into another format
+Island in the music's colour	Island in the music's colour
+It couldn't be saved	It couldn't be saved
+It is in the AI tab already.	It is in the AI tab already.
+It stays on your PC. Off in Settings, Tabs.	It stays on your PC. Off in Settings, Tabs.
+Keep on the shelf	Keep on the shelf
+Keep pill	Keep pill
+Keep room for the island	Keep room for the island
+Keeps the clock pill visible even when a fullscreen app is open	Keeps the clock pill visible even when a fullscreen app is open
+Kept in the Tools tab	Kept in the Tools tab
+Language	Language
+Last: {}	Last: {}
+Last: {} · {}	Last: {} · {}
+LibreOffice couldn't convert that file	LibreOffice couldn't convert that file
+LibreOffice isn't there any more	LibreOffice isn't there any more
+LibreOffice took too long	LibreOffice took too long
+Light	Light
+Live captions	Live captions
+Loading controls…	Loading controls…
+Looking for apps on this PC…	Looking for apps on this PC…
+Looking…	Looking…
+Looking… Windows may ask for your location first	Looking… Windows may ask for your location first
+Lower shows more of what is behind the island and the dock	Lower shows more of what is behind the island and the dock
+Lyrics and colours while something plays	Lyrics and colours while something plays
+Lyrics on closed island	Lyrics on closed island
+Magnifier	Magnifier
+Main screen	الشاشة الرئيسية
+Make it…	Make it…
+Make them… (one PDF for all)	Make them… (one PDF for all)
+Maximised and snapped windows stop below it	Maximised and snapped windows stop below it
+Microphone	Microphone
+Microphone mute	Microphone mute
+Minimal	Minimal
+Mirror Windows notifications in the island	Mirror Windows notifications in the island
+Mobile hotspot	Mobile hotspot
+Mobile hotspot isn't available on this connection	Mobile hotspot isn't available on this connection
+Mono	Mono
+Mono audio	Mono audio
+More Bluetooth settings	More Bluetooth settings
+More Wi-Fi settings	More Wi-Fi settings
+More accessibility settings	More accessibility settings
+More display settings	More display settings
+More files	More files
+Move	Move
+Muelle Settings	Muelle Settings
+Music	Music
+Muted	Muted
+Muted apps	Muted apps
+Narrator	Narrator
+Nature	Nature
+Nearby sharing	Nearby sharing
+Needs Office or LibreOffice (free)	Needs Office or LibreOffice (free)
+Needs a password: opening Windows' Wi-Fi list	Needs a password: opening Windows' Wi-Fi list
+New note	New note
+New notifications drop down from the island	New notifications drop down from the island
+New notifications from your apps show up here	New notifications from your apps show up here
+New wallpaper every day	New wallpaper every day
+Next to the original, which is unchanged	Next to the original, which is unchanged
+Night light	Night light
+Night light can't be changed on this Windows build	Night light can't be changed on this Windows build
+No AI apps found on this PC.	No AI apps found on this PC.
+No Wi-Fi adapter	No Wi-Fi adapter
+No app is playing sound	No app is playing sound
+No lyrics for this track	No lyrics for this track
+No more fit	No more fit
+No networks found	No networks found
+No output device	No output device
+No paired devices	No paired devices
+No screenshot	No screenshot
+No sound device	No sound device
+No wireless displays found	No wireless displays found
+None. Use the bell-off button on a notification to mute its app.	None. Use the bell-off button on a notification to mute its app.
+Not adjustable on this screen	Not adjustable on this screen
+Not all converted	Not all converted
+Not available	Not available
+Not converted	Not converted
+Not converted: {}	Not converted: {}
+Not converted: {} and {} more	Not converted: {} and {} more
+Not saved. Muelle can't write to its folder: {}	Not saved. Muelle can't write to its folder: {}
+Not saved. There is a mistake in config.toml.	Not saved. There is a mistake in config.toml.
+Not supported on this Windows build	Not supported on this Windows build
+Not there now	Not there now
+Notes	Notes
+Nothing came out of that file	Nothing came out of that file
+Nothing counted here yet	Nothing counted here yet
+Nothing playing	Nothing playing
+Nothing to do	Nothing to do
+Notification access is off	Notification access is off
+Notifications	Notifications
+Notifications need your permission	Notifications need your permission
+Notifications: not set up yet: see the Notifications tab	Notifications: not set up yet: see the Notifications tab
+Notifications: set up	Notifications: set up
+Ocean	Ocean
+Of the words in the island, the dock and Settings	Of the words in the island, the dock and Settings
+Off	Off
+Off: nothing is counted. It never leaves your PC.	Off: nothing is counted. It never leaves your PC.
+Office couldn't be started	Office couldn't be started
+Office couldn't convert that file	Office couldn't convert that file
+Office took too long	Office took too long
+On	On
+On the closed island, between the cover and the bars	On the closed island, between the cover and the bars
+Only icons on the buttons	Only icons on the buttons
+Opacity	Opacity
+Open Muelle when you sign in	Open Muelle when you sign in
+Open after hovering	Open after hovering
+Open config file	Open config file
+Open corners	Open corners
+Open data folder	Open data folder
+Open height	Open height
+Open island	Open island
+Open island key	Open island key
+Open network	Open network
+Open width	Open width
+Opens or closes the island from any app	Opens or closes the island from any app
+Or copy a website's link or a program's path, then press Paste link.	Or copy a website's link or a program's path, then press Paste link.
+Other screen	Other screen
+Over maximised windows	Over maximised windows
+PC screen only	PC screen only
+Paired	Paired
+Paste link	Paste link
+Pause notch	Pause notch
+Paused	Paused
+Photos	Photos
+Pick an area or a window, from any app	Pick an area or a window, from any app
+Player doesn't report progress	Player doesn't report progress
+Player to follow	Player to follow
+Point at the closed island, or click it	Point at the closed island, or click it
+Pop up when Windows' banners are off	Pop up when Windows' banners are off
+Popup time	Popup time
+Popups	Popups
+Project	Project
+Quick Controls	Quick Controls
+Quit	Quit
+Ready to paste; each one is saved in your Screenshots folder too	Ready to paste; each one is saved in your Screenshots folder too
+Reminder	Reminder
+Restart	Restart
+Rose	Rose
+Same as Windows	Same as Windows
+Saved as {}	Saved as {}
+Saved just now	Saved just now
+Saved {} ago	Saved {} ago
+Screen	Screen
+Screen time	Screen time
+Screen {}	Screen {}
+Screenshot	Screenshot
+Screenshot key	Screenshot key
+Screenshot taken	Screenshot taken
+Second screen only	Second screen only
+Secured	Secured
+Settings	Settings
+Settings error	Settings error
+Shape	Shape
+Show it	عرض
+Show notch	Show notch
+Show notifications	Show notifications
+Show the current line on the closed island while playing	Show the current line on the closed island while playing
+Show tray icon	Show tray icon
+Shown beside the time; Windows means your short date	Shown beside the time; Windows means your short date
+Shrink to a thin line so it never covers tabs	Shrink to a thin line so it never covers tabs
+Solid when closed	Solid when closed
+Song title on the closed island	Song title on the closed island
+Sound output	Sound output
+Space	Space
+Speakers	Speakers
+Start with Windows	Start with Windows
+Startup and where the island shows	Startup and where the island shows
+Sticky keys	Sticky keys
+Sticky keys aren't available	Sticky keys aren't available
+Stopped; the rest wasn't converted	Stopped; the rest wasn't converted
+Sunset	Sunset
+Synced lyrics	Synced lyrics
+Tabs	Tabs
+Tasks	Tasks
+Text	النص
+That PDF can't be read	That PDF can't be read
+That device can only be connected from Windows' Bluetooth settings	That device can only be connected from Windows' Bluetooth settings
+That file can't be read	That file can't be read
+That file has a password	That file has a password
+That file has no name	That file has no name
+That folder can't be written to	That folder can't be written to
+That kind of file can't be converted	That kind of file can't be converted
+That picture couldn't be written	That picture couldn't be written
+The AI tab is full: hide one to add another.	The AI tab is full: hide one to add another.
+The clipboard has no link or program path.	The clipboard has no link or program path.
+The closed island stays a thin line; hover it to see the music	The closed island stays a thin line; hover it to see the music
+The last ones show here	The last ones show here
+The one playing	The one playing
+The picture service didn't answer	The picture service didn't answer
+The shelf is full	The shelf is full
+Theme	Theme
+Theme, shape and size of the island	Theme, shape and size of the island
+Themes without an accent of their own use it, and follow when it changes	Themes without an accent of their own use it, and follow when it changes
+Then go to another folder or app and drag them out again	Then go to another folder or app and drag them out again
+There is no room for the pictures	There is no room for the pictures
+There is no room to work in	There is no room to work in
+There is no wallpaper of your own to go back to	There is no wallpaper of your own to go back to
+These never pop up	These never pop up
+Thin line	Thin line
+Thin line thickness	Thin line thickness
+Thin line while music plays	Thin line while music plays
+This file can't be made into that format	This file can't be made into that format
+This file couldn't be converted	This file couldn't be converted
+This needs Microsoft Office or LibreOffice	This needs Microsoft Office or LibreOffice
+To drag out again anywhere	To drag out again anywhere
+To {}  ·  {}%	To {}  ·  {}%
+Today	Today
+Today's	Today's
+Todo	Todo
+Tomorrow	Tomorrow
+Tools	Tools
+Troubleshoot	Troubleshoot
+Try again	المحاولة مجددًا
+Turn off an app's banners in Windows to see it only here	Turn off an app's banners in Windows to see it only here
+Turn on location for desktop apps to see networks	Turn on location for desktop apps to see networks
+Turn on the color filter shortcut in Settings once	Turn on the color filter shortcut in Settings once
+Under the record: the apps' icons, without their names	Under the record: the apps' icons, without their names
+Unknown title	Unknown title
+Violet	Violet
+Voice access	Voice access
+Volume	Volume
+Volume per app	Volume per app
+Wait for this one first	Wait for this one first
+Wallpaper	Wallpaper
+Wallpapers	Wallpapers
+Website	Website
+Weekday	Weekday
+What drops down from the island	What drops down from the island
+What the closed island shows	What the closed island shows
+Whatever you start shows up here	Whatever you start shows up here
+When a network connects or disconnects	When a network connects or disconnects
+When nothing is playing	When nothing is playing
+When several apps have music, the island shows this one	When several apps have music, the island shows this one
+Where things are kept, and the version	Where things are kept, and the version
+Which assistants the AI tab shows	Which assistants the AI tab shows
+Which monitor shows the island	Which monitor shows the island
+Which tabs the open island has, and their keys	Which tabs the open island has, and their keys
+While something plays	While something plays
+Wi-Fi	Wi-Fi
+Wi-Fi is off	Wi-Fi is off
+Wider while music plays, with the title and artist beside the cover	Wider while music plays, with the title and artist beside the cover
+Windows	Windows
+Windows accent colour	Windows accent colour
+Windows behind don't show through; music colours still do	Windows behind don't show through; music colours still do
+Windows can't read that picture	Windows can't read that picture
+Windows couldn't join {}	Windows couldn't join {}
+Windows couldn't list Wi-Fi networks	Windows couldn't list Wi-Fi networks
+Windows couldn't switch the display mode	Windows couldn't switch the display mode
+Windows didn't allow it just now	Windows didn't allow it just now
+Windows didn't change the mobile hotspot	Windows didn't change the mobile hotspot
+Windows didn't take the picture	Windows didn't take the picture
+Windows didn't turn {} on	Windows didn't turn {} on
+Windows has no support for this file's format	Windows has no support for this file's format
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
+Windows kept {} on	Windows kept {} on
+Windows notifications in the island	Windows notifications in the island
+Windows refused the change ({})	Windows refused the change ({})
+Windows' picture support is missing	Windows' picture support is missing
+Without it, right-click the island for Settings and Quit	Without it, right-click the island for Settings and Quit
+Working on it…	Working on it…
+Write something down…	Write something down…
+Yesterday	Yesterday
+You're all caught up	You're all caught up
+Yours	Yours
+now	now
+under 1 min	under 1 min
+{} PDFs	{} PDFs
+{} a day	{} a day
+{} days ago	{} days ago
+{} documents	{} documents
+{} done	{} done
+{} files saved	{} files saved
+{} h	{} h
+{} h {} min	{} h {} min
+{} is out of range	{} is out of range
+{} is taken by another app. Pick other keys in Settings.	{} is taken by another app. Pick other keys in Settings.
+{} min	{} min
+{} on the shelf	{} on the shelf
+{} pictures	{} pictures
+{} presentations	{} presentations
+{} sound files	{} sound files
+{} spreadsheets	{} spreadsheets
+{} videos	{} videos
+{}d	{}d
+{}h	{}h
+{}m	{}m

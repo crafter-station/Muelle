@@ -9,6 +9,7 @@
 
 mod desktop_date;
 mod diagnostics;
+mod island_ai;
 mod mascot_gallery;
 mod mascot_maker;
 mod mascot_reference;
@@ -558,6 +559,13 @@ fn main() {
             open_release_notes,
             open_repository,
             open_island_data,
+            island_ai::open_island_config,
+            island_ai::island_ai_state,
+            island_ai::island_ai_toggle,
+            island_ai::island_ai_remove,
+            island_ai::island_ai_add,
+            island_ai::island_ai_paste_link,
+            island_ai::island_music_players,
             diagnostics::diagnostics,
             diagnostics::import_settings,
             weather::locate_weather,

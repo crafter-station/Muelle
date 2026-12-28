@@ -1,23 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Card, Row, Toggle, Slider, Select, Segmented, FeatureTiles, FeatureTile } from "./controls";
 import { SettingIcon } from "./visuals";
 import { type Config, type IslandBarSettings as IslandSettings } from "./config";
+import { type Texts } from "./i18n";
 
 const ISLAND_PANELS = [
     "music", "ai", "todo", "notes", "wallpapers", "tools", "shelf", "screentime", "notifications", "controls",
 ] as const;
-import { type Texts } from "./i18n";
 
 type Update = (patch: Partial<Config>) => void;
 
 const THEMES = [
     "wallpaper", "glass", "mono", "black", "graphite", "light",
     "ocean", "forest", "sunset", "rose", "violet",
-] as const;
-
-const ISLAND_LANGUAGES = [
-    "system", "en", "pt-BR", "zh-CN", "es", "fr", "de", "hi", "ja", "ko", "ru", "vi", "tr", "he",
 ] as const;
 
 const PANEL_LABEL: Record<string, keyof Texts> = {
@@ -33,24 +29,42 @@ const PANEL_LABEL: Record<string, keyof Texts> = {
     controls: "islandBarPanelsControls",
 };
 
-const WALLPAPER_SOURCES = [
-    "calm", "anime", "ghibli", "nature", "space", "city", "minimal", "today", "photos",
-] as const;
+interface Assistant {
+    id: string;
+    name: string;
+    shown: boolean;
+    own: boolean;
+    index: number | null;
+    kind: string;
+}
+
+interface OwnApp {
+    name: string;
+    target: string;
+}
+
+interface AiState {
+    assistants: Assistant[];
+    found: OwnApp[];
+    loading: boolean;
+    hasRoom: boolean;
+}
+
+interface Player {
+    id: string;
+    name: string;
+}
 
 /** All settings of the island used as an alternative top bar, in Muelle's style. */
 export function IslandBarSettingsView({
     config,
     texts,
     update,
-    autostart,
-    changeAutostart,
 }: {
     config: Config;
     texts: Texts;
     update: Update;
     wallpaper?: string | null;
-    autostart: boolean;
-    changeAutostart: (enabled: boolean) => void;
 }) {
     const s = config.islandBarSettings;
     const patch = (change: Partial<IslandSettings>) =>
@@ -59,8 +73,30 @@ export function IslandBarSettingsView({
         patch({ [name]: { ...(s[name] as object), ...change } } as Partial<IslandSettings>);
     const icon = (name: Parameters<typeof SettingIcon>[0]["name"]) => <SettingIcon name={name} />;
 
-    const [aiName, setAiName] = useState("");
-    const [aiTarget, setAiTarget] = useState("");
+    const [ai, setAi] = useState<AiState | null>(null);
+    const [aiError, setAiError] = useState("");
+    const [players, setPlayers] = useState<Player[]>([]);
+
+    useEffect(() => {
+        let live = true;
+        void invoke<AiState>("island_ai_state").then((next) => {
+            if (live) setAi(next ?? null);
+        }).catch(() => { });
+        void invoke<Player[]>("island_music_players").then((next) => {
+            if (live) setPlayers(next ?? []);
+        }).catch(() => { });
+        return () => { live = false; };
+    }, []);
+
+    const runAi = async (call: Promise<AiState>) => {
+        try {
+            const next = await call;
+            setAi(next ?? null);
+            setAiError("");
+        } catch (error) {
+            setAiError(String(error).replace(/^Error:\s*"?|"?$/g, ""));
+        }
+    };
 
     const toggle = (
         label: string,
@@ -91,102 +127,56 @@ export function IslandBarSettingsView({
         patch({ panels: next, panels_version: 2 });
     };
 
+    const own = ai?.assistants.filter((a) => a.own) ?? [];
+    const builtIn = ai?.assistants.filter((a) => !a.own) ?? [];
+
     return (
         <>
             <Card title={texts.islandBarCardGeneral}>
-                {toggle(texts.islandBarStartWithWindows, texts.islandBarStartWithWindowsHint, autostart, changeAutostart, "windows")}
-                {toggle(texts.islandBarShowTrayIcon, texts.islandBarShowTrayIconHint, s.general.show_tray_icon,
-                    (v) => section("general", { show_tray_icon: v }), "menu")}
                 <Row label={texts.islandBarFollow} hint={texts.islandBarFollowHint} icon={icon("size")}>
                     <Select
                         label={texts.islandBarFollow}
-                        value={s.general.follow}
+                        value={s.general.follow === "fixed" ? "follow" : s.general.follow}
                         options={[
                             { value: "follow", label: texts.islandBarFollowFollow },
                             { value: "primary", label: texts.islandBarFollowPrimary },
                             { value: "other", label: texts.islandBarFollowOther },
-                            { value: "fixed", label: texts.islandBarFollowFixed },
                         ]}
                         onChange={(v) => section("general", { follow: v })}
                     />
                 </Row>
-                {s.general.follow === "fixed" ? (
-                    <Row label={texts.islandBarFixedMonitor} hint={texts.islandBarFixedMonitorHint} icon={icon("windows")}>
-                        <Select<string>
-                            label={texts.islandBarFixedMonitor}
-                            value={s.general.fixed_monitor ?? ""}
-                            options={[
-                                { value: "", label: texts.islandBarFollowNone },
-                                ...Array.from(new Set([s.general.fixed_monitor, "1", "2"].filter((v): v is string => !!v))).map(
-                                    (id) => ({ value: id, label: id }),
-                                ),
-                            ]}
-                            onChange={(v) => section("general", { fixed_monitor: v === "" ? null : v })}
-                        />
-                    </Row>
-                ) : null}
-                <Row label={texts.islandBarLanguage} hint={texts.islandBarLanguageHint} icon={icon("language")}>
-                    <Select
-                        label={texts.islandBarLanguage}
-                        value={s.general.language}
-                        options={ISLAND_LANGUAGES.map((v) => ({
-                            value: v,
-                            label: v === "system" ? texts.languageAuto : v,
-                        }))}
-                        onChange={(v) => section("general", { language: v })}
-                    />
-                </Row>
-                {toggle(texts.islandBarWindowsAccent, texts.islandBarWindowsAccentHint, s.general.windows_accent,
-                    (v) => section("general", { windows_accent: v }), "tint")}
-            </Card>
-
-            <Card title={texts.islandBarCardAppearance}>
-                <Row label={texts.islandBarTheme} hint={texts.islandBarThemeHint} icon={icon("tint")}>
-                    <Select
-                        label={texts.islandBarTheme}
-                        value={s.theme}
-                        options={THEMES.map((v) => ({
-                            value: v,
-                            label: (texts[`islandBarTheme${v[0].toUpperCase()}${v.slice(1)}` as keyof Texts] ?? v) as string,
-                        }))}
-                        onChange={(v) => patch({ theme: v })}
-                    />
-                </Row>
-                <Row label={texts.islandBarShape} hint={texts.islandBarShapeHint} icon={icon("size")}>
+                {toggle(texts.islandBarHideInFullscreen, texts.islandBarHideInFullscreenHint, s.island.hide_in_fullscreen,
+                    (v) => section("island", { hide_in_fullscreen: v }), "hide")}
+                {toggle(texts.islandBarFullscreenClock, texts.islandBarFullscreenClockHint, s.island.fullscreen_clock,
+                    (v) => section("island", { fullscreen_clock: v }), "indicators")}
+                <Row label={texts.islandBarDodge} hint={texts.islandBarDodgeHint} icon={icon("hide")}>
                     <Segmented
-                        label={texts.islandBarShape}
-                        value={s.island.shape}
+                        label={texts.islandBarDodge}
+                        value={s.island.dodge}
                         options={[
-                            { value: "hanging", label: texts.islandBarShapeNotch },
-                            { value: "floating", label: texts.islandBarShapeBubble },
+                            { value: "slim", label: texts.islandBarDodgeSlim },
+                            { value: "off", label: texts.islandBarDodgeOff },
                         ]}
-                        onChange={(v) => section("island", { shape: v })}
+                        onChange={(v) => section("island", { dodge: v })}
                     />
                 </Row>
-                {toggle(texts.islandBarSolid, texts.islandBarSolidHint, s.island.solid,
-                    (v) => section("island", { solid: v }), "indicators")}
-                <Row label={texts.islandBarOpacity} hint={texts.islandBarOpacityHint} icon={icon("tint")}>
-                    <Toggle label={texts.islandBarThemeDefault} checked={s.island.opacity === null}
-                        onChange={(useDefault) => section("island", { opacity: useDefault ? null : 80 })} />
+                {toggle(texts.islandBarReserve, texts.islandBarReserveHint, s.island.reserve,
+                    (v) => section("island", { reserve: v }), "hide")}
+                {slider(texts.islandBarSlimH, texts.islandBarSlimHHint, Math.min(12, Math.max(2, s.island.slim_h)), 2, 12, "px",
+                    (v) => section("island", { slim_h: v }))}
+                <Row label={texts.islandBarIdle} hint={texts.islandBarIdleHint} icon={icon("indicators")}>
+                    <Segmented
+                        label={texts.islandBarIdle}
+                        value={s.island.idle}
+                        options={[
+                            { value: "clock", label: texts.islandBarIdleClock },
+                            { value: "line", label: texts.islandBarIdleLine },
+                            { value: "pill", label: texts.islandBarIdlePill },
+                            { value: "hidden", label: texts.islandBarIdleHidden },
+                        ]}
+                        onChange={(v) => section("island", { idle: v })}
+                    />
                 </Row>
-                {s.island.opacity !== null ? slider(texts.islandBarOpacity, texts.islandBarOpacityHint,
-                    s.island.opacity, 20, 100, "%", (v) => section("island", { opacity: v })) : null}
-                {slider(texts.islandBarCollapsedW, texts.islandBarCollapsedWHint, s.island.collapsed_w, 120, 400, "px",
-                    (v) => section("island", { collapsed_w: v }))}
-                {slider(texts.islandBarCollapsedH, texts.islandBarCollapsedHHint, s.island.collapsed_h, 24, 60, "px",
-                    (v) => section("island", { collapsed_h: v }))}
-                {slider(texts.islandBarExpandedW, texts.islandBarExpandedWHint, s.island.expanded_w, 320, 900, "px",
-                    (v) => section("island", { expanded_w: v }))}
-                {slider(texts.islandBarExpandedH, texts.islandBarExpandedHHint, s.island.expanded_h, 180, 600, "px",
-                    (v) => section("island", { expanded_h: v }))}
-                {slider(texts.islandBarRadiusCollapsed, texts.islandBarRadiusCollapsedHint, s.island.radius_collapsed, 0, 40, "px",
-                    (v) => section("island", { radius_collapsed: v }))}
-                {slider(texts.islandBarRadiusExpanded, texts.islandBarRadiusExpandedHint, s.island.radius_expanded, 0, 60, "px",
-                    (v) => section("island", { radius_expanded: v }))}
-                {slider(texts.islandBarTopOffset, texts.islandBarTopOffsetHint, s.island.top_offset, 0, 40, "px",
-                    (v) => section("island", { top_offset: v }))}
-                {slider(texts.islandBarClockSize, texts.islandBarClockSizeHint, s.island.clock_size, 100, 150, "%",
-                    (v) => section("island", { clock_size: v }))}
                 <Row label={texts.islandBarClockDate} hint={texts.islandBarClockDateHint} icon={icon("menu")}>
                     <Select
                         label={texts.islandBarClockDate}
@@ -205,8 +195,57 @@ export function IslandBarSettingsView({
                     (v) => section("island", { music_line: v }), "music")}
                 {toggle(texts.islandBarMusicTitle, texts.islandBarMusicTitleHint, s.island.music_title,
                     (v) => section("island", { music_title: v }), "music")}
-                {toggle(texts.islandBarReserve, texts.islandBarReserveHint, s.island.reserve,
-                    (v) => section("island", { reserve: v }), "hide")}
+            </Card>
+
+            <Card title={texts.islandBarCardAppearance}>
+                <Row label={texts.islandBarTheme} hint={texts.islandBarThemeHint} icon={icon("tint")}>
+                    <Select
+                        label={texts.islandBarTheme}
+                        value={s.theme}
+                        options={THEMES.map((v) => ({
+                            value: v,
+                            label: (texts[`islandBarTheme${v[0].toUpperCase()}${v.slice(1)}` as keyof Texts] ?? v) as string,
+                        }))}
+                        onChange={(v) => patch({ theme: v })}
+                    />
+                </Row>
+                {toggle(texts.islandBarWindowsAccent, texts.islandBarWindowsAccentHint, s.general.windows_accent,
+                    (v) => section("general", { windows_accent: v }), "tint")}
+                <Row label={texts.islandBarOpacity} hint={texts.islandBarOpacityHint} icon={icon("tint")}>
+                    <Toggle label={texts.islandBarThemeDefault} checked={s.island.opacity === null}
+                        onChange={(useDefault) => section("island", { opacity: useDefault ? null : 80 })} />
+                </Row>
+                {s.island.opacity !== null ? slider(texts.islandBarOpacity, texts.islandBarOpacityHint,
+                    s.island.opacity, 20, 100, "%", (v) => section("island", { opacity: v })) : null}
+                {toggle(texts.islandBarSolid, texts.islandBarSolidHint, s.island.solid,
+                    (v) => section("island", { solid: v }), "indicators")}
+                <Row label={texts.islandBarShape} hint={texts.islandBarShapeHint} icon={icon("size")}>
+                    <Segmented
+                        label={texts.islandBarShape}
+                        value={s.island.shape}
+                        options={[
+                            { value: "hanging", label: texts.islandBarShapeNotch },
+                            { value: "floating", label: texts.islandBarShapeBubble },
+                        ]}
+                        onChange={(v) => section("island", { shape: v })}
+                    />
+                </Row>
+                {slider(texts.islandBarCollapsedW, texts.islandBarCollapsedWHint, s.island.collapsed_w, 140, 320, "px",
+                    (v) => section("island", { collapsed_w: v }))}
+                {slider(texts.islandBarCollapsedH, texts.islandBarCollapsedHHint, s.island.collapsed_h, 26, 44, "px",
+                    (v) => section("island", { collapsed_h: v }))}
+                {slider(texts.islandBarClockSize, texts.islandBarClockSizeHint, s.island.clock_size, 100, 150, "%",
+                    (v) => section("island", { clock_size: v }))}
+                {slider(texts.islandBarExpandedW, texts.islandBarExpandedWHint, s.island.expanded_w, 520, 800, "px",
+                    (v) => section("island", { expanded_w: v }))}
+                {slider(texts.islandBarExpandedH, texts.islandBarExpandedHHint, s.island.expanded_h, 200, 400, "px",
+                    (v) => section("island", { expanded_h: v }))}
+                {slider(texts.islandBarRadiusCollapsed, texts.islandBarRadiusCollapsedHint, s.island.radius_collapsed, 4, 22, "px",
+                    (v) => section("island", { radius_collapsed: v }))}
+                {slider(texts.islandBarRadiusExpanded, texts.islandBarRadiusExpandedHint, s.island.radius_expanded, 12, 40, "px",
+                    (v) => section("island", { radius_expanded: v }))}
+                {slider(texts.islandBarTopOffset, texts.islandBarTopOffsetHint, s.island.top_offset, 0, 24, "px",
+                    (v) => section("island", { top_offset: v }))}
             </Card>
 
             <Card title={texts.islandBarCardBehaviour}>
@@ -226,9 +265,9 @@ export function IslandBarSettingsView({
                         label={texts.islandBarKey}
                         value={s.island.key}
                         options={[
-                            { value: "off", label: texts.islandBarKeyOff },
                             { value: "alt+`", label: texts.islandBarKeyAlt },
                             { value: "ctrl+shift+space", label: texts.islandBarKeyCtrlShiftSpace },
+                            { value: "off", label: texts.islandBarKeyOff },
                         ]}
                         onChange={(v) => section("island", { key: v })}
                     />
@@ -236,39 +275,7 @@ export function IslandBarSettingsView({
                 {slider(texts.islandBarHoverDelay, texts.islandBarHoverDelayHint,
                     s.island.hover_delay_ms, 0, 1000, "ms", (v) => section("island", { hover_delay_ms: v }))}
                 {slider(texts.islandBarCollapseDelay, texts.islandBarCollapseDelayHint,
-                    s.island.collapse_delay_ms, 100, 2000, "ms", (v) => section("island", { collapse_delay_ms: v }))}
-                {toggle(texts.islandBarHideInFullscreen, texts.islandBarHideInFullscreenHint, s.island.hide_in_fullscreen,
-                    (v) => section("island", { hide_in_fullscreen: v }), "hide")}
-                {toggle(texts.islandBarFullscreenClock, texts.islandBarFullscreenClockHint, s.island.fullscreen_clock,
-                    (v) => section("island", { fullscreen_clock: v }), "indicators")}
-                <Row label={texts.islandBarDodge} hint={texts.islandBarDodgeHint} icon={icon("hide")}>
-                    <Segmented
-                        label={texts.islandBarDodge}
-                        value={s.island.dodge}
-                        options={[
-                            { value: "slim", label: texts.islandBarDodgeSlim },
-                            { value: "off", label: texts.islandBarDodgeOff },
-                        ]}
-                        onChange={(v) => section("island", { dodge: v })}
-                    />
-                </Row>
-                <Row label={texts.islandBarIdle} hint={texts.islandBarIdleHint} icon={icon("indicators")}>
-                    <Segmented
-                        label={texts.islandBarIdle}
-                        value={s.island.idle}
-                        options={[
-                            { value: "clock", label: texts.islandBarIdleClock },
-                            { value: "line", label: texts.islandBarIdleLine },
-                            { value: "pill", label: texts.islandBarIdlePill },
-                            { value: "hidden", label: texts.islandBarIdleHidden },
-                        ]}
-                        onChange={(v) => section("island", { idle: v })}
-                    />
-                </Row>
-                {slider(texts.islandBarSlimW, texts.islandBarSlimWHint, s.island.slim_w, 40, 300, "px",
-                    (v) => section("island", { slim_w: v }))}
-                {slider(texts.islandBarSlimH, texts.islandBarSlimHHint, s.island.slim_h, 2, 20, "px",
-                    (v) => section("island", { slim_h: v }))}
+                    s.island.collapse_delay_ms, 100, 1500, "ms", (v) => section("island", { collapse_delay_ms: v }))}
             </Card>
 
             <Card title={texts.islandBarCardPopups}>
@@ -284,12 +291,12 @@ export function IslandBarSettingsView({
                     (v) => section("popups", { bluetooth: v }), "indicators")}
                 {toggle(texts.islandBarPopupsBluetoothGone, texts.islandBarPopupsBluetoothGoneHint, s.popups.bluetooth_gone,
                     (v) => section("popups", { bluetooth_gone: v }), "indicators")}
-                {toggle(texts.islandBarPopupsNotifications, texts.islandBarPopupsNotificationsHint, s.popups.notifications,
-                    (v) => section("popups", { notifications: v }), "info")}
                 {toggle(texts.islandBarPopupsWifi, texts.islandBarPopupsWifiHint, s.popups.wifi,
                     (v) => section("popups", { wifi: v }), "indicators")}
+                {toggle(texts.islandBarPopupsNotifications, texts.islandBarPopupsNotificationsHint, s.popups.notifications,
+                    (v) => section("popups", { notifications: v }), "info")}
                 {slider(texts.islandBarPopupsDurationMs, texts.islandBarPopupsDurationMsHint, s.popups.duration_ms,
-                    400, 5000, "ms", (v) => section("popups", { duration_ms: v }))}
+                    800, 5000, "ms", (v) => section("popups", { duration_ms: v }))}
             </Card>
 
             <Card title={texts.islandBarCardTabs}>
@@ -305,19 +312,6 @@ export function IslandBarSettingsView({
                         />
                     ))}
                 </FeatureTiles>
-                <Row label={texts.islandBarWallpapersFrom} hint={texts.islandBarWallpapersFromHint} icon={icon("folder")}>
-                    <Select
-                        label={texts.islandBarWallpapersFrom}
-                        value={s.wallpapers.from}
-                        options={WALLPAPER_SOURCES.map((v) => ({
-                            value: v,
-                            label: (texts[`islandBarWallpapers${v[0].toUpperCase()}${v.slice(1)}` as keyof Texts] ?? v) as string,
-                        }))}
-                        onChange={(v) => section("wallpapers", { from: v })}
-                    />
-                </Row>
-                {toggle(texts.islandBarWallpapersDaily, texts.islandBarWallpapersDailyHint, s.wallpapers.daily,
-                    (v) => section("wallpapers", { daily: v }), "shimmer")}
                 <Row label={texts.islandBarScreenshotsKey} hint={texts.islandBarScreenshotsKeyHint} icon={icon("click")}>
                     <Select
                         label={texts.islandBarScreenshotsKey}
@@ -332,49 +326,53 @@ export function IslandBarSettingsView({
                 </Row>
                 {toggle(texts.islandBarScreenshotsCopy, texts.islandBarScreenshotsCopyHint, s.screenshots.copy,
                     (v) => section("screenshots", { copy: v }), "clipboard")}
+                {toggle(texts.islandBarWallpapersDaily, texts.islandBarWallpapersDailyHint, s.wallpapers.daily,
+                    (v) => section("wallpapers", { daily: v }), "shimmer")}
             </Card>
 
             <Card title={texts.islandBarCardAi}>
-                <Row label={texts.islandBarAiOrder} hint={texts.islandBarAiOrderHint} icon={icon("ai")} stacked>
-                    <input
-                        className="text-input"
-                        aria-label={texts.islandBarAiOrder}
-                        value={s.ai.order.join(", ")}
-                        onChange={(e) => section("ai", { order: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
-                    />
+                <Row label={texts.islandBarAssistants} hint={texts.islandBarAssistantsHint} icon={icon("ai")} stacked>
+                    <div className="island-chips">
+                        {builtIn.map((a) => (
+                            <button key={a.id} type="button" className="push island-chip" aria-pressed={a.shown}
+                                title={texts.islandBarAssistantsHint}
+                                onClick={() => void runAi(invoke<AiState>("island_ai_toggle", { id: a.id, show: !a.shown }))}>
+                                {a.name}
+                            </button>
+                        ))}
+                        {own.map((a) => (
+                            <span key={`${a.name}-${a.index}`} className="push island-chip island-chip-own">
+                                <span className="island-chip-name">{a.name}</span>
+                                {a.kind ? <span className="island-chip-kind">{a.kind}</span> : null}
+                                <button type="button" className="island-chip-cross" title={texts.searchRemove}
+                                    aria-label={`${texts.searchRemove} ${a.name}`}
+                                    onClick={() => void runAi(invoke<AiState>("island_ai_remove", { index: a.index }))}>
+                                    ×
+                                </button>
+                            </span>
+                        ))}
+                    </div>
                 </Row>
-                <Row label={texts.islandBarAiHidden} hint={texts.islandBarAiHiddenHint} icon={icon("hide")} stacked>
-                    <input
-                        className="text-input"
-                        aria-label={texts.islandBarAiHidden}
-                        value={s.ai.hidden.join(", ")}
-                        onChange={(e) => section("ai", { hidden: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
-                    />
-                </Row>
-                {s.ai.apps.map((app, i) => (
-                    <Row key={`${app.name}-${i}`} label={app.name} hint={app.target} icon={icon("ai")}>
-                        <button type="button" className="push" onClick={() =>
-                            section("ai", { apps: s.ai.apps.filter((_, j) => j !== i) })}>
-                            {texts.searchRemove}
+                <Row label={texts.islandBarAddYourOwn} hint={texts.islandBarAddYourOwnHint} icon={icon("ai")} stacked>
+                    <div className="island-chips">
+                        {ai && !ai.hasRoom ? <p className="island-note">{texts.islandBarAiTabFull}</p> : null}
+                        {ai && ai.hasRoom && ai.loading ? <p className="island-note">{texts.islandBarLookingForApps}</p> : null}
+                        {ai && ai.hasRoom && !ai.loading && ai.found.length === 0 ? <p className="island-note">{texts.islandBarNoAiAppsFound}</p> : null}
+                        {ai?.found.map((app) => (
+                            <button key={app.target} type="button" className="push island-chip"
+                                title={texts.islandBarClickToAdd}
+                                onClick={() => void runAi(invoke<AiState>("island_ai_add", { app }))}>
+                                {app.name}
+                            </button>
+                        ))}
+                    </div>
+                    <p className="island-note">{texts.islandBarPasteLinkHint}</p>
+                    <div className="push-group">
+                        <button type="button" className="push" disabled={!ai?.hasRoom}
+                            onClick={() => void runAi(invoke<AiState>("island_ai_paste_link"))}>
+                            {texts.islandBarPasteLink}
                         </button>
-                    </Row>
-                ))}
-                <Row label={texts.islandBarAiAppsAdd} hint={texts.islandBarAiAppsAddHint} icon={icon("ai")} stacked>
-                    <div className="row-inline">
-                        <input className="text-input" aria-label={texts.islandBarAiAppsNamePlaceholder}
-                            placeholder={texts.islandBarAiAppsNamePlaceholder} value={aiName}
-                            onChange={(e) => setAiName(e.target.value)} />
-                        <input className="text-input" aria-label={texts.islandBarAiAppsTargetPlaceholder}
-                            placeholder={texts.islandBarAiAppsTargetPlaceholder} value={aiTarget}
-                            onChange={(e) => setAiTarget(e.target.value)} />
-                        <button type="button" className="push" disabled={!aiName.trim() || !aiTarget.trim()}
-                            onClick={() => {
-                                section("ai", { apps: [...s.ai.apps, { name: aiName.trim(), target: aiTarget.trim() }] });
-                                setAiName("");
-                                setAiTarget("");
-                            }}>
-                            {texts.searchKeywordAdd}
-                        </button>
+                        {aiError ? <span className="island-note" role="alert">{aiError}</span> : null}
                     </div>
                 </Row>
             </Card>
@@ -386,15 +384,23 @@ export function IslandBarSettingsView({
                     (v) => section("music", { closed_lyrics: v }), "music")}
                 {toggle(texts.islandBarMusicTint, texts.islandBarMusicTintHint, s.music.tint,
                     (v) => section("music", { tint: v }), "tint")}
-                <Row label={texts.islandBarMusicPlayer} hint={texts.islandBarMusicPlayerHint} icon={icon("music")} stacked>
-                    <input className="text-input" aria-label={texts.islandBarMusicPlayer}
-                        value={s.music.player}
-                        onChange={(e) => section("music", { player: e.target.value })} />
-                </Row>
-                {toggle(texts.islandBarMusicIconsOnly, texts.islandBarMusicIconsOnlyHint, s.music.icons_only,
-                    (v) => section("music", { icons_only: v }), "indicators")}
                 {toggle(texts.islandBarMusicClock, texts.islandBarMusicClockHint, s.music.clock,
                     (v) => section("music", { clock: v }), "menu")}
+                {toggle(texts.islandBarMusicIconsOnly, texts.islandBarMusicIconsOnlyHint, s.music.icons_only,
+                    (v) => section("music", { icons_only: v }), "indicators")}
+                <Row label={texts.islandBarMusicPlayer} hint={texts.islandBarMusicPlayerHint} icon={icon("music")} stacked>
+                    <div className="island-chips">
+                        {players.map((p) => (
+                            <button key={p.id || "auto"} type="button" className="push island-chip"
+                                aria-pressed={s.music.player === p.id}
+                                title={p.id === "" ? texts.islandBarTheOnePlaying : undefined}
+                                onClick={() => section("music", { player: p.id })}>
+                                {p.name}
+                            </button>
+                        ))}
+                        {players.length <= 1 ? <p className="island-note">{texts.islandBarNoPlayersSeen}</p> : null}
+                    </div>
+                </Row>
             </Card>
 
             <Card title={texts.islandBarCardNotifications}>
@@ -403,19 +409,31 @@ export function IslandBarSettingsView({
                 {toggle(texts.islandBarNotificationsWithoutBanners, texts.islandBarNotificationsWithoutBannersHint,
                     s.notifications.without_banners, (v) => section("notifications", { without_banners: v }), "info")}
                 <Row label={texts.islandBarNotificationsMutedApps} hint={texts.islandBarNotificationsMutedAppsHint} icon={icon("hide")} stacked>
-                    <input className="text-input" aria-label={texts.islandBarNotificationsMutedApps}
-                        value={s.notifications.muted_apps.join(", ")}
-                        onChange={(e) => section("notifications", {
-                            muted_apps: e.target.value.split(",").map((x) => x.trim()).filter(Boolean),
-                        })} />
+                    <div className="island-chips">
+                        {s.notifications.muted_apps.map((app) => (
+                            <button key={app} type="button" className="push island-chip"
+                                title={texts.searchRemove}
+                                onClick={() => section("notifications", {
+                                    muted_apps: s.notifications.muted_apps.filter((m) => m !== app),
+                                })}>
+                                {app} ×
+                            </button>
+                        ))}
+                        {s.notifications.muted_apps.length === 0 ? <p className="island-note">{texts.islandBarMutedNoneHint}</p> : null}
+                    </div>
                 </Row>
             </Card>
 
             <Card title={texts.islandBarCardData}>
                 <Row label={texts.islandBarOpenData} hint={texts.islandBarOpenDataHint} icon={icon("folder")}>
-                    <button type="button" className="push" onClick={() => { void invoke("open_island_data"); }}>
-                        {texts.islandBarOpenData}
-                    </button>
+                    <div className="push-group">
+                        <button type="button" className="push" onClick={() => { void invoke("open_island_data"); }}>
+                            {texts.islandBarOpenData}
+                        </button>
+                        <button type="button" className="push" onClick={() => { void invoke("open_island_config"); }}>
+                            {texts.islandBarOpenConfig}
+                        </button>
+                    </div>
                 </Row>
             </Card>
         </>

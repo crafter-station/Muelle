@@ -43,77 +43,81 @@ macro_rules! k {
     };
 }
 
-/// A language Muelle can show.
+/// A language Muelle can show: the island follows Muelle's list exactly.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 #[repr(u8)]
 pub enum Lang {
-    En,
-    PtBr,
-    ZhCn,
     Es,
+    En,
     Fr,
     De,
+    Zh,
+    ZhTw,
     Hi,
-    Ja,
-    Ko,
+    Ar,
+    Bn,
+    Pt,
     Ru,
-    Vi,
+    Ko,
+    Fa,
     Tr,
-    He,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 13] = [
-        Lang::En,
-        Lang::PtBr,
-        Lang::ZhCn,
+    pub const ALL: [Lang; 14] = [
         Lang::Es,
+        Lang::En,
         Lang::Fr,
         Lang::De,
+        Lang::Zh,
+        Lang::ZhTw,
         Lang::Hi,
-        Lang::Ja,
-        Lang::Ko,
+        Lang::Ar,
+        Lang::Bn,
+        Lang::Pt,
         Lang::Ru,
-        Lang::Vi,
+        Lang::Ko,
+        Lang::Fa,
         Lang::Tr,
-        Lang::He,
     ];
 
-    /// Its value for `general.language`.
+    /// Its value for `general.language`, written from Muelle's own language.
     pub fn code(self) -> &'static str {
         match self {
-            Lang::En => "en",
-            Lang::PtBr => "pt-BR",
-            Lang::ZhCn => "zh-CN",
             Lang::Es => "es",
+            Lang::En => "en",
             Lang::Fr => "fr",
             Lang::De => "de",
+            Lang::Zh => "zh",
+            Lang::ZhTw => "zh-TW",
             Lang::Hi => "hi",
-            Lang::Ja => "ja",
-            Lang::Ko => "ko",
+            Lang::Ar => "ar",
+            Lang::Bn => "bn",
+            Lang::Pt => "pt",
             Lang::Ru => "ru",
-            Lang::Vi => "vi",
+            Lang::Ko => "ko",
+            Lang::Fa => "fa",
             Lang::Tr => "tr",
-            Lang::He => "he",
         }
     }
 
-    /// Its name in its own language (never translated).
+    /// Its name in its own language (never translated), as in Muelle Settings.
     pub fn native_name(self) -> &'static str {
         match self {
-            Lang::En => "English",
-            Lang::PtBr => "Português (Brasil)",
-            Lang::ZhCn => "简体中文",
             Lang::Es => "Español",
+            Lang::En => "English",
             Lang::Fr => "Français",
             Lang::De => "Deutsch",
+            Lang::Zh => "简体中文",
+            Lang::ZhTw => "繁體中文",
             Lang::Hi => "हिन्दी",
-            Lang::Ja => "日本語",
-            Lang::Ko => "한국어",
+            Lang::Ar => "العربية",
+            Lang::Bn => "বাংলা",
+            Lang::Pt => "Português",
             Lang::Ru => "Русский",
-            Lang::Vi => "Tiếng Việt",
+            Lang::Ko => "한국어",
+            Lang::Fa => "فارسی",
             Lang::Tr => "Türkçe",
-            Lang::He => "עברית",
         }
     }
 
@@ -121,19 +125,20 @@ impl Lang {
     /// (Chinese, Japanese and Korean share characters) and shapes Devanagari.
     pub fn locale(self) -> &'static str {
         match self {
-            Lang::En => "en-us",
-            Lang::PtBr => "pt-BR",
-            Lang::ZhCn => "zh-CN",
             Lang::Es => "es-ES",
+            Lang::En => "en-us",
             Lang::Fr => "fr-FR",
             Lang::De => "de-DE",
+            Lang::Zh => "zh-CN",
+            Lang::ZhTw => "zh-TW",
             Lang::Hi => "hi-IN",
-            Lang::Ja => "ja-JP",
-            Lang::Ko => "ko-KR",
+            Lang::Ar => "ar-SA",
+            Lang::Bn => "bn-BD",
+            Lang::Pt => "pt-PT",
             Lang::Ru => "ru-RU",
-            Lang::Vi => "vi-VN",
+            Lang::Ko => "ko-KR",
+            Lang::Fa => "fa-IR",
             Lang::Tr => "tr-TR",
-            Lang::He => "he-IL",
         }
     }
 
@@ -148,18 +153,19 @@ impl Lang {
     fn file(self) -> &'static str {
         let packed: &[u8] = match self {
             Lang::En => return "",
-            Lang::PtBr => include_bytes!(concat!(env!("OUT_DIR"), "/pt-BR.packed")),
-            Lang::ZhCn => include_bytes!(concat!(env!("OUT_DIR"), "/zh-CN.packed")),
             Lang::Es => include_bytes!(concat!(env!("OUT_DIR"), "/es.packed")),
             Lang::Fr => include_bytes!(concat!(env!("OUT_DIR"), "/fr.packed")),
             Lang::De => include_bytes!(concat!(env!("OUT_DIR"), "/de.packed")),
+            Lang::Zh => include_bytes!(concat!(env!("OUT_DIR"), "/zh.packed")),
+            Lang::ZhTw => include_bytes!(concat!(env!("OUT_DIR"), "/zh-TW.packed")),
             Lang::Hi => include_bytes!(concat!(env!("OUT_DIR"), "/hi.packed")),
-            Lang::Ja => include_bytes!(concat!(env!("OUT_DIR"), "/ja.packed")),
-            Lang::Ko => include_bytes!(concat!(env!("OUT_DIR"), "/ko.packed")),
+            Lang::Ar => include_bytes!(concat!(env!("OUT_DIR"), "/ar.packed")),
+            Lang::Bn => include_bytes!(concat!(env!("OUT_DIR"), "/bn.packed")),
+            Lang::Pt => include_bytes!(concat!(env!("OUT_DIR"), "/pt.packed")),
             Lang::Ru => include_bytes!(concat!(env!("OUT_DIR"), "/ru.packed")),
-            Lang::Vi => include_bytes!(concat!(env!("OUT_DIR"), "/vi.packed")),
+            Lang::Ko => include_bytes!(concat!(env!("OUT_DIR"), "/ko.packed")),
+            Lang::Fa => include_bytes!(concat!(env!("OUT_DIR"), "/fa.packed")),
             Lang::Tr => include_bytes!(concat!(env!("OUT_DIR"), "/tr.packed")),
-            Lang::He => include_bytes!(concat!(env!("OUT_DIR"), "/he.packed")),
         };
         match pack::unpack(packed).map(String::from_utf8) {
             Some(Ok(text)) => text.leak(),
@@ -216,27 +222,25 @@ pub fn from_locale(name: &str) -> Option<Lang> {
     let rest: Vec<&str> = parts.collect();
     Some(match lang {
         "en" => Lang::En,
-        "pt" => Lang::PtBr,
-        // Traditional Chinese is another script: English rather than the wrong one.
+        "pt" => Lang::Pt,
         "zh" if !rest.contains(&"hans")
             && rest
                 .iter()
                 .any(|p| matches!(*p, "hant" | "tw" | "hk" | "mo")) =>
         {
-            return None;
+            Lang::ZhTw
         }
-        "zh" => Lang::ZhCn,
+        "zh" => Lang::Zh,
         "es" => Lang::Es,
         "fr" => Lang::Fr,
         "de" => Lang::De,
         "hi" => Lang::Hi,
-        "ja" => Lang::Ja,
+        "ar" => Lang::Ar,
+        "bn" => Lang::Bn,
         "ko" => Lang::Ko,
         "ru" => Lang::Ru,
-        "vi" => Lang::Vi,
+        "fa" => Lang::Fa,
         "tr" => Lang::Tr,
-        // "iw" is Hebrew's old code, which some systems still give.
-        "he" | "iw" => Lang::He,
         _ => return None,
     })
 }
@@ -363,44 +367,45 @@ mod tests {
     fn windows_languages_map_to_the_closest_we_have() {
         assert_eq!(from_locale("en-US"), Some(Lang::En));
         assert_eq!(from_locale("en-GB"), Some(Lang::En));
-        assert_eq!(from_locale("pt-PT"), Some(Lang::PtBr));
-        assert_eq!(from_locale("pt-BR"), Some(Lang::PtBr));
-        assert_eq!(from_locale("zh-CN"), Some(Lang::ZhCn));
-        assert_eq!(from_locale("zh-SG"), Some(Lang::ZhCn));
-        assert_eq!(from_locale("zh-Hans-HK"), Some(Lang::ZhCn));
-        assert_eq!(from_locale("zh-TW"), None);
-        assert_eq!(from_locale("zh-Hant-TW"), None);
-        assert_eq!(from_locale("zh-HK"), None);
+        assert_eq!(from_locale("pt-PT"), Some(Lang::Pt));
+        assert_eq!(from_locale("pt-BR"), Some(Lang::Pt));
+        assert_eq!(from_locale("zh-CN"), Some(Lang::Zh));
+        assert_eq!(from_locale("zh-SG"), Some(Lang::Zh));
+        assert_eq!(from_locale("zh-Hans-HK"), Some(Lang::Zh));
+        assert_eq!(from_locale("zh-TW"), Some(Lang::ZhTw));
+        assert_eq!(from_locale("zh-Hant-TW"), Some(Lang::ZhTw));
+        assert_eq!(from_locale("zh-HK"), Some(Lang::ZhTw));
         assert_eq!(from_locale("es-MX"), Some(Lang::Es));
         assert_eq!(from_locale("fr-CA"), Some(Lang::Fr));
         assert_eq!(from_locale("de-AT"), Some(Lang::De));
         assert_eq!(from_locale("hi-IN"), Some(Lang::Hi));
-        assert_eq!(from_locale("ja-JP"), Some(Lang::Ja));
+        assert_eq!(from_locale("ar-SA"), Some(Lang::Ar));
+        assert_eq!(from_locale("bn-BD"), Some(Lang::Bn));
         assert_eq!(from_locale("ko-KR"), Some(Lang::Ko));
         assert_eq!(from_locale("ru-RU"), Some(Lang::Ru));
         assert_eq!(from_locale("ru_UA"), Some(Lang::Ru));
-        assert_eq!(from_locale("vi-VN"), Some(Lang::Vi));
-        assert_eq!(from_locale("vi"), Some(Lang::Vi));
+        assert_eq!(from_locale("fa-IR"), Some(Lang::Fa));
         assert_eq!(from_locale("tr-TR"), Some(Lang::Tr));
-        assert_eq!(from_locale("he-IL"), Some(Lang::He));
-        assert_eq!(from_locale("iw-IL"), Some(Lang::He));
+        assert_eq!(from_locale("ja-JP"), None);
+        assert_eq!(from_locale("vi-VN"), None);
+        assert_eq!(from_locale("he-IL"), None);
         assert_eq!(from_locale("nl-NL"), None);
         assert_eq!(from_locale(""), None);
     }
 
     #[test]
     fn the_setting_picks_a_language_or_follows_windows() {
-        assert_eq!(resolve("system", "ja-JP"), Lang::Ja);
+        assert_eq!(resolve("system", "ja-JP"), Lang::En);
         assert_eq!(resolve("system", "nl-NL"), Lang::En);
-        assert_eq!(resolve("system", "zh-TW"), Lang::En);
+        assert_eq!(resolve("system", "zh-TW"), Lang::ZhTw);
         assert_eq!(resolve("de", "ja-JP"), Lang::De);
-        assert_eq!(resolve("pt-BR", "en-US"), Lang::PtBr);
-        assert_eq!(resolve("pt-br", "en-US"), Lang::PtBr);
+        assert_eq!(resolve("pt", "en-US"), Lang::Pt);
+        assert_eq!(resolve("pt", "en-US"), Lang::Pt);
         assert_eq!(resolve("klingon", "ko-KR"), Lang::Ko);
-        assert_eq!(resolve("system", "vi-VN"), Lang::Vi);
-        assert_eq!(resolve("vi", "en-US"), Lang::Vi);
+        assert_eq!(resolve("system", "ar-SA"), Lang::Ar);
+        assert_eq!(resolve("bn", "en-US"), Lang::Bn);
         assert_eq!(resolve("system", "tr-TR"), Lang::Tr);
-        assert_eq!(resolve("system", "he-IL"), Lang::He);
+        assert_eq!(resolve("system", "fa-IR"), Lang::Fa);
         assert_eq!(resolve("", "fr-FR"), Lang::Fr);
     }
 

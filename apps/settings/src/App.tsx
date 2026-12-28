@@ -1209,14 +1209,14 @@ export function App() {
                   <Toggle
                     label={t.menuBarShow}
                     checked={config.menuBar}
-                    onChange={(menuBar) => update({ menuBar, islandBar: !menuBar })}
+                    onChange={(menuBar) => update(menuBar ? { menuBar: true, islandBar: false } : { menuBar: false })}
                   />
                 </Row>
                 <Row icon={<SettingIcon name="indicators" />} label={t.islandBarShow} hint={t.islandBarHint}>
                   <Toggle
                     label={t.islandBarShow}
                     checked={config.islandBar}
-                    onChange={(islandBar) => update({ islandBar, menuBar: !islandBar })}
+                    onChange={(islandBar) => update(islandBar ? { islandBar: true, menuBar: false } : { islandBar: false })}
                   />
                 </Row>
                 <SubRow label={t.menuBarHidingMode} stacked open={config.menuBar}>
@@ -1296,8 +1296,6 @@ export function App() {
                   texts={t}
                   update={update}
                   wallpaper={wallpaper}
-                  autostart={autostart}
-                  changeAutostart={changeAutostart}
                 />
               ) : null}
               {config.menuBar ? (

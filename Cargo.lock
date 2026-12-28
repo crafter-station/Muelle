@@ -2363,6 +2363,7 @@ version = "0.1.55"
 dependencies = [
  "base64 0.23.1",
  "muelle-config",
+ "muelle-island",
  "muelle-shell",
  "png",
  "reqwest",
@@ -2374,6 +2375,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "webview2-com",
+ "windows 0.101.0",
  "windows 0.62.2",
  "windows-core 0.62.2",
  "windows-future 0.3.2",

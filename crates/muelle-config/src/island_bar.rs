@@ -7,6 +7,29 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::Language;
+
+/// The island's language always comes from Muelle's own language setting.
+pub fn island_language_code(language: Language) -> &'static str {
+    match language {
+        Language::Es => "es",
+        Language::En => "en",
+        Language::Fr => "fr",
+        Language::De => "de",
+        Language::Zh => "zh",
+        Language::ZhTw => "zh-TW",
+        Language::Hi => "hi",
+        Language::Ar => "ar",
+        Language::Bn => "bn",
+        Language::Pt => "pt",
+        Language::Ru => "ru",
+        Language::Ko => "ko",
+        Language::Fa => "fa",
+        Language::Tr => "tr",
+        Language::Auto => "system",
+    }
+}
+
 /// Tabs the expanded island can show, in its usual order.
 pub const ISLAND_PANELS: [&str; 10] = [
     "music",
@@ -283,6 +306,31 @@ mod tests {
         assert!(text.contains("[popups]"));
         assert!(text.contains("start_with_windows = true"));
         assert!(text.contains("collapsed_w = 200.0"));
+    }
+
+    #[test]
+    fn island_language_follows_muelle() {
+        assert_eq!(island_language_code(Language::Auto), "system");
+        assert_eq!(island_language_code(Language::ZhTw), "zh-TW");
+        assert_eq!(island_language_code(Language::Fa), "fa");
+        for (language, code) in [
+            (Language::Es, "es"),
+            (Language::En, "en"),
+            (Language::Fr, "fr"),
+            (Language::De, "de"),
+            (Language::Zh, "zh"),
+            (Language::ZhTw, "zh-TW"),
+            (Language::Hi, "hi"),
+            (Language::Ar, "ar"),
+            (Language::Bn, "bn"),
+            (Language::Pt, "pt"),
+            (Language::Ru, "ru"),
+            (Language::Ko, "ko"),
+            (Language::Fa, "fa"),
+            (Language::Tr, "tr"),
+        ] {
+            assert_eq!(island_language_code(language), code);
+        }
     }
 
     #[test]

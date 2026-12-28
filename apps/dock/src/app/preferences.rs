@@ -538,7 +538,14 @@ impl App {
             self.island_bar = None;
             return;
         }
-        let Ok(toml) = self.config.island_bar_settings.to_toml() else {
+        let mut settings = self.config.island_bar_settings.clone();
+        // The island has no identity of its own inside Muelle: no separate
+        // Windows startup or tray icon, and Muelle's language is the only one.
+        settings.general.start_with_windows = false;
+        settings.general.show_tray_icon = false;
+        settings.general.language =
+            muelle_config::island_language_code(self.config.language).into();
+        let Ok(toml) = settings.to_toml() else {
             eprintln!("muelle: isla como barra superior: no se pudo serializar la configuración");
             return;
         };

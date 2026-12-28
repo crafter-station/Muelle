@@ -812,17 +812,17 @@ tint = true
     fn the_language_follows_windows_unless_chosen() {
         assert_eq!(parse("").unwrap().general.language, "system");
         assert_eq!(
-            parse("[general]\nlanguage = \"pt-BR\"")
+            parse("[general]\nlanguage = \"zh-TW\"")
                 .unwrap()
                 .general
                 .language,
-            "pt-BR"
+            "zh-TW"
         );
         // A language we don't have isn't an error: it follows Windows.
         let odd = parse("[general]\nlanguage = \"tlh\"").expect("unknown language still loads");
         assert_eq!(
-            crate::i18n::resolve(&odd.general.language, "ja-JP"),
-            crate::i18n::Lang::Ja
+            crate::i18n::resolve(&odd.general.language, "fa-IR"),
+            crate::i18n::Lang::Fa
         );
         assert!(parse("[general]\nlanguage = 3").is_err());
     }

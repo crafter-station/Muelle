@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 muelle-config.workspace = true
+muelle-island.workspace = true
 muelle-shell.workspace = true
 serde.workspace = true
 tauri = { version = "2", features = [] }
@@ -28,6 +29,8 @@ reqwest = { version = "0.13", default-features = false, features = ["blocking", 
 sha2 = "0.10"
 webview2-com = "0.39"
 windows = { workspace = true, features = ["Devices_Geolocation", "Foundation", "Win32_System_Com", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell"] }
+# The vendored island crate uses windows 0.101; its clipboard API takes that HWND.
+windows-101 = { package = "windows", version = "0.101", features = ["Win32_Foundation"] }
 windows-core.workspace = true
 windows-future = "0.3"
 

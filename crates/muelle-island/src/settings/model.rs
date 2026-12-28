@@ -856,12 +856,13 @@ mod tests {
     #[test]
     fn every_language_is_offered_after_following_windows() {
         let all = languages();
-        assert_eq!(all.len(), 14);
-        assert!(all.iter().any(|&(v, name)| v == "he" && name == "עברית"));
+        assert_eq!(all.len(), 15);
+        assert!(all.iter().any(|&(v, name)| v == "fa" && name == "فارسی"));
         assert_eq!(all[0], ("system", "Same as Windows"));
+        assert!(all.iter().any(|&(v, name)| v == "zh" && name == "简体中文"));
         assert!(
             all.iter()
-                .any(|&(v, name)| v == "zh-CN" && name == "简体中文")
+                .any(|&(v, name)| v == "zh-TW" && name == "繁體中文")
         );
         for (v, _) in &all {
             let text = set_value("", "general", "language", &toml_string(v));
@@ -875,7 +876,7 @@ mod tests {
             assert_eq!(chosen_language(v), *v);
         }
         assert_eq!(chosen_language("tlh"), "system");
-        assert_eq!(chosen_language("PT-br"), "pt-BR");
+        assert_eq!(chosen_language("PT"), "pt");
     }
 
     #[test]

@@ -845,7 +845,7 @@ impl Painter<'_> {
 /// HTML's `dir="auto"` decides, so a song title in English stays left to
 /// right. In Hebrew any Hebrew word does it, as in "182 GB פנויים".
 fn right_to_left(s: &str) -> bool {
-    reads_rtl(s, crate::i18n::current() == Lang::He)
+    reads_rtl(s, matches!(crate::i18n::current(), Lang::Ar | Lang::Fa))
 }
 
 fn reads_rtl(s: &str, hebrew: bool) -> bool {

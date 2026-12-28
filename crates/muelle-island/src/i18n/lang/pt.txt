@@ -1,4 +1,4 @@
-# Muelle translations: Português (Brasil) (pt-BR)
+# Muelle translations: Português (pt)
 #
 # One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
 # Keep every {} : a number or a name goes there. You may move it within the sentence,

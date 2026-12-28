@@ -179,7 +179,7 @@ pub fn looking() -> bool {
 }
 
 /// The assistants on this PC not added yet; None while still looking.
-fn found(cfg: &Config) -> Option<Vec<AiApp>> {
+pub fn found(cfg: &Config) -> Option<Vec<AiApp>> {
     APPS.lock()
         .ok()?
         .as_ref()

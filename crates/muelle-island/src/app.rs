@@ -603,9 +603,9 @@ fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     }
 }
 
-/// Whether the tray icon shows (the `general.show_tray_icon` setting).
-fn tray_visible(cfg: &Config) -> bool {
-    cfg.general.show_tray_icon
+/// Muelle owns the single Windows tray icon; the island never adds a second.
+fn tray_visible(_cfg: &Config) -> bool {
+    false
 }
 
 /// Builds panels in config order, reusing existing ones (they keep their
@@ -1946,7 +1946,11 @@ impl App {
                     SetTimer(Some(self.hwnd()), TIMER_AREA, AREA_AGAIN_MS, None);
                 }
             }
-            AppEvent::Run(cmd) => self.run_tray(cmd),
+            AppEvent::Run(cmd) => match cmd {
+                TrayCommand::OpenSettings => self.open_settings(),
+                TrayCommand::TogglePause => self.set_paused(!self.paused),
+                TrayCommand::Restart | TrayCommand::Quit => self.quit(),
+            },
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
@@ -2073,15 +2077,8 @@ impl App {
         }
     }
 
-    fn apply_autostart(&self) {
-        // A test's app is never the one Windows starts.
-        if cfg!(test) {
-            return;
-        }
-        if let Err(e) = crate::autostart::apply(self.cfg.current.general.start_with_windows) {
-            log::debug(&format!("start with windows failed: {e}"));
-        }
-    }
+    /// Muelle is the only app Windows starts; the island never writes a Run key.
+    fn apply_autostart(&self) {}
 
     /// The island's theme, its tint leaning towards the music's colour
     /// while it plays (with that option on).
@@ -2381,25 +2378,10 @@ impl App {
         }
     }
 
-    fn run_tray(&mut self, cmd: TrayCommand) {
-        match cmd {
-            TrayCommand::OpenSettings => self.open_settings(),
-            TrayCommand::TogglePause => self.set_paused(!self.paused),
-            TrayCommand::Restart => self.restart(),
-            TrayCommand::Quit => self.quit(),
-        }
-    }
-
-    fn restart(&mut self) {
-        // Release the single-instance mutex so the new copy can start.
-        unsafe {
-            let _ = CloseHandle(self.mutex);
-        }
-        self.mutex = HANDLE::default();
-        if let Ok(exe) = std::env::current_exe() {
-            let _ = std::process::Command::new(exe).spawn();
-        }
-        self.quit();
+    /// The island has no tray menu of its own: right-clicking it opens Muelle's
+    /// Settings, its only configuration surface.
+    fn show_app_menu(&mut self) {
+        self.open_settings();
     }
 
     /// Nothing can be drawn any more: starts again as soon as that helps.
@@ -2412,23 +2394,13 @@ impl App {
             let _ = KillTimer(Some(self.hwnd()), TIMER_GPU);
         }
         log::debug("the graphics device is back: starting again");
-        self.restart();
+        self.quit();
     }
 
     /// Not at once: destroying the window frees what is running here.
     fn quit(&self) {
         unsafe {
             let _ = PostMessageW(Some(self.hwnd()), WM_APP_QUIT, WPARAM(0), LPARAM(0));
-        }
-    }
-
-    /// The tray icon's menu, at the cursor.
-    fn show_app_menu(&mut self) {
-        if let Some(cmd) = self.tray.show_menu(
-            self.paused,
-            crate::window::tray::wants_dark_menu(self.cfg.current.active_theme()),
-        ) {
-            self.run_tray(cmd);
         }
     }
 
@@ -3638,13 +3610,12 @@ mod tests {
     use crate::config::Rgba;
 
     #[test]
-    fn the_tray_icon_can_be_hidden_with_or_without_the_dock() {
+    fn muelle_owns_the_only_tray_icon() {
         let mut cfg = Config::default();
         cfg.general.show_tray_icon = false;
-        // A right-click on the island has its menu (#22).
         assert!(!tray_visible(&cfg));
         cfg.general.show_tray_icon = true;
-        assert!(tray_visible(&cfg));
+        assert!(!tray_visible(&cfg));
     }
 
     #[test]
