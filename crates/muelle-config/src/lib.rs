@@ -3,6 +3,7 @@
 mod config;
 mod desktop_date;
 mod dock;
+mod island_bar;
 mod look;
 mod mascot_design;
 mod menu_icon;
@@ -13,6 +14,7 @@ mod widgets;
 pub use config::*;
 pub use desktop_date::*;
 pub use dock::*;
+pub use island_bar::*;
 pub use look::*;
 pub use mascot_design::*;
 pub use menu_icon::*;

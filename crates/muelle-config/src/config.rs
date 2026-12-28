@@ -138,6 +138,11 @@ pub struct Config {
     pub jump_lists: bool,
     /// macOS-style bar across the top with the clock and status items.
     pub menu_bar: bool,
+    /// Use the island as an alternative top bar instead of Muelle's menu bar.
+    /// Mutually exclusive with `menu_bar`.
+    pub island_bar: bool,
+    /// Settings for the island top bar (written as TOML for the island runtime).
+    pub island_bar_settings: crate::IslandBarSettings,
     /// Keep the menu bar off screen until the pointer touches the top edge.
     pub menu_bar_auto_hide: bool,
     /// Intelligent hiding of the menu bar, as the dock's (issue #61): it
@@ -719,6 +724,8 @@ impl Default for Config {
             click_shows_windows: true,
             jump_lists: true,
             menu_bar: true,
+            island_bar: false,
+            island_bar_settings: crate::IslandBarSettings::default(),
             menu_bar_auto_hide: false,
             menu_bar_smart_hide: false,
             menu_bar_weather: false,
