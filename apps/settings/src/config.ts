@@ -174,6 +174,115 @@ export interface DesktopDatePreview { words: { day: string; date: string; time: 
 /** Data URIs. */
 export interface DateFonts { display: string; text: string; own: string | null }
 
+/** Mirrors `muelle_config::IslandGeneral`. */
+export interface IslandGeneral {
+  start_with_windows: boolean;
+  show_tray_icon: boolean;
+  follow: string;
+  fixed_monitor: string | null;
+  language: string;
+  windows_accent: boolean;
+}
+
+/** Mirrors `muelle_config::IslandGeometry`. */
+export interface IslandGeometry {
+  shape: string;
+  collapsed_w: number;
+  collapsed_h: number;
+  expanded_w: number;
+  expanded_h: number;
+  radius_collapsed: number;
+  radius_expanded: number;
+  top_offset: number;
+  collapse_delay_ms: number;
+  open_on: string;
+  key: string;
+  hover_delay_ms: number;
+  hide_in_fullscreen: boolean;
+  fullscreen_clock: boolean;
+  dodge: string;
+  idle: string;
+  clock_date: string;
+  slim_w: number;
+  slim_h: number;
+  solid: boolean;
+  opacity: number | null;
+  music_line: boolean;
+  music_title: boolean;
+  reserve: boolean;
+  clock_size: number;
+}
+
+/** Mirrors `muelle_config::IslandPopups`. */
+export interface IslandPopups {
+  volume: boolean;
+  mic: boolean;
+  caps_lock: boolean;
+  brightness: boolean;
+  bluetooth: boolean;
+  bluetooth_gone: boolean;
+  notifications: boolean;
+  wifi: boolean;
+  duration_ms: number;
+}
+
+/** Mirrors `muelle_config::IslandMusic`. */
+export interface IslandMusic {
+  lyrics: boolean;
+  closed_lyrics: boolean;
+  tint: boolean;
+  player: string;
+  icons_only: boolean;
+  clock: boolean;
+}
+
+/** Mirrors `muelle_config::IslandNotifications`. */
+export interface IslandNotifications {
+  enabled: boolean;
+  without_banners: boolean;
+  muted_apps: string[];
+}
+
+/** Mirrors `muelle_config::IslandWallpapers`. */
+export interface IslandWallpapers {
+  daily: boolean;
+  from: string;
+}
+
+/** Mirrors `muelle_config::IslandScreenshots`. */
+export interface IslandScreenshots {
+  key: string;
+  copy: boolean;
+}
+
+/** Mirrors `muelle_config::IslandAiApp`. */
+export interface IslandAiApp {
+  name: string;
+  target: string;
+}
+
+/** Mirrors `muelle_config::IslandAi`. */
+export interface IslandAi {
+  hidden: string[];
+  order: string[];
+  apps: IslandAiApp[];
+}
+
+/** Mirrors `muelle_config::IslandBarSettings`. */
+export interface IslandBarSettings {
+  general: IslandGeneral;
+  island: IslandGeometry;
+  theme: string;
+  panels: string[];
+  panels_version: number;
+  popups: IslandPopups;
+  music: IslandMusic;
+  notifications: IslandNotifications;
+  wallpapers: IslandWallpapers;
+  screenshots: IslandScreenshots;
+  ai: IslandAi;
+}
+
 /** Mirrors `muelle_config::Config`. */
 export interface Config {
   version: number;
@@ -319,6 +428,10 @@ export interface Config {
   menuBarIslandAiNotices?: boolean;
   /** Files dropped on the island are kept as copies to drag elsewhere; off by default. */
   menuBarShelf?: boolean;
+  /** Whether the island is used as a top bar. */
+  islandBar: boolean;
+  /** Settings for the island when used as a top bar. */
+  islandBarSettings: IslandBarSettings;
   showIndicators: boolean;
   showRecents: boolean;
   /** A divider between pinned apps and running apps that are not pinned. */

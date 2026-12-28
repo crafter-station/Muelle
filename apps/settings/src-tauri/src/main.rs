@@ -258,6 +258,17 @@ fn open_release_notes(url: String) -> Result<(), String> {
     launcher::open(&url).map_err(|error| error.to_string())
 }
 
+/// Opens the island top bar's data folder, inside Muelle's own AppData.
+#[tauri::command]
+async fn open_island_data() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let dir = muelle_config::island_data_dir();
+        muelle_shell::launcher::open(&dir.to_string_lossy()).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// A fixed destination: this command cannot launch arbitrary frontend input.
 #[tauri::command]
 async fn open_repository() -> Result<(), String> {
@@ -546,6 +557,7 @@ fn main() {
             install_update,
             open_release_notes,
             open_repository,
+            open_island_data,
             diagnostics::diagnostics,
             diagnostics::import_settings,
             weather::locate_weather,

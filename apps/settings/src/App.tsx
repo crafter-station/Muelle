@@ -69,6 +69,7 @@ import { UpdateBanner } from "./UpdateBanner";
 import { WallpaperGallery } from "./WallpaperGallery";
 import { MascotMaker } from "./MascotMaker";
 import { DockQuoteRows, QuotesCard } from "./QuotesCard";
+import { IslandBarSettingsView } from "./IslandBarSettings";
 import { WeatherSettings } from "./WeatherSettings";
 import { type Texts, LANGUAGE_OPTIONS, resolveLanguage, textsFor } from "./i18n";
 
@@ -1208,7 +1209,14 @@ export function App() {
                   <Toggle
                     label={t.menuBarShow}
                     checked={config.menuBar}
-                    onChange={(menuBar) => update({ menuBar })}
+                    onChange={(menuBar) => update({ menuBar, islandBar: !menuBar })}
+                  />
+                </Row>
+                <Row icon={<SettingIcon name="indicators" />} label={t.islandBarShow} hint={t.islandBarHint}>
+                  <Toggle
+                    label={t.islandBarShow}
+                    checked={config.islandBar}
+                    onChange={(islandBar) => update({ islandBar, menuBar: !islandBar })}
                   />
                 </Row>
                 <SubRow label={t.menuBarHidingMode} stacked open={config.menuBar}>
@@ -1282,6 +1290,16 @@ export function App() {
                   </div>
                 </SubRow>
               </Card>
+              {config.islandBar ? (
+                <IslandBarSettingsView
+                  config={config}
+                  texts={t}
+                  update={update}
+                  wallpaper={wallpaper}
+                  autostart={autostart}
+                  changeAutostart={changeAutostart}
+                />
+              ) : null}
               {config.menuBar ? (
                 <>
                   <Card title={t.menuBarLook}>
