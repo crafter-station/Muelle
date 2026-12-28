@@ -1,0 +1,395 @@
++{} background
+0 min
+7 days
+AI
+AI apps on this PC, a website, or any program
+Accessibility
+Add a task, e.g. Pay rent friday
+Add your own
+Airplane mode
+Allow it in Windows Settings › Privacy & security › Notifications
+Alt+`
+Always show clock in fullscreen
+Anime
+App
+Appearance
+Apps show up here once they play something.
+Area
+Assistants
+Automatic
+Behaviour
+Black
+Bluetooth
+Bluetooth devices
+Bluetooth devices disconnecting
+Bluetooth is off
+Brightness
+Brightness can't be changed on this screen
+Built-in screen
+Calm
+Cancel
+Caps Lock
+Cast
+Changing…
+Choose files
+City
+Clear
+Clear all
+Clear all?
+Clear?
+Click
+Click one to show or hide it in the AI tab
+Click to add
+Clipboard
+Clock
+Clock size
+Clock while music plays
+Close after leaving
+Closed corners
+Closed height
+Closed width
+Color filters
+Colours of the island
+Connect
+Connected
+Connected, secured
+Convert
+Convert files
+Converted
+Copied, and kept in the Tools tab
+Copy
+Copy screenshots
+Couldn't keep a copy of your own wallpaper, so nothing was changed
+Couldn't save the picture
+Couldn't save the picture: {}
+Ctrl+Print Screen
+Ctrl+Shift+S
+Ctrl+Shift+Space
+Daily
+Data & about
+Data folder
+Date on the island's clock
+Day and month
+Delete it?
+Disconnect
+Disconnected
+Drag all
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
+Drop files here
+Drop pictures, videos or documents here
+Duplicate
+Empty pill
+Energy saver
+Extend
+Fetched from LRCLIB using only the song title and artist
+File shelf
+Floating
+Floating shape only
+Follow mouse
+Forest
+From the section you switch "Daily" on for in the Wallpapers tab
+Games and videos get the whole screen
+Gap from top
+General
+Get LibreOffice
+Getting today's pictures…
+Ghibli
+Glass
+Graphite
+Hanging
+Hanging joins the top edge like a laptop notch
+Hidden
+Hide in fullscreen
+Hold it down and drag
+Hover
+How long the pointer rests before it opens
+How long volume, caps lock… popups stay
+How quickly the island opens and closes
+How thick the line is over maximised windows
+In {} days
+Into Word it needs Office or LibreOffice
+Into another format
+Island in the music's colour
+It couldn't be saved
+It is in the AI tab already.
+It stays on your PC. Off in Settings, Tabs.
+Keep on the shelf
+Keep pill
+Keep room for the island
+Keeps the clock pill visible even when a fullscreen app is open
+Kept in the Tools tab
+Language
+Last: {}
+Last: {} · {}
+LibreOffice couldn't convert that file
+LibreOffice isn't there any more
+LibreOffice took too long
+Light
+Live captions
+Loading controls…
+Looking for apps on this PC…
+Looking…
+Looking… Windows may ask for your location first
+Lower shows more of what is behind the island and the dock
+Lyrics and colours while something plays
+Lyrics on closed island
+Magnifier
+Main screen
+Make it…
+Make them… (one PDF for all)
+Maximised and snapped windows stop below it
+Microphone
+Microphone mute
+Minimal
+Mirror Windows notifications in the island
+Mobile hotspot
+Mobile hotspot isn't available on this connection
+Mono
+Mono audio
+More Bluetooth settings
+More Wi-Fi settings
+More accessibility settings
+More display settings
+More files
+Move
+Muelle Settings
+Music
+Muted
+Muted apps
+Narrator
+Nature
+Nearby sharing
+Needs Office or LibreOffice (free)
+Needs a password: opening Windows' Wi-Fi list
+New note
+New notifications drop down from the island
+New notifications from your apps show up here
+New wallpaper every day
+Next to the original, which is unchanged
+Night light
+Night light can't be changed on this Windows build
+No AI apps found on this PC.
+No Wi-Fi adapter
+No app is playing sound
+No lyrics for this track
+No more fit
+No networks found
+No output device
+No paired devices
+No screenshot
+No sound device
+No wireless displays found
+None. Use the bell-off button on a notification to mute its app.
+Not adjustable on this screen
+Not all converted
+Not available
+Not converted
+Not converted: {}
+Not converted: {} and {} more
+Not saved. Muelle can't write to its folder: {}
+Not saved. There is a mistake in config.toml.
+Not supported on this Windows build
+Not there now
+Notes
+Nothing came out of that file
+Nothing counted here yet
+Nothing playing
+Nothing to do
+Notification access is off
+Notifications
+Notifications need your permission
+Notifications: not set up yet: see the Notifications tab
+Notifications: set up
+Ocean
+Of the words in the island, the dock and Settings
+Off
+Off: nothing is counted. It never leaves your PC.
+Office couldn't be started
+Office couldn't convert that file
+Office took too long
+On
+On the closed island, between the cover and the bars
+Only icons on the buttons
+Opacity
+Open Muelle when you sign in
+Open after hovering
+Open config file
+Open corners
+Open data folder
+Open height
+Open island
+Open island key
+Open network
+Open width
+Opens or closes the island from any app
+Or copy a website's link or a program's path, then press Paste link.
+Other screen
+Over maximised windows
+PC screen only
+Paired
+Paste link
+Pause notch
+Paused
+Photos
+Pick an area or a window, from any app
+Player doesn't report progress
+Player to follow
+Point at the closed island, or click it
+Pop up when Windows' banners are off
+Popup time
+Popups
+Project
+Quick Controls
+Quit
+Ready to paste; each one is saved in your Screenshots folder too
+Reminder
+Restart
+Rose
+Same as Windows
+Saved as {}
+Saved just now
+Saved {} ago
+Screen
+Screen time
+Screen {}
+Screenshot
+Screenshot key
+Screenshot taken
+Second screen only
+Secured
+Settings
+Settings error
+Shape
+Show it
+Show notch
+Show notifications
+Show the current line on the closed island while playing
+Show tray icon
+Shown beside the time; Windows means your short date
+Shrink to a thin line so it never covers tabs
+Solid when closed
+Song title on the closed island
+Sound output
+Space
+Speakers
+Start with Windows
+Startup and where the island shows
+Sticky keys
+Sticky keys aren't available
+Stopped; the rest wasn't converted
+Sunset
+Synced lyrics
+Tabs
+Tasks
+Text
+That PDF can't be read
+That device can only be connected from Windows' Bluetooth settings
+That file can't be read
+That file has a password
+That file has no name
+That folder can't be written to
+That kind of file can't be converted
+That picture couldn't be written
+The AI tab is full: hide one to add another.
+The clipboard has no link or program path.
+The closed island stays a thin line; hover it to see the music
+The last ones show here
+The one playing
+The picture service didn't answer
+The shelf is full
+Theme
+Theme, shape and size of the island
+Themes without an accent of their own use it, and follow when it changes
+Then go to another folder or app and drag them out again
+There is no room for the pictures
+There is no room to work in
+There is no wallpaper of your own to go back to
+These never pop up
+Thin line
+Thin line thickness
+Thin line while music plays
+This file can't be made into that format
+This file couldn't be converted
+This needs Microsoft Office or LibreOffice
+To drag out again anywhere
+To {}  ·  {}%
+Today
+Today's
+Todo
+Tomorrow
+Tools
+Troubleshoot
+Try again
+Turn off an app's banners in Windows to see it only here
+Turn on location for desktop apps to see networks
+Turn on the color filter shortcut in Settings once
+Under the record: the apps' icons, without their names
+Unknown title
+Violet
+Voice access
+Volume
+Volume per app
+Wait for this one first
+Wallpaper
+Wallpapers
+Website
+Weekday
+What drops down from the island
+What the closed island shows
+Whatever you start shows up here
+When a network connects or disconnects
+When nothing is playing
+When several apps have music, the island shows this one
+Where things are kept, and the version
+Which assistants the AI tab shows
+Which monitor shows the island
+Which tabs the open island has, and their keys
+While something plays
+Wi-Fi
+Wi-Fi is off
+Wider while music plays, with the title and artist beside the cover
+Windows
+Windows accent colour
+Windows behind don't show through; music colours still do
+Windows can't read that picture
+Windows couldn't join {}
+Windows couldn't list Wi-Fi networks
+Windows couldn't switch the display mode
+Windows didn't allow it just now
+Windows didn't change the mobile hotspot
+Windows didn't take the picture
+Windows didn't turn {} on
+Windows has no support for this file's format
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
+Windows kept {} on
+Windows notifications in the island
+Windows refused the change ({})
+Windows' picture support is missing
+Without it, right-click the island for Settings and Quit
+Working on it…
+Write something down…
+Yesterday
+You're all caught up
+Yours
+now
+under 1 min
+{} PDFs
+{} a day
+{} days ago
+{} documents
+{} done
+{} files saved
+{} h
+{} h {} min
+{} is out of range
+{} is taken by another app. Pick other keys in Settings.
+{} min
+{} on the shelf
+{} pictures
+{} presentations
+{} sound files
+{} spreadsheets
+{} videos
+{}d
+{}h
+{}m

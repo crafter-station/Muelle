@@ -1,0 +1,403 @@
+# Muelle translations: Русский (Russian) (ru)
+#
+# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
+# Keep every {} : a number or a name goes there. You may move it within the sentence,
+# or write {0}, {1}... to put the values in another order.
+# Lines starting with # are comments. Text with no line here shows in English.
+# Don't translate Muelle, Windows, or names of other products.
++{} background	+{} в фоне
+0 min	0 мин
+7 days	7 дней
+AI	ИИ
+Airplane mode	Режим «в самолете»
+Allow it in Windows Settings › Privacy & security › Notifications	Разрешите в разделе Параметры Windows › Конфиденциальность и защита › Уведомления
+Alt+`	Alt+`
+App	Приложение
+Area	Область
+Black	Черная
+Bluetooth	Bluetooth
+Bluetooth devices	Устройства Bluetooth
+Brightness	Яркость
+Ctrl+Shift+Space	Ctrl+Shift+Пробел
+Open island	Открыть остров
+Open island key	Клавиша открытия острова
+Opens or closes the island from any app	Открывает или закрывает остров из любого приложения
+Point at the closed island, or click it	Наведите курсор на закрытый остров или нажмите на него
+Screen {}	Экран {}
+Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
+Caps Lock	Caps Lock
+Cast	Трансляция
+Changing…	Изменение…
+Choose files	Выбрать файлы
+Clear	Очистить
+Clear all	Очистить все
+Clear all?	Очистить все?
+Clear?	Очистить?
+Clipboard	Буфер обмена
+Color filters	Цветовые фильтры
+Colours of the island	Цвета острова
+Connect	Подключиться
+Connected	Подключено
+Convert	Преобразовать
+Convert files	Преобразовать файлы
+Converted	Преобразовано
+Copied, and kept in the Tools tab	Скопировано и сохранено на вкладке «Инструменты»
+Copy	Копировать
+Copy screenshots	Копировать снимки экрана
+Couldn't keep a copy of your own wallpaper, so nothing was changed	Не удалось сохранить копию ваших обоев, поэтому ничего не изменено
+Couldn't save the picture	Не удалось сохранить изображение
+Couldn't save the picture: {}	Не удалось сохранить изображение: {}
+Ctrl+Print Screen	Ctrl+Print Screen
+Ctrl+Shift+S	Ctrl+Shift+S
+Daily	Ежедневно
+Date on the island's clock	Дата на часах острова
+Drag all	Перетащить все
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Выделите область или щелкните окно  ·  Enter — весь экран  ·  Esc
+Drop files here	Перетащите файлы сюда
+Drop pictures, videos or documents here	Перетащите сюда изображения, видео или документы
+Duplicate	Повторяющийся
+Energy saver	Экономия энергии
+Extend	Расширить
+Fetched from LRCLIB using only the song title and artist	Загружается из LRCLIB только по названию песни и исполнителю
+File shelf	Полка файлов
+Floating shape only	Только для плавающей формы
+Forest	Лес
+Games and videos get the whole screen	Игры и видео занимают весь экран
+Glass	Стекло
+Graphite	Графит
+Hanging joins the top edge like a laptop notch	Подвесной примыкает к верхнему краю, как вырез ноутбука
+Hold it down and drag	Зажмите и перетащите
+How long the pointer rests before it opens	Сколько держать указатель до открытия
+How long volume, caps lock… popups stay	Сколько видны окна громкости, Caps Lock…
+How thick the line is over maximised windows	Толщина линии над развернутыми окнами
+In {} days	Через {} дн.
+Into Word it needs Office or LibreOffice	Для Word нужен Office или LibreOffice
+Into another format	В другой формат
+Island in the music's colour	Остров в цвет музыки
+It couldn't be saved	Не удалось сохранить снимок экрана
+It stays on your PC. Off in Settings, Tabs.	Данные хранятся на ПК. Отключить учёт можно в разделе «Параметры › Вкладки».
+Keep on the shelf	Оставить на полке
+Kept in the Tools tab	Сохранено на вкладке «Инструменты»
+Last: {}	Последнее: {}
+Last: {} · {}	Последнее: {} · {}
+LibreOffice couldn't convert that file	LibreOffice не удалось преобразовать этот файл
+LibreOffice isn't there any more	LibreOffice больше не найден
+LibreOffice took too long	LibreOffice слишком долго не отвечал
+Light	Светлая
+Live captions	Динамические субтитры
+Loading controls…	Загрузка элементов управления…
+Lower shows more of what is behind the island and the dock	Чем ниже, тем лучше видно то, что за островом и доком
+Magnifier	Экранная лупа
+Make it…	Преобразовать в…
+Make them… (one PDF for all)	Преобразовать в… (один PDF для всех)
+Microphone	Микрофон
+Microphone mute	Отключение микрофона
+Mobile hotspot isn't available on this connection	Мобильный хот-спот недоступен для этого подключения
+Mono audio	Монозвук
+Move	Переместить
+Music	Музыка
+Muted	Без звука
+Muted apps	Заглушенные приложения
+Narrator	Экранный диктор
+Needs Office or LibreOffice (free)	Нужен Office или LibreOffice (бесплатно)
+Needs a password: opening Windows' Wi-Fi list	Нужен пароль: открываем список Wi-Fi Windows
+New note	Новая заметка
+New wallpaper every day	Новые обои каждый день
+Next to the original, which is unchanged	Рядом с оригиналом, который не изменяется
+Night light can't be changed on this Windows build	В этой сборке Windows нельзя изменить ночной свет
+No Wi-Fi adapter	Нет адаптера Wi-Fi
+No lyrics for this track	Нет текста для этой песни
+No more fit	Больше не помещается
+No output device	Нет устройства вывода
+No sound device	Нет звукового устройства
+None. Use the bell-off button on a notification to mute its app.	Нет. Чтобы заглушить приложение, нажмите кнопку с перечеркнутым колокольчиком в его уведомлении.
+Not adjustable on this screen	Не настраивается на этом экране
+Not all converted	Преобразовано не все
+Not available	Недоступно
+Not converted	Не преобразовано
+Not converted: {}	Не преобразовано: {}
+Not converted: {} and {} more	Не преобразовано: {} и еще {}
+Not saved. Muelle can't write to its folder: {}	Не сохранено. Muelle не может записать в свою папку: {}
+Not saved. There is a mistake in config.toml.	Не сохранено. В config.toml есть ошибка.
+Not supported on this Windows build	Не поддерживается в этой сборке Windows
+Not there now	Больше нет на месте
+Notes	Заметки
+Nothing came out of that file	При преобразовании не создано ни одного файла
+Nothing counted here yet	Экранное время ещё не записано
+Notifications	Уведомления
+Notifications need your permission	Для уведомлений нужно ваше разрешение
+Notifications: set up	Уведомления: настроены
+Ocean	Океан
+Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
+Off	Откл.
+Off: nothing is counted. It never leaves your PC.	Если отключить вкладку, учёт экранного времени остановится. Данные останутся на ПК.
+Office couldn't be started	Не удалось запустить Office
+Office couldn't convert that file	Office не удалось преобразовать этот файл
+Office took too long	Office слишком долго не отвечал
+On	Вкл.
+Only icons on the buttons	Только значки на кнопках
+Opacity	Непрозрачность
+Open Muelle when you sign in	Открывать Muelle при входе в систему
+Open config file	Открыть файл конфигурации
+Open data folder	Открыть папку данных
+Over maximised windows	Над развернутыми окнами
+PC screen only	Только экран компьютера
+Paired	Сопряжено
+Paste link	Вставить ссылку
+Pause notch	Приостановить вырез
+Paused	Пауза
+Pick an area or a window, from any app	Выберите область или окно в любом приложении
+Muelle Settings	Параметры Muelle
+Quick Controls	Быстрое управление
+Quit	Выход
+Reminder	Напоминание
+Restart	Перезапустить
+Rose	Роза
+Saved as {}	Сохранено как {}
+Saved just now	Сохранено только что
+Saved {} ago	Сохранено {} назад
+Screen	Экран
+Screen time	Экранное время
+Screenshot	Снимок экрана
+Screenshot key	Клавиши снимка экрана
+Second screen only	Только второй экран
+Settings	Параметры
+Settings error	Ошибка параметров
+Shape	Форма
+Show notch	Показать вырез
+Show notifications	Показывать уведомления
+Show tray icon	Показывать значок в трее
+Shown beside the time; Windows means your short date	Рядом со временем; Windows — ваш краткий формат даты
+Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
+Sound output	Вывод звука
+Speakers	Динамики
+Sticky keys	Залипание клавиш
+Sticky keys aren't available	Залипание клавиш недоступно
+Stopped; the rest wasn't converted	Остановлено; остальное не преобразовано
+Sunset	Закат
+Synced lyrics	Синхронизированный текст
+Tasks	Задачи
+Text	Текст
+That PDF can't be read	Не удается прочитать этот PDF
+That device can only be connected from Windows' Bluetooth settings	Это устройство можно подключить только в параметрах Bluetooth Windows
+That file can't be read	Не удается прочитать этот файл
+That file has a password	Этот файл защищен паролем
+That folder can't be written to	В эту папку нельзя записывать
+That kind of file can't be converted	Файлы такого типа нельзя преобразовать
+The last ones show here	Здесь появятся последние снимки экрана
+The picture service didn't answer	Сервис изображений не ответил
+The shelf is full	Полка заполнена
+Themes without an accent of their own use it, and follow when it changes	Темы без собственного акцента используют его и следуют за ним при смене
+Then go to another folder or app and drag them out again	Затем перейдите в другую папку или приложение и перетащите их туда
+There is no room for the pictures	Недостаточно места для изображений
+There is no wallpaper of your own to go back to	Нет ваших собственных обоев, чтобы вернуться к ним
+This file can't be made into that format	Этот файл нельзя преобразовать в этот формат
+This file couldn't be converted	Не удалось преобразовать этот файл
+This needs Microsoft Office or LibreOffice	Для этого нужен Microsoft Office или LibreOffice
+To drag out again anywhere	Чтобы потом перетащить куда угодно
+Today	Сегодня
+Today's	Обои дня
+Tomorrow	Завтра
+Tools	Инструменты
+Troubleshoot	Устранение неполадок
+Turn on location for desktop apps to see networks	Включите доступ к расположению для классических приложений, чтобы видеть сети
+Turn on the color filter shortcut in Settings once	Один раз включите сочетание клавиш для цветовых фильтров в Параметрах
+Unknown title	Без названия
+Violet	Фиалка
+Voice access	Голосовой доступ
+Volume	Громкость
+Wait for this one first	Сначала дождитесь завершения этого
+Wallpaper	Обои
+Wallpapers	Обои
+What the closed island shows	Что показывает закрытый остров
+Whatever you start shows up here	Здесь появится все, что вы запустите
+When nothing is playing	Когда ничего не играет
+Which monitor shows the island	На каком мониторе показывать остров
+Wi-Fi	Wi-Fi
+Windows accent colour	Акцентный цвет Windows
+Windows behind don't show through; music colours still do	Окна позади не просвечивают, а цвета музыки — да
+Windows can't read that picture	Windows не удается прочитать это изображение
+Windows couldn't join {}	Windows не удалось подключиться к {}
+Windows couldn't list Wi-Fi networks	Windows не удалось получить список сетей Wi-Fi
+Windows couldn't switch the display mode	Windows не удалось переключить режим отображения
+Windows didn't allow it just now	Windows сейчас не разрешила это
+Windows didn't change the mobile hotspot	Windows не изменила мобильный хот-спот
+Windows didn't take the picture	Windows не приняла изображение
+Windows didn't turn {} on	Не удалось включить: {}
+Windows has no support for this file's format	Windows не поддерживает формат этого файла
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows не нашла ваши устройства Bluetooth. Если ее собственная страница Bluetooth тоже продолжает поиск, Windows может найти проблему.
+Windows kept {} on	Не удалось выключить: {}
+Working on it…	Выполняется…
+Write something down…	Запишите что-нибудь…
+Yesterday	Вчера
+You're all caught up	Новых уведомлений нет
+Yours	Ваши
+now	сейчас
+under 1 min	менее 1 мин
+{} PDFs	PDF: {}
+{} a day	{} в день
+{} days ago	{} дн. назад
+{} documents	Документов: {}
+{} files saved	Сохранено файлов: {}
+{} h	{} ч
+{} h {} min	{} ч {} мин
+{} is out of range	{} вне зоны доступа
+{} min	{} мин
+{} on the shelf	На полке: {}
+{} pictures	Изображений: {}
+{} presentations	Презентаций: {}
+{} sound files	Аудиофайлов: {}
+{} spreadsheets	Таблиц: {}
+{} videos	Видео: {}
+{}d	{} дн.
+{}h	{} ч
+{}m	{} мин
+Thin line while music plays	Тонкая линия во время музыки
+The closed island stays a thin line; hover it to see the music	Закрытый остров остаётся тонкой линией; наведите указатель, чтобы увидеть музыку
+Song title on the closed island	Название песни на закрытом острове
+Wider while music plays, with the title and artist beside the cover	Шире, пока играет музыка: название и исполнитель рядом с обложкой
+Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
+Volume per app	Громкость приложений
+No app is playing sound	Ни одно приложение не воспроизводит звук
+Mono	Серый
+Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
+Add a task, e.g. Pay rent friday	Добавьте задачу, например: Оплатить аренду 18:00
+Add your own	Добавить свои
+Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
+Assistants	Ассистенты
+Automatic	Автоматически
+It is in the AI tab already.	Этот ассистент уже на вкладке ИИ.
+Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
+Player to follow	Предпочитаемый плеер
+The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
+Website	Сайт
+Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
+Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
+Todo	Задачи
+{} done	Выполнено: {}
+Clock while music plays	Часы во время музыки
+Disconnected	Отключено
+Bluetooth devices disconnecting	Отключение устройств Bluetooth
+Player doesn't report progress	Плеер не передаёт прогресс воспроизведения
+Lyrics on closed island	Текст песни на закрытом острове
+Show the current line on the closed island while playing	Показывать текущую строку на закрытом острове во время воспроизведения
+Keeps the clock pill visible even when a fullscreen app is open	Оставляет капсулу часов видимой даже в полноэкранных приложениях
+Data folder	Папка данных
+Click	Клик
+Hover	Наведение
+Clock	Часы
+Day and month	День и месяц
+Empty pill	Пустая капсула
+Floating	Плавающий
+Follow mouse	Следовать за мышью
+Hanging	Подвесной
+Keep pill	Оставить капсулу
+Main screen	Основной экран
+Thin line	Тонкая линия
+Windows	Windows
+Other screen	Другой экран
+Weekday	День недели
+Hidden	Скрыт
+
+AI apps on this PC, a website, or any program	AI apps on this PC, a website, or any program
+Accessibility	Accessibility
+Always show clock in fullscreen	Always show clock in fullscreen
+Anime	Anime
+Appearance	Appearance
+Behaviour	Behaviour
+Bluetooth is off	Bluetooth is off
+Built-in screen	Built-in screen
+Calm	Calm
+Cancel	Cancel
+City	City
+Click one to show or hide it in the AI tab	Click one to show or hide it in the AI tab
+Click to add	Click to add
+Clock size	Clock size
+Close after leaving	Close after leaving
+Closed corners	Closed corners
+Closed height	Closed height
+Closed width	Closed width
+Connected, secured	Connected, secured
+Data & about	Data & about
+Delete it?	Delete it?
+Disconnect	Disconnect
+From the section you switch "Daily" on for in the Wallpapers tab	From the section you switch "Daily" on for in the Wallpapers tab
+Gap from top	Gap from top
+General	General
+Get LibreOffice	Get LibreOffice
+Getting today's pictures…	Getting today's pictures…
+Ghibli	Ghibli
+Hide in fullscreen	Hide in fullscreen
+How quickly the island opens and closes	How quickly the island opens and closes
+Keep room for the island	Keep room for the island
+Language	Language
+Looking for apps on this PC…	Looking for apps on this PC…
+Looking…	Looking…
+Looking… Windows may ask for your location first	Looking… Windows may ask for your location first
+Lyrics and colours while something plays	Lyrics and colours while something plays
+Minimal	Minimal
+Mirror Windows notifications in the island	Mirror Windows notifications in the island
+Mobile hotspot	Mobile hotspot
+More Bluetooth settings	More Bluetooth settings
+More Wi-Fi settings	More Wi-Fi settings
+More accessibility settings	More accessibility settings
+More display settings	More display settings
+More files	More files
+Nature	Nature
+Nearby sharing	Nearby sharing
+New notifications drop down from the island	New notifications drop down from the island
+New notifications from your apps show up here	New notifications from your apps show up here
+Night light	Night light
+No AI apps found on this PC.	No AI apps found on this PC.
+No networks found	No networks found
+No paired devices	No paired devices
+No screenshot	No screenshot
+No wireless displays found	No wireless displays found
+Nothing playing	Nothing playing
+Nothing to do	Nothing to do
+Notification access is off	Notification access is off
+Notifications: not set up yet: see the Notifications tab	Notifications: not set up yet: see the Notifications tab
+On the closed island, between the cover and the bars	On the closed island, between the cover and the bars
+Open after hovering	Open after hovering
+Open corners	Open corners
+Open height	Open height
+Open network	Open network
+Open width	Open width
+Photos	Photos
+Popup time	Popup time
+Popups	Popups
+Project	Project
+Ready to paste; each one is saved in your Screenshots folder too	Ready to paste; each one is saved in your Screenshots folder too
+Same as Windows	Same as Windows
+Screenshot taken	Screenshot taken
+Secured	Secured
+Show it	Show it
+Solid when closed	Solid when closed
+Space	Space
+Start with Windows	Start with Windows
+Startup and where the island shows	Startup and where the island shows
+Tabs	Tabs
+That file has no name	That file has no name
+That picture couldn't be written	That picture couldn't be written
+The AI tab is full: hide one to add another.	The AI tab is full: hide one to add another.
+The one playing	The one playing
+Theme	Theme
+Theme, shape and size of the island	Theme, shape and size of the island
+There is no room to work in	There is no room to work in
+These never pop up	These never pop up
+Thin line thickness	Thin line thickness
+To {}  ·  {}%	To {}  ·  {}%
+Try again	Try again
+Under the record: the apps' icons, without their names	Under the record: the apps' icons, without their names
+What drops down from the island	What drops down from the island
+When a network connects or disconnects	When a network connects or disconnects
+When several apps have music, the island shows this one	When several apps have music, the island shows this one
+Where things are kept, and the version	Where things are kept, and the version
+Which assistants the AI tab shows	Which assistants the AI tab shows
+Which tabs the open island has, and their keys	Which tabs the open island has, and their keys
+While something plays	While something plays
+Wi-Fi is off	Wi-Fi is off
+Windows notifications in the island	Windows notifications in the island
+Windows refused the change ({})	Windows refused the change ({})
+Windows' picture support is missing	Windows' picture support is missing
+{} is taken by another app. Pick other keys in Settings.	{} is taken by another app. Pick other keys in Settings.

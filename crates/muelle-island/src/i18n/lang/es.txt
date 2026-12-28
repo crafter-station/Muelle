@@ -1,0 +1,403 @@
+# Muelle translations: Español (Spanish) (es)
+#
+# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
+# Keep every {} : a number or a name goes there. You may move it within the sentence,
+# or write {0}, {1}... to put the values in another order.
+# Lines starting with # are comments. Text with no line here shows in English.
+# Don't translate Muelle, Windows, or names of other products.
++{} background	+{} en segundo plano
+0 min	0 min
+7 days	7 días
+AI	IA
+Airplane mode	Modo avión
+Allow it in Windows Settings › Privacy & security › Notifications	Permítelo en Configuración de Windows › Privacidad y seguridad › Notificaciones
+Alt+`	Alt+`
+App	Aplicación
+Area	Área
+Black	Negro
+Bluetooth	Bluetooth
+Bluetooth devices	Dispositivos Bluetooth
+Brightness	Brillo
+Ctrl+Shift+Space	Ctrl+Mayús+Espacio
+Open island	Abrir isla
+Open island key	Tecla para abrir la isla
+Opens or closes the island from any app	Abre o cierra la isla desde cualquier aplicación
+Point at the closed island, or click it	Apunte a la isla cerrada o haga clic en ella
+Screen {}	Pantalla {}
+Brightness can't be changed on this screen	No se puede cambiar el brillo de esta pantalla
+Caps Lock	Bloq Mayús
+Cast	Transmitir
+Changing…	Cambiando…
+Choose files	Elegir archivos
+Clear	Borrar
+Clear all	Borrar todo
+Clear all?	¿Borrar todo?
+Clear?	¿Borrar?
+Clipboard	Portapapeles
+Color filters	Filtros de color
+Colours of the island	Colores de la isla
+Connect	Conectar
+Connected	Conectado
+Convert	Convertir
+Convert files	Convertir archivos
+Converted	Convertido
+Copied, and kept in the Tools tab	Copiado y guardado en la pestaña Herramientas
+Copy	Copiar
+Copy screenshots	Copiar capturas
+Couldn't keep a copy of your own wallpaper, so nothing was changed	No se pudo guardar una copia de tu fondo de pantalla, así que no se cambió nada
+Couldn't save the picture	No se pudo guardar la imagen
+Couldn't save the picture: {}	No se pudo guardar la imagen: {}
+Ctrl+Print Screen	Ctrl+Impr Pant
+Ctrl+Shift+S	Ctrl+Mayús+S
+Daily	Diario
+Date on the island's clock	Fecha en el reloj de la isla
+Drag all	Arrastrar todo
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Arrastra sobre un área o haz clic en una ventana  ·  Entrar captura todo  ·  Esc
+Drop files here	Suelta archivos aquí
+Drop pictures, videos or documents here	Suelta imágenes, vídeos o documentos aquí
+Duplicate	Duplicar
+Energy saver	Ahorro de energía
+Extend	Extender
+Fetched from LRCLIB using only the song title and artist	Obtenida de LRCLIB solo con el título y el artista
+File shelf	Estante de archivos
+Floating shape only	Solo con forma flotante
+Forest	Bosque
+Games and videos get the whole screen	Los juegos y vídeos ocupan toda la pantalla
+Glass	Cristal
+Graphite	Grafito
+Hanging joins the top edge like a laptop notch	Colgante se une al borde superior como la muesca de un portátil
+Hold it down and drag	Mantén pulsado y arrastra
+How long the pointer rests before it opens	Cuánto tiempo descansa el puntero antes de abrirse
+How long volume, caps lock… popups stay	Cuánto duran los avisos de volumen, Bloq Mayús…
+How thick the line is over maximised windows	El grosor de la línea sobre ventanas maximizadas
+In {} days	En {} días
+Into Word it needs Office or LibreOffice	A Word necesita Office o LibreOffice
+Into another format	A otro formato
+Island in the music's colour	Isla del color de la música
+It couldn't be saved	No se pudo guardar la captura
+It stays on your PC. Off in Settings, Tabs.	Los datos se guardan en tu PC. Desactiva el registro en Configuración › Pestañas.
+Keep on the shelf	Dejar en el estante
+Kept in the Tools tab	Guardado en la pestaña Herramientas
+Last: {}	Última: {}
+Last: {} · {}	Última: {} · {}
+LibreOffice couldn't convert that file	LibreOffice no pudo convertir ese archivo
+LibreOffice isn't there any more	LibreOffice ya no está instalado
+LibreOffice took too long	LibreOffice tardó demasiado
+Light	Claro
+Live captions	Subtítulos en directo
+Loading controls…	Cargando controles…
+Lower shows more of what is behind the island and the dock	Más baja deja ver más lo que hay detrás de la isla y el dock
+Magnifier	Lupa
+Make it…	Convertir en…
+Make them… (one PDF for all)	Convertir en… (un PDF para todas)
+Microphone	Micrófono
+Microphone mute	Micrófono silenciado
+Mobile hotspot isn't available on this connection	El punto de acceso móvil no está disponible en esta conexión
+Mono audio	Audio mono
+Move	Mover
+Music	Música
+Muted	Silenciado
+Muted apps	Aplicaciones silenciadas
+Narrator	Narrador
+Needs Office or LibreOffice (free)	Necesita Office o LibreOffice (gratis)
+Needs a password: opening Windows' Wi-Fi list	Requiere contraseña: abriendo la lista Wi-Fi de Windows
+New note	Nueva nota
+New wallpaper every day	Fondo de pantalla nuevo cada día
+Next to the original, which is unchanged	Junto al original, que no cambia
+Night light can't be changed on this Windows build	La luz nocturna no se puede cambiar en esta compilación de Windows
+No Wi-Fi adapter	No hay adaptador Wi-Fi
+No lyrics for this track	No hay letra para esta canción
+No more fit	No caben más
+No output device	Ningún dispositivo de salida
+No sound device	Ningún dispositivo de sonido
+None. Use the bell-off button on a notification to mute its app.	Ninguna. Usa el botón de campana tachada de una notificación para silenciar su aplicación.
+Not adjustable on this screen	No ajustable en esta pantalla
+Not all converted	No se convirtió todo
+Not available	No disponible
+Not converted	No convertido
+Not converted: {}	No convertido: {}
+Not converted: {} and {} more	No convertidos: {} y {} más
+Not saved. Muelle can't write to its folder: {}	No se guardó. Muelle no puede escribir en su carpeta: {}
+Not saved. There is a mistake in config.toml.	No se guardó. Hay un error en config.toml.
+Not supported on this Windows build	No compatible con esta compilación de Windows
+Not there now	Ya no está ahí
+Notes	Notas
+Nothing came out of that file	La conversión no generó ningún archivo
+Nothing counted here yet	Aún no se ha registrado tiempo de pantalla
+Notifications	Notificaciones
+Notifications need your permission	Las notificaciones necesitan tu permiso
+Notifications: set up	Notificaciones: configuradas
+Ocean	Océano
+Of the words in the island, the dock and Settings	De los textos de la isla, el dock y Configuración
+Off	Desactivado
+Off: nothing is counted. It never leaves your PC.	Si desactivas la pestaña, no se registra el tiempo de pantalla. Los datos se quedan en tu PC.
+Office couldn't be started	No se pudo iniciar Office
+Office couldn't convert that file	Office no pudo convertir ese archivo
+Office took too long	Office tardó demasiado
+On	Activado
+Only icons on the buttons	Solo iconos en los botones
+Opacity	Opacidad
+Open Muelle when you sign in	Abrir Muelle al iniciar sesión
+Open config file	Abrir archivo de configuración
+Open data folder	Abrir carpeta de datos
+Over maximised windows	Sobre ventanas maximizadas
+PC screen only	Solo pantalla de PC
+Paired	Emparejado
+Paste link	Pegar vínculo
+Pause notch	Pausar muesca
+Paused	En pausa
+Pick an area or a window, from any app	Elige un área o una ventana, desde cualquier aplicación
+Muelle Settings	Configuración de Muelle
+Quick Controls	Controles rápidos
+Quit	Salir
+Reminder	Recordatorio
+Restart	Reiniciar
+Rose	Rosa
+Saved as {}	Guardado como {}
+Saved just now	Guardado ahora mismo
+Saved {} ago	Guardado hace {}
+Screen	Pantalla
+Screen time	Tiempo de pantalla
+Screenshot	Captura de pantalla
+Screenshot key	Tecla de captura
+Second screen only	Solo segunda pantalla
+Settings	Configuración
+Settings error	Error de configuración
+Shape	Forma
+Show notch	Mostrar muesca
+Show notifications	Mostrar notificaciones
+Show tray icon	Mostrar icono de bandeja
+Shown beside the time; Windows means your short date	Se muestra junto a la hora; Windows es tu fecha corta
+Shrink to a thin line so it never covers tabs	Reducir a una línea fina para no tapar pestañas
+Sound output	Salida de sonido
+Speakers	Altavoces
+Sticky keys	Teclas especiales
+Sticky keys aren't available	Las teclas especiales no están disponibles
+Stopped; the rest wasn't converted	Detenido; el resto no se convirtió
+Sunset	Atardecer
+Synced lyrics	Letras sincronizadas
+Tasks	Tareas
+Text	Texto
+That PDF can't be read	No se puede leer ese PDF
+That device can only be connected from Windows' Bluetooth settings	Ese dispositivo solo se puede conectar desde la configuración de Bluetooth de Windows
+That file can't be read	No se puede leer ese archivo
+That file has a password	Ese archivo tiene contraseña
+That folder can't be written to	No se puede escribir en esa carpeta
+That kind of file can't be converted	Ese tipo de archivo no se puede convertir
+The last ones show here	Aquí verás tus capturas recientes
+The picture service didn't answer	El servicio de imágenes no respondió
+The shelf is full	El estante está lleno
+Themes without an accent of their own use it, and follow when it changes	Los temas sin acento propio lo usan y lo siguen cuando cambia
+Then go to another folder or app and drag them out again	Luego ve a otra carpeta o aplicación y arrástralos fuera
+There is no room for the pictures	No hay espacio para las imágenes
+There is no wallpaper of your own to go back to	No hay ningún fondo de pantalla tuyo al que volver
+This file can't be made into that format	Este archivo no se puede convertir a ese formato
+This file couldn't be converted	No se pudo convertir este archivo
+This needs Microsoft Office or LibreOffice	Esto requiere Microsoft Office o LibreOffice
+To drag out again anywhere	Para arrastrar de nuevo a cualquier sitio
+Today	Hoy
+Today's	De hoy
+Tomorrow	Mañana
+Tools	Herramientas
+Troubleshoot	Solucionar problemas
+Turn on location for desktop apps to see networks	Activa la ubicación para aplicaciones de escritorio para ver redes
+Turn on the color filter shortcut in Settings once	Activa una vez el método abreviado del filtro de color en Configuración
+Unknown title	Título desconocido
+Violet	Violeta
+Voice access	Acceso por voz
+Volume	Volumen
+Wait for this one first	Espera a que termine este
+Wallpaper	Fondo de pantalla
+Wallpapers	Fondos de pantalla
+What the closed island shows	Lo que muestra la isla cerrada
+Whatever you start shows up here	Lo que pongas aparece aquí
+When nothing is playing	Cuando no suena nada
+Which monitor shows the island	Qué monitor muestra la isla
+Wi-Fi	Wi-Fi
+Windows accent colour	Color de énfasis de Windows
+Windows behind don't show through; music colours still do	Las ventanas de detrás no se transparentan; los colores de la música sí
+Windows can't read that picture	Windows no puede leer esa imagen
+Windows couldn't join {}	Windows no pudo conectarse a {}
+Windows couldn't list Wi-Fi networks	Windows no pudo mostrar las redes Wi-Fi
+Windows couldn't switch the display mode	Windows no pudo cambiar el modo de pantalla
+Windows didn't allow it just now	Windows no lo permitió ahora
+Windows didn't change the mobile hotspot	Windows no cambió el punto de acceso móvil
+Windows didn't take the picture	Windows no aceptó la imagen
+Windows didn't turn {} on	Windows no activó {}
+Windows has no support for this file's format	Windows no admite el formato de este archivo
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows no ha encontrado tus dispositivos Bluetooth. Si su propia página de Bluetooth también sigue buscando, Windows puede buscar el problema.
+Windows kept {} on	Windows mantuvo {} activado
+Working on it…	Trabajando en ello…
+Write something down…	Escribe algo…
+Yesterday	Ayer
+You're all caught up	Estás al día
+Yours	Tuyo
+now	ahora
+under 1 min	menos de 1 min
+{} PDFs	{} PDF
+{} a day	{} al día
+{} days ago	Hace {} días
+{} documents	{} documentos
+{} files saved	{} archivos guardados
+{} h	{} h
+{} h {} min	{} h {} min
+{} is out of range	{} está fuera de alcance
+{} min	{} min
+{} on the shelf	{} en el estante
+{} pictures	{} imágenes
+{} presentations	{} presentaciones
+{} sound files	{} archivos de sonido
+{} spreadsheets	{} hojas de cálculo
+{} videos	{} vídeos
+{}d	{} d
+{}h	{} h
+{}m	{} min
+Thin line while music plays	Línea fina mientras suena música
+The closed island stays a thin line; hover it to see the music	La isla cerrada sigue siendo una línea fina; pasa el puntero para ver la música
+Song title on the closed island	Título de la canción en la isla cerrada
+Wider while music plays, with the title and artist beside the cover	Más ancha mientras suena música, con el título y el artista junto a la portada
+Maximised and snapped windows stop below it	Las ventanas maximizadas y acopladas quedan debajo
+Volume per app	Volumen por aplicación
+No app is playing sound	Ninguna aplicación está reproduciendo sonido
+Mono	Gris
+Without it, right-click the island for Settings and Quit	Sin él, haz clic derecho en la isla para Configuración y Salir
+Add a task, e.g. Pay rent friday	Añade una tarea, p. ej. Pagar el alquiler 18:00
+Add your own	Añadir los tuyos
+Apps show up here once they play something.	Las apps aparecen aquí cuando reproducen algo.
+Assistants	Asistentes
+Automatic	Automático
+It is in the AI tab already.	Este asistente ya está en la pestaña IA.
+Or copy a website's link or a program's path, then press Paste link.	O copia el enlace de un sitio web o la ruta de un programa y pulsa Pegar vínculo.
+Player to follow	Reproductor preferido
+The clipboard has no link or program path.	El portapapeles no tiene un enlace ni la ruta de un programa.
+Website	Sitio web
+Pop up when Windows' banners are off	Mostrar avisos aunque Windows no muestre banners
+Turn off an app's banners in Windows to see it only here	Desactiva los banners de la app en Windows para ver sus avisos solo en la isla
+Todo	Tareas
+{} done	{} hechas
+Clock while music plays	Reloj mientras suena música
+Disconnected	Desconectado
+Bluetooth devices disconnecting	Dispositivos Bluetooth que se desconectan
+Player doesn't report progress	El reproductor no informa el progreso
+Lyrics on closed island	Letras en la isla cerrada
+Show the current line on the closed island while playing	Mostrar la línea actual en la isla cerrada durante la reproducción
+Keeps the clock pill visible even when a fullscreen app is open	Mantiene visible la píldora del reloj incluso con apps en pantalla completa
+Data folder	Carpeta de datos
+Click	Hacer clic
+Hover	Pasar el puntero
+Clock	Reloj
+Day and month	Día y mes
+Empty pill	Píldora vacía
+Floating	Flotante
+Follow mouse	Seguir al mouse
+Hanging	Colgante
+Keep pill	Mantener píldora
+Main screen	Pantalla principal
+Thin line	Línea fina
+Windows	Windows
+Other screen	Otra pantalla
+Weekday	Día de la semana
+Hidden	Oculta
+
+AI apps on this PC, a website, or any program	AI apps on this PC, a website, or any program
+Accessibility	Accessibility
+Always show clock in fullscreen	Always show clock in fullscreen
+Anime	Anime
+Appearance	Appearance
+Behaviour	Behaviour
+Bluetooth is off	Bluetooth is off
+Built-in screen	Built-in screen
+Calm	Calm
+Cancel	Cancel
+City	City
+Click one to show or hide it in the AI tab	Click one to show or hide it in the AI tab
+Click to add	Click to add
+Clock size	Clock size
+Close after leaving	Close after leaving
+Closed corners	Closed corners
+Closed height	Closed height
+Closed width	Closed width
+Connected, secured	Connected, secured
+Data & about	Data & about
+Delete it?	Delete it?
+Disconnect	Disconnect
+From the section you switch "Daily" on for in the Wallpapers tab	From the section you switch "Daily" on for in the Wallpapers tab
+Gap from top	Gap from top
+General	General
+Get LibreOffice	Get LibreOffice
+Getting today's pictures…	Getting today's pictures…
+Ghibli	Ghibli
+Hide in fullscreen	Hide in fullscreen
+How quickly the island opens and closes	How quickly the island opens and closes
+Keep room for the island	Keep room for the island
+Language	Language
+Looking for apps on this PC…	Looking for apps on this PC…
+Looking…	Looking…
+Looking… Windows may ask for your location first	Looking… Windows may ask for your location first
+Lyrics and colours while something plays	Lyrics and colours while something plays
+Minimal	Minimal
+Mirror Windows notifications in the island	Mirror Windows notifications in the island
+Mobile hotspot	Mobile hotspot
+More Bluetooth settings	More Bluetooth settings
+More Wi-Fi settings	More Wi-Fi settings
+More accessibility settings	More accessibility settings
+More display settings	More display settings
+More files	More files
+Nature	Nature
+Nearby sharing	Nearby sharing
+New notifications drop down from the island	New notifications drop down from the island
+New notifications from your apps show up here	New notifications from your apps show up here
+Night light	Night light
+No AI apps found on this PC.	No AI apps found on this PC.
+No networks found	No networks found
+No paired devices	No paired devices
+No screenshot	No screenshot
+No wireless displays found	No wireless displays found
+Nothing playing	Nothing playing
+Nothing to do	Nothing to do
+Notification access is off	Notification access is off
+Notifications: not set up yet: see the Notifications tab	Notifications: not set up yet: see the Notifications tab
+On the closed island, between the cover and the bars	On the closed island, between the cover and the bars
+Open after hovering	Open after hovering
+Open corners	Open corners
+Open height	Open height
+Open network	Open network
+Open width	Open width
+Photos	Photos
+Popup time	Popup time
+Popups	Popups
+Project	Project
+Ready to paste; each one is saved in your Screenshots folder too	Ready to paste; each one is saved in your Screenshots folder too
+Same as Windows	Same as Windows
+Screenshot taken	Screenshot taken
+Secured	Secured
+Show it	Show it
+Solid when closed	Solid when closed
+Space	Space
+Start with Windows	Start with Windows
+Startup and where the island shows	Startup and where the island shows
+Tabs	Tabs
+That file has no name	That file has no name
+That picture couldn't be written	That picture couldn't be written
+The AI tab is full: hide one to add another.	The AI tab is full: hide one to add another.
+The one playing	The one playing
+Theme	Theme
+Theme, shape and size of the island	Theme, shape and size of the island
+There is no room to work in	There is no room to work in
+These never pop up	These never pop up
+Thin line thickness	Thin line thickness
+To {}  ·  {}%	To {}  ·  {}%
+Try again	Try again
+Under the record: the apps' icons, without their names	Under the record: the apps' icons, without their names
+What drops down from the island	What drops down from the island
+When a network connects or disconnects	When a network connects or disconnects
+When several apps have music, the island shows this one	When several apps have music, the island shows this one
+Where things are kept, and the version	Where things are kept, and the version
+Which assistants the AI tab shows	Which assistants the AI tab shows
+Which tabs the open island has, and their keys	Which tabs the open island has, and their keys
+While something plays	While something plays
+Wi-Fi is off	Wi-Fi is off
+Windows notifications in the island	Windows notifications in the island
+Windows refused the change ({})	Windows refused the change ({})
+Windows' picture support is missing	Windows' picture support is missing
+{} is taken by another app. Pick other keys in Settings.	{} is taken by another app. Pick other keys in Settings.
