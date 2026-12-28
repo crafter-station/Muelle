@@ -276,6 +276,8 @@ export function IslandBarSettingsView({
                     s.island.hover_delay_ms, 0, 1000, "ms", (v) => section("island", { hover_delay_ms: v }))}
                 {slider(texts.islandBarCollapseDelay, texts.islandBarCollapseDelayHint,
                     s.island.collapse_delay_ms, 100, 1500, "ms", (v) => section("island", { collapse_delay_ms: v }))}
+                {slider(texts.islandBarPopupsDurationMs, texts.islandBarPopupsDurationMsHint, s.popups.duration_ms,
+                    800, 5000, "ms", (v) => section("popups", { duration_ms: v }))}
             </Card>
 
             <Card title={texts.islandBarCardPopups}>
@@ -295,8 +297,6 @@ export function IslandBarSettingsView({
                     (v) => section("popups", { wifi: v }), "indicators")}
                 {toggle(texts.islandBarPopupsNotifications, texts.islandBarPopupsNotificationsHint, s.popups.notifications,
                     (v) => section("popups", { notifications: v }), "info")}
-                {slider(texts.islandBarPopupsDurationMs, texts.islandBarPopupsDurationMsHint, s.popups.duration_ms,
-                    800, 5000, "ms", (v) => section("popups", { duration_ms: v }))}
             </Card>
 
             <Card title={texts.islandBarCardTabs}>

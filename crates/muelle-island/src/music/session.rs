@@ -4,6 +4,7 @@
 //! All WinRT work happens on threadpool/MTA threads; the UI thread only gets
 //! `AppEvent::Media` snapshots and calls `act` for buttons (non-blocking).
 
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
 use windows::Foundation::TypedEventHandler;
@@ -27,7 +28,42 @@ use crate::log;
 /// The player the island follows (`music.player`, #27); "" = the usual rule.
 static PLAYER: Mutex<String> = Mutex::new(String::new());
 /// Every player that had a session since Muelle started, for Settings.
+/// Muelle's Settings runs in another process, so the list is kept on disk too.
 static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn seen_file() -> PathBuf {
+    crate::config::data_dir().join("players.json")
+}
+
+fn merge_seen(seen: &mut Vec<String>, list: &[String]) -> bool {
+    let mut changed = false;
+    for id in list {
+        if !id.is_empty() && !seen.iter().any(|s| s.eq_ignore_ascii_case(id)) {
+            seen.push(id.clone());
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn load_seen_from(path: &Path) -> Vec<String> {
+    let mut seen = SEEN.lock().map(|s| s.clone()).unwrap_or_default();
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    if let Ok(list) = serde_json::from_str::<Vec<String>>(&text) {
+        if merge_seen(&mut seen, &list) {
+            if let Ok(mut cur) = SEEN.lock() {
+                *cur = seen.clone();
+            }
+        }
+    }
+    seen
+}
+
+fn save_seen_to(path: &Path, seen: &[String]) {
+    if let Ok(json) = serde_json::to_string(seen) {
+        let _ = std::fs::write(path, json);
+    }
+}
 /// The running service, so a new choice shows at once.
 static LIVE: Mutex<Option<Weak<Shared>>> = Mutex::new(None);
 
@@ -54,9 +90,10 @@ pub fn set_player(player: &str) {
     }
 }
 
-/// The players seen with music since Muelle started, oldest first.
+/// The players seen with music since Muelle started, oldest first, including
+/// those written by the island in Muelle's dock process.
 pub fn players_seen() -> Vec<String> {
-    SEEN.lock().map(|s| s.clone()).unwrap_or_default()
+    load_seen_from(&seen_file())
 }
 
 /// Largest thumbnail we read (bytes); art is small, this guards odd sources.
@@ -337,10 +374,15 @@ fn refresh(weak: &Weak<Shared>) {
     }
     st.sessions = kept;
     if let Ok(mut seen) = SEEN.lock() {
+        let mut changed = false;
         for t in &st.sessions {
             if !t.id.is_empty() && !seen.iter().any(|s| s.eq_ignore_ascii_case(&t.id)) {
                 seen.push(t.id.clone());
+                changed = true;
             }
+        }
+        if changed {
+            save_seen_to(&seen_file(), &seen);
         }
     }
 
@@ -620,5 +662,31 @@ mod tests {
         assert!(keep(APPLE, "AC-DC", ""));
         assert!(keep(APPLE, "Queen \u{2014} Live", "Live Killers"));
         assert!(keep("Spotify.exe", "Queen \u{2014} Jazz", ""));
+    }
+
+    #[test]
+    fn merge_seen_deduplicates_case_insensitively() {
+        let mut seen = vec!["Spotify.exe".to_string()];
+        let list = ["spotify.exe".to_string(), "vlc.exe".to_string()];
+        assert!(merge_seen(&mut seen, &list));
+        assert_eq!(seen, ["Spotify.exe", "vlc.exe"]);
+        assert!(!merge_seen(&mut seen, &["VLC.EXE".to_string()]));
+    }
+
+    #[test]
+    fn seen_players_survive_a_save_and_load_round_trip() {
+        let dir = std::env::temp_dir().join(format!("muelle-seen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("players.json");
+        let mut seen = Vec::new();
+        seen.push("Spotify.exe".to_string());
+        save_seen_to(&path, &seen);
+        let loaded = load_seen_from(&path);
+        assert_eq!(loaded, ["Spotify.exe"]);
+        let mut seen2 = Vec::new();
+        seen2.push("vlc.exe".to_string());
+        save_seen_to(&path, &seen2);
+        // The in-memory list keeps the first players and adds the new one.
+        assert_eq!(load_seen_from(&path), ["Spotify.exe", "vlc.exe"]);
     }
 }
