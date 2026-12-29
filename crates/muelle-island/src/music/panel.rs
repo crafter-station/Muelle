@@ -665,9 +665,9 @@ impl MusicPanel {
 
     /// Rebuilds the launch buttons when the preferred player (or icon-only
     /// mode) changed, so a choice in Settings appears on the island at once.
-    fn refresh_places(&mut self, ctx: &Ctx) {
+    fn refresh_places(&mut self, ctx: &Ctx) -> bool {
         if !self.places_changed(&ctx.cfg.music.player, ctx.cfg.music.icons_only) {
-            return;
+            return false;
         }
         self.places = empty::places(
             ctx.dev,
@@ -675,6 +675,7 @@ impl MusicPanel {
             &[],
             ctx.cfg.music.icons_only,
         );
+        true
     }
 
     /// Re-reads the default speaker (it may have changed) and the volume
@@ -1168,9 +1169,9 @@ impl Panel for MusicPanel {
                 }
             }
             AppEvent::ConfigChanged => {
-                self.refresh_places(ctx);
+                let rebuilt = self.refresh_places(ctx);
                 self.maybe_fetch_lyrics(ctx);
-                self.snap.is_some()
+                rebuilt || self.snap.is_some()
             }
             AppEvent::Lyrics { key, lines } => {
                 if self.lyrics_pending.as_ref() == Some(key) {

@@ -174,7 +174,11 @@ pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: b
             player = SPOTIFY;
         }
     } else if !player.is_empty() && player_target(player, &known, opens).is_none() {
-        known.extend(start_menu(player));
+        if let Some(exe) = crate::music::session::player_path(player) {
+            known.push(exe);
+        } else {
+            known.extend(start_menu(player));
+        }
     }
     choose(opens, player, &known)
         .into_iter()

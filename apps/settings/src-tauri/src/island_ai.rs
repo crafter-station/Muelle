@@ -222,7 +222,7 @@ pub fn island_ai_paste_link(window: tauri::WebviewWindow) -> Result<AiState, Str
     })
 }
 
-/// The music players fusion's Settings offers: Automatic plus those seen.
+/// The music players fusion's Settings offers: Automatic plus those seen or active.
 #[tauri::command]
 pub fn island_music_players() -> Result<Vec<Player>, String> {
     let island = island_config()?;
@@ -230,7 +230,7 @@ pub fn island_music_players() -> Result<Vec<Player>, String> {
         id: String::new(),
         name: tr("Automatic").to_string(),
     }];
-    for id in music::session::players_seen() {
+    for id in music::session::active_players() {
         list.push(Player {
             name: music::panel::app_name(&id),
             id,

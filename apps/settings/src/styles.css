@@ -3072,6 +3072,20 @@ input:focus-visible {
   height: 54px;
 }
 
+.island-panel-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--control-bg, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--control-border, rgba(255, 255, 255, 0.12));
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink);
+}
+
 /* A miniature menu bar: the app's name at the left, status icons and the clock at the right. */
 .mini-bar {
   position: absolute;

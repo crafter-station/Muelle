@@ -29,6 +29,20 @@ const PANEL_LABEL: Record<string, keyof Texts> = {
     controls: "islandBarPanelsControls",
 };
 
+// Exact Segoe Fluent Icons glyphs used by the island's tab bar (panels/mod.rs).
+const PANEL_GLYPH: Record<(typeof ISLAND_PANELS)[number], string> = {
+    music: "\uE8D6",
+    ai: "\uE99A",
+    todo: "\uE73A",
+    notes: "\uE70B",
+    wallpapers: "\uE91B",
+    tools: "\uE90F",
+    shelf: "\uE7B8",
+    screentime: "\uE823",
+    notifications: "\uEA8F",
+    controls: "\uE713",
+};
+
 interface Assistant {
     id: string;
     name: string;
@@ -79,17 +93,31 @@ export function IslandBarSettingsView({
     const [aiError, setAiError] = useState("");
     const [players, setPlayers] = useState<Player[]>([]);
 
-    // Load when the panel appears and once per refocus of Settings. App owns
-    // the window focus listener; no continuous polling while the panel is idle.
+    // Load when the panel appears and once per refocus of Settings. Also refresh
+    // music players periodically while open so newly started players show up.
     useEffect(() => {
         let live = true;
-        void invoke<AiState>("island_ai_state").then((next) => {
-            if (live) setAi(next ?? null);
-        }).catch(() => { });
-        void invoke<Player[]>("island_music_players").then((next) => {
-            if (live) setPlayers(next ?? []);
-        }).catch(() => { });
-        return () => { live = false; };
+        const load = () => {
+            void invoke<AiState>("island_ai_state").then((next) => {
+                if (live) setAi(next ?? null);
+            }).catch(() => { });
+            void invoke<Player[]>("island_music_players").then((next) => {
+                if (live) setPlayers(next ?? []);
+            }).catch(() => { });
+        };
+        load();
+        if (typeof window.setInterval !== "function") {
+            return () => { live = false; };
+        }
+        const timer = window.setInterval(() => {
+            void invoke<Player[]>("island_music_players").then((next) => {
+                if (live) setPlayers(next ?? []);
+            }).catch(() => { });
+        }, 2500);
+        return () => {
+            live = false;
+            if (typeof window.clearInterval === "function") window.clearInterval(timer);
+        };
     }, [focusTick]);
 
     // Fusion's app scan runs on a background thread. Poll only while it is
@@ -339,7 +367,7 @@ export function IslandBarSettingsView({
                             label={(texts[PANEL_LABEL[id]] ?? id) as string}
                             hint={texts.islandBarPanelsHint}
                             checked={s.panels.includes(id)}
-                            preview={<span className="mini-icon" />}
+                            preview={<span className="island-panel-icon">{PANEL_GLYPH[id]}</span>}
                             onChange={() => panelToggle(id)}
                         />
                     ))}
@@ -424,7 +452,7 @@ export function IslandBarSettingsView({
                     <div className="island-chips">
                         {players.map((p) => (
                             <button key={p.id || "auto"} type="button" className="push island-chip"
-                                aria-pressed={s.music.player === p.id}
+                                aria-pressed={s.music.player.toLowerCase() === p.id.toLowerCase()}
                                 title={p.id === "" ? texts.islandBarTheOnePlaying : undefined}
                                 onClick={() => section("music", { player: p.id })}>
                                 {p.name}

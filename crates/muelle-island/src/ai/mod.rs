@@ -255,7 +255,30 @@ pub fn from_paste(text: &str) -> Option<AiApp> {
 }
 
 /// Names that tell an AI assistant among the apps on this PC, as whole words.
-const ASSISTANTS: [&str; 5] = ["chatgpt", "claude", "gemini", "qwen", "deepseek"];
+const ASSISTANTS: [&str; 22] = [
+    "chatgpt",
+    "claude",
+    "copilot",
+    "gemini",
+    "perplexity",
+    "deepseek",
+    "grok",
+    "mistral",
+    "le chat",
+    "qwen",
+    "kimi",
+    "poe",
+    "lm studio",
+    "ollama",
+    "jan",
+    "msty",
+    "opencode",
+    "gpt4all",
+    "anythingllm",
+    "chatbox",
+    "cherry studio",
+    "meta ai",
+];
 
 pub fn looks_like_assistant(name: &str) -> bool {
     let n = name.to_lowercase();
@@ -414,13 +437,18 @@ mod tests {
 
     #[test]
     fn assistants_are_told_by_whole_words_in_their_names() {
-        for yes in ["Claude", "ChatGPT", "Gemini", "Qwen", "DeepSeek"] {
+        for yes in [
+            "Claude",
+            "ChatGPT",
+            "LM Studio",
+            "Jan",
+            "Perplexity - Ask Anything",
+            "Microsoft Copilot",
+        ] {
             assert!(looks_like_assistant(yes), "{yes}");
         }
         for no in [
             "Microsoft Edge",
-            "Perplexity - Ask Anything",
-            "Microsoft Copilot",
             "Janitor",
             "Notepad",
             "Poetry",

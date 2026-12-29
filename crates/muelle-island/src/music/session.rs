@@ -4,6 +4,7 @@
 //! All WinRT work happens on threadpool/MTA threads; the UI thread only gets
 //! `AppEvent::Media` snapshots and calls `act` for buttons (non-blocking).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -64,6 +65,78 @@ fn save_seen_to(path: &Path, seen: &[String]) {
         let _ = std::fs::write(path, json);
     }
 }
+
+fn paths_file() -> PathBuf {
+    crate::config::data_dir().join("player_paths.json")
+}
+
+fn load_paths_from(path: &Path) -> HashMap<String, String> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn save_paths_to(path: &Path, map: &HashMap<String, String>) {
+    if let Ok(json) = serde_json::to_string(map) {
+        let _ = std::fs::write(path, json);
+    }
+}
+
+fn resolve_player_paths(ids: &[String]) {
+    let wanted: Vec<String> = ids
+        .iter()
+        .filter(|id| id.to_ascii_lowercase().ends_with(".exe"))
+        .map(|id| id.to_ascii_lowercase())
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let pf = paths_file();
+    let mut map = load_paths_from(&pf);
+    let missing: Vec<&String> = wanted
+        .iter()
+        .filter(|k| map.get(k.as_str()).is_none_or(|p| !Path::new(p).is_file()))
+        .collect();
+    if missing.is_empty() {
+        return;
+    }
+    let mut reader = crate::shell::proc::ProcReader::default();
+    let procs = reader.read();
+    let mut changed = false;
+    for key in missing {
+        if let Some(exe) = procs
+            .iter()
+            .filter(|p| p.image.eq_ignore_ascii_case(key))
+            .find_map(|p| crate::shell::proc::exe_path(p.id.pid))
+            .filter(|p| Path::new(p).is_file())
+        {
+            map.insert(key.clone(), exe);
+            changed = true;
+        }
+    }
+    if changed {
+        save_paths_to(&pf, &map);
+    }
+}
+
+/// Returns a previously resolved (or currently running) `.exe` path for `player`.
+pub fn player_path(player: &str) -> Option<String> {
+    if !player.to_ascii_lowercase().ends_with(".exe") {
+        return None;
+    }
+    let key = player.to_ascii_lowercase();
+    let pf = paths_file();
+    let map = load_paths_from(&pf);
+    if let Some(p) = map.get(&key).filter(|p| Path::new(p).is_file()) {
+        return Some(p.clone());
+    }
+    resolve_player_paths(&[player.to_string()]);
+    load_paths_from(&pf)
+        .get(&key)
+        .filter(|p| Path::new(p).is_file())
+        .cloned()
+}
 /// The running service, so a new choice shows at once.
 static LIVE: Mutex<Option<Weak<Shared>>> = Mutex::new(None);
 
@@ -94,6 +167,46 @@ pub fn set_player(player: &str) {
 /// those written by the island in Muelle's dock process.
 pub fn players_seen() -> Vec<String> {
     load_seen_from(&seen_file())
+}
+
+/// Queries Windows GSMTC for any currently active media sessions, merges them
+/// into the seen list (and `players.json`), and returns all known players.
+pub fn active_players() -> Vec<String> {
+    let live_ids: Vec<String> = std::thread::Builder::new()
+        .name("music-active".into())
+        .spawn(|| -> Vec<String> {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            }
+            let Ok(op) = Manager::RequestAsync() else {
+                return Vec::new();
+            };
+            let Ok(manager) = op.join() else {
+                return Vec::new();
+            };
+            let Ok(sessions) = manager.GetSessions() else {
+                return Vec::new();
+            };
+            sessions
+                .into_iter()
+                .filter_map(|s| s.SourceAppUserModelId().ok())
+                .map(|h| h.to_string_lossy())
+                .filter(|id| !id.is_empty())
+                .collect()
+        })
+        .ok()
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
+
+    let mut seen = load_seen_from(&seen_file());
+    if merge_seen(&mut seen, &live_ids) {
+        if let Ok(mut cur) = SEEN.lock() {
+            *cur = seen.clone();
+        }
+        save_seen_to(&seen_file(), &seen);
+    }
+    resolve_player_paths(&seen);
+    seen
 }
 
 /// Largest thumbnail we read (bytes); art is small, this guards odd sources.
@@ -163,6 +276,9 @@ fn datetime_to_tick_ms(universal: i64) -> u64 {
 
 impl MusicService {
     pub fn start(tx: EventSender) -> Self {
+        if !cfg!(test) {
+            let _ = load_seen_from(&seen_file());
+        }
         let shared = Arc::new(Shared {
             tx,
             state: Mutex::new(State::default()),
@@ -383,6 +499,7 @@ fn refresh(weak: &Weak<Shared>) {
         }
         if changed {
             save_seen_to(&seen_file(), &seen);
+            resolve_player_paths(&seen);
         }
     }
 
