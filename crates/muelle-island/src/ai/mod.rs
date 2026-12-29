@@ -26,7 +26,7 @@ const fn link(id: &'static str, name: &'static str, brand: Brand, url: &'static 
     }
 }
 
-pub const LINKS: [Link; 14] = [
+pub const LINKS: [Link; 5] = [
     link("chatgpt", "ChatGPT", Brand::ChatGpt, "https://chatgpt.com/"),
     link("claude", "Claude", Brand::Claude, "https://claude.ai/"),
     link(
@@ -35,46 +35,12 @@ pub const LINKS: [Link; 14] = [
         Brand::Gemini,
         "https://gemini.google.com/",
     ),
-    link(
-        "perplexity",
-        "Perplexity",
-        Brand::Perplexity,
-        "https://www.perplexity.ai/",
-    ),
-    link(
-        "copilot",
-        "Copilot",
-        Brand::Copilot,
-        "https://copilot.microsoft.com/",
-    ),
-    link("grok", "Grok", Brand::Grok, "https://grok.com/"),
+    link("qwen", "Qwen", Brand::Qwen, "https://chat.qwen.ai/"),
     link(
         "deepseek",
         "DeepSeek",
         Brand::DeepSeek,
         "https://chat.deepseek.com/",
-    ),
-    link("meta", "Meta AI", Brand::MetaAi, "https://www.meta.ai/"),
-    link(
-        "mistral",
-        "Mistral",
-        Brand::Mistral,
-        "https://chat.mistral.ai/",
-    ),
-    link("qwen", "Qwen", Brand::Qwen, "https://chat.qwen.ai/"),
-    link("kimi", "Kimi", Brand::Kimi, "https://www.kimi.com/"),
-    link(
-        "notebooklm",
-        "NotebookLM",
-        Brand::NotebookLm,
-        "https://notebooklm.google.com/",
-    ),
-    link("poe", "Poe", Brand::Poe, "https://poe.com/"),
-    link(
-        "huggingchat",
-        "HuggingChat",
-        Brand::HuggingFace,
-        "https://huggingface.co/chat/",
     ),
 ];
 
@@ -289,30 +255,7 @@ pub fn from_paste(text: &str) -> Option<AiApp> {
 }
 
 /// Names that tell an AI assistant among the apps on this PC, as whole words.
-const ASSISTANTS: [&str; 22] = [
-    "chatgpt",
-    "claude",
-    "copilot",
-    "gemini",
-    "perplexity",
-    "deepseek",
-    "grok",
-    "mistral",
-    "le chat",
-    "qwen",
-    "kimi",
-    "poe",
-    "lm studio",
-    "ollama",
-    "jan",
-    "msty",
-    "opencode",
-    "gpt4all",
-    "anythingllm",
-    "chatbox",
-    "cherry studio",
-    "meta ai",
-];
+const ASSISTANTS: [&str; 5] = ["chatgpt", "claude", "gemini", "qwen", "deepseek"];
 
 pub fn looks_like_assistant(name: &str) -> bool {
     let n = name.to_lowercase();
@@ -371,17 +314,20 @@ mod tests {
     }
 
     #[test]
-    fn by_default_the_tab_shows_the_fourteen_assistants_in_order() {
+    fn by_default_the_tab_shows_the_five_assistants_in_order() {
         let t = tiles(&AiCfg::default());
-        assert_eq!(t.len(), LINKS.len());
-        assert_eq!(t[0].name, "ChatGPT");
+        assert_eq!(t.len(), 5);
+        assert_eq!(
+            t.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+            ["ChatGPT", "Claude", "Gemini", "Qwen", "DeepSeek"]
+        );
         assert!(t.iter().all(|t| matches!(t.face, Face::Brand(_))));
     }
 
     #[test]
     fn hidden_ones_go_and_added_ones_come_after_the_rest() {
         let cfg = AiCfg {
-            hidden: vec!["poe".into(), "grok".into()],
+            hidden: vec!["qwen".into(), "deepseek".into()],
             apps: vec![
                 app("Claude", r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude"),
                 app("Phind", "https://www.phind.com/"),
@@ -389,13 +335,13 @@ mod tests {
             ..Default::default()
         };
         let t = tiles(&cfg);
-        assert_eq!(t.len(), 14);
-        assert!(!t.iter().any(|t| t.name == "Poe" || t.name == "Grok"));
+        assert_eq!(t.len(), 5);
+        assert!(!t.iter().any(|t| t.name == "Qwen" || t.name == "DeepSeek"));
         assert_eq!(
-            t[12].face,
+            t[3].face,
             Face::App(r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude".into())
         );
-        assert_eq!(t[13].face, Face::Site);
+        assert_eq!(t[4].face, Face::Site);
     }
 
     #[test]
@@ -468,18 +414,13 @@ mod tests {
 
     #[test]
     fn assistants_are_told_by_whole_words_in_their_names() {
-        for yes in [
-            "Claude",
-            "ChatGPT",
-            "LM Studio",
-            "Jan",
-            "Perplexity - Ask Anything",
-            "Microsoft Copilot",
-        ] {
+        for yes in ["Claude", "ChatGPT", "Gemini", "Qwen", "DeepSeek"] {
             assert!(looks_like_assistant(yes), "{yes}");
         }
         for no in [
             "Microsoft Edge",
+            "Perplexity - Ask Anything",
+            "Microsoft Copilot",
             "Janitor",
             "Notepad",
             "Poetry",
@@ -537,24 +478,24 @@ mod tests {
     fn custom_order_mixes_built_in_and_added_assistants() {
         let phind = app("Phind", "https://www.phind.com/");
         let cfg = AiCfg {
-            order: vec![app_order_key(&phind.target), "kimi".into(), "claude".into()],
+            order: vec![app_order_key(&phind.target), "qwen".into(), "claude".into()],
             apps: vec![phind],
             ..Default::default()
         };
         let list = tiles(&cfg);
         assert_eq!(list[0].name, "Phind");
-        assert_eq!(list[1].name, "Kimi");
+        assert_eq!(list[1].name, "Qwen");
         assert_eq!(list[2].name, "Claude");
         assert_eq!(list[3].name, "ChatGPT");
     }
 
     #[test]
     fn reordering_keeps_hidden_assistants_in_place() {
-        let saved = ["chatgpt", "poe", "claude"].map(String::from);
+        let saved = ["chatgpt", "qwen", "claude"].map(String::from);
         let shown = ["claude", "chatgpt", "gemini"].map(String::from);
         assert_eq!(
             reordered(&saved, &shown),
-            ["claude", "poe", "chatgpt", "gemini"]
+            ["claude", "qwen", "chatgpt", "gemini"]
         );
     }
 }

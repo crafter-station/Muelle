@@ -620,6 +620,8 @@ pub struct MusicPanel {
     /// For while nothing plays.
     last: Option<empty::Last>,
     places: Vec<empty::Place>,
+    /// The `(player, icons_only)` the buttons above were built for.
+    places_for: Option<(String, bool)>,
     brands: Brands,
 }
 
@@ -645,8 +647,34 @@ impl MusicPanel {
             over_volume: false,
             last: None,
             places: Vec::new(),
+            places_for: None,
             brands: Brands::default(),
         }
+    }
+
+    /// Whether the launch buttons need rebuilding for this player / icon-only
+    /// combination; records the new combination so it is built only once.
+    fn places_changed(&mut self, player: &str, icons_only: bool) -> bool {
+        let key = (player.to_string(), icons_only);
+        if self.places_for.as_ref() == Some(&key) {
+            return false;
+        }
+        self.places_for = Some(key);
+        true
+    }
+
+    /// Rebuilds the launch buttons when the preferred player (or icon-only
+    /// mode) changed, so a choice in Settings appears on the island at once.
+    fn refresh_places(&mut self, ctx: &Ctx) {
+        if !self.places_changed(&ctx.cfg.music.player, ctx.cfg.music.icons_only) {
+            return;
+        }
+        self.places = empty::places(
+            ctx.dev,
+            &ctx.cfg.music.player,
+            &[],
+            ctx.cfg.music.icons_only,
+        );
     }
 
     /// Re-reads the default speaker (it may have changed) and the volume
@@ -881,12 +909,7 @@ impl Panel for MusicPanel {
 
     fn on_open(&mut self, ctx: &mut Ctx) {
         if self.snap.is_none() {
-            self.places = empty::places(
-                ctx.dev,
-                &ctx.cfg.music.player,
-                &[],
-                ctx.cfg.music.icons_only,
-            );
+            self.refresh_places(ctx);
         }
     }
 
@@ -1127,12 +1150,7 @@ impl Panel for MusicPanel {
                         artist: s.artist,
                         art: self.art.clone(),
                     });
-                    self.places = empty::places(
-                        ctx.dev,
-                        &ctx.cfg.music.player,
-                        &[],
-                        ctx.cfg.music.icons_only,
-                    );
+                    self.refresh_places(ctx);
                 }
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
@@ -1150,6 +1168,7 @@ impl Panel for MusicPanel {
                 }
             }
             AppEvent::ConfigChanged => {
+                self.refresh_places(ctx);
                 self.maybe_fetch_lyrics(ctx);
                 self.snap.is_some()
             }
@@ -1228,6 +1247,18 @@ fn step_volume(current: f32, delta: i32) -> f32 {
 mod tests {
     use super::*;
     use crate::ui::painter::shot;
+
+    #[test]
+    fn launch_buttons_rebuild_when_the_preferred_player_changes() {
+        let (tx, _rx) = EventSender::new(Default::default());
+        let mut m = MusicPanel::new(tx);
+        assert!(m.places_changed("Spotify.exe", false));
+        assert!(!m.places_changed("Spotify.exe", false));
+        assert!(m.places_changed("VLC.exe", false), "new preferred player");
+        assert!(!m.places_changed("VLC.exe", false));
+        assert!(m.places_changed("VLC.exe", true), "icon-only mode");
+        assert!(!m.places_changed("VLC.exe", true));
+    }
 
     #[test]
     fn no_lyrics_note_shows_only_after_a_lookup_found_none() {

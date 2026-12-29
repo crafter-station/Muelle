@@ -1964,7 +1964,7 @@ mod tests {
     #[ignore = "pictures to look at"]
     fn picture_settings_ai() {
         let mut v = view("AI", Pointer::default());
-        v.cfg.ai.hidden = vec!["poe".into(), "kimi".into()];
+        v.cfg.ai.hidden = vec!["qwen".into(), "deepseek".into()];
         v.cfg.ai.apps = vec![
             config::AiApp {
                 name: "Claude".into(),

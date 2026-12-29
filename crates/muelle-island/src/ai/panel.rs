@@ -676,7 +676,7 @@ mod tests {
 
     #[test]
     fn dragging_across_slots_reorders_tiles_and_keeps_gap_hysteresis() {
-        let count = super::super::LINKS.len();
+        let count = 14;
         let first = tile(0, count, AREA);
         let second = tile(1, count, AREA);
         let gap_x = first.x + first.w + GAP / 2.0;

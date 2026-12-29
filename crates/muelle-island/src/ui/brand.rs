@@ -25,8 +25,7 @@ macro_rules! brands {
 }
 
 brands! {
-    ChatGpt "chatgpt", Claude "claude", Gemini "gemini", Perplexity "perplexity", Copilot "copilot", Grok "grok", DeepSeek "deepseek",
-    MetaAi "metaai", Mistral "mistral", Qwen "qwen", Kimi "kimi", NotebookLm "notebooklm", Poe "poe", HuggingFace "huggingface",
+    ChatGpt "chatgpt", Claude "claude", Gemini "gemini", Qwen "qwen", DeepSeek "deepseek",
     YouTube "youtube", YouTubeMusic "youtubemusic",
 }
 
