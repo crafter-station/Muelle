@@ -79,13 +79,20 @@ export function IslandBarSettingsView({
 
     useEffect(() => {
         let live = true;
-        void invoke<AiState>("island_ai_state").then((next) => {
-            if (live) setAi(next ?? null);
-        }).catch(() => { });
-        void invoke<Player[]>("island_music_players").then((next) => {
-            if (live) setPlayers(next ?? []);
-        }).catch(() => { });
-        return () => { live = false; };
+        const load = () => {
+            void invoke<AiState>("island_ai_state").then((next) => {
+                if (live) setAi(next ?? null);
+            }).catch(() => { });
+            void invoke<Player[]>("island_music_players").then((next) => {
+                if (live) setPlayers(next ?? []);
+            }).catch(() => { });
+        };
+        load();
+        const timer = typeof window.setInterval === "function" ? window.setInterval(load, 4000) : 0;
+        return () => {
+            live = false;
+            if (timer && typeof window.clearInterval === "function") window.clearInterval(timer);
+        };
     }, []);
 
     const runAi = async (call: Promise<AiState>) => {
