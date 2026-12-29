@@ -10,11 +10,27 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- **Island as top bar**: Settings → Menu bar now offers *Island as top bar* next
+  to *Show the menu bar*; the two are mutually exclusive and both can be off.
+  Muelle runs the island in its own process and single tray icon, with one
+  startup entry, one language and one Settings window. Its controls appear in
+  the same Settings window under General, Appearance, Behaviour, Popups, Tabs,
+  AI, Music, Notifications and Data. Five AI shortcuts come built in (ChatGPT,
+  Claude, Gemini, Qwen, DeepSeek), and your own AIs and preferred music player
+  still work.
 - The desktop date takes its new place, color and letters at once when another
   setting changes with it, instead of up to a minute later.
 
 ### Español
 
+- **Isla como barra superior**: Ajustes → Barra superior ofrece *Isla como barra
+  superior* junto a *Mostrar la barra superior*; son excluyentes y ambos pueden
+  estar desactivados. Muelle ejecuta la isla en su mismo proceso y único icono
+  de bandeja, con un solo arranque con Windows, un solo idioma y una sola
+  ventana de Ajustes. Sus controles aparecen en esa misma ventana bajo General,
+  Apariencia, Comportamiento, Avisos, Pestañas, IA, Música, Notificaciones y
+  Datos. Trae cinco accesos directos de IA (ChatGPT, Claude, Gemini, Qwen,
+  DeepSeek) y siguen funcionando tus propias IAs y tu reproductor preferido.
 - La fecha del escritorio cambia de sitio, color y letra al momento cuando se
   cambia junto con otro ajuste, y no hasta un minuto después.
 

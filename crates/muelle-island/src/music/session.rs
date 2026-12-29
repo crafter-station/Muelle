@@ -792,9 +792,23 @@ mod tests {
 
     #[test]
     fn seen_players_survive_a_save_and_load_round_trip() {
+        struct RestoreSeen(Vec<String>);
+        impl Drop for RestoreSeen {
+            fn drop(&mut self) {
+                if let Ok(mut cur) = SEEN.lock() {
+                    *cur = std::mem::take(&mut self.0);
+                }
+            }
+        }
+        let prior = SEEN.lock().map(|s| s.clone()).unwrap_or_default();
+        let _restore = RestoreSeen(prior);
+        if let Ok(mut cur) = SEEN.lock() {
+            cur.clear();
+        }
         let dir = std::env::temp_dir().join(format!("muelle-seen-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("players.json");
+        let _ = std::fs::remove_file(&path);
         let mut seen = Vec::new();
         seen.push("Spotify.exe".to_string());
         save_seen_to(&path, &seen);
@@ -805,5 +819,6 @@ mod tests {
         save_seen_to(&path, &seen2);
         // The in-memory list keeps the first players and adds the new one.
         assert_eq!(load_seen_from(&path), ["Spotify.exe", "vlc.exe"]);
+        let _ = std::fs::remove_file(&path);
     }
 }
