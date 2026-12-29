@@ -60,11 +60,13 @@ export function IslandBarSettingsView({
     config,
     texts,
     update,
+    focusTick,
 }: {
     config: Config;
     texts: Texts;
     update: Update;
     wallpaper?: string | null;
+    focusTick?: number;
 }) {
     const s = config.islandBarSettings;
     const patch = (change: Partial<IslandSettings>) =>
@@ -77,23 +79,40 @@ export function IslandBarSettingsView({
     const [aiError, setAiError] = useState("");
     const [players, setPlayers] = useState<Player[]>([]);
 
+    // Load when the panel appears and once per refocus of Settings. App owns
+    // the window focus listener; no continuous polling while the panel is idle.
     useEffect(() => {
         let live = true;
-        const load = () => {
+        void invoke<AiState>("island_ai_state").then((next) => {
+            if (live) setAi(next ?? null);
+        }).catch(() => { });
+        void invoke<Player[]>("island_music_players").then((next) => {
+            if (live) setPlayers(next ?? []);
+        }).catch(() => { });
+        return () => { live = false; };
+    }, [focusTick]);
+
+    // Fusion's app scan runs on a background thread. Poll only while it is
+    // still looking (bounded), never continuously while the panel sits idle.
+    useEffect(() => {
+        if (!ai?.loading || typeof window.setInterval !== "function") return;
+        let live = true;
+        let ticks = 0;
+        const timer = window.setInterval(() => {
+            ticks += 1;
+            if (ticks > 20 && typeof window.clearInterval === "function") {
+                window.clearInterval(timer);
+                return;
+            }
             void invoke<AiState>("island_ai_state").then((next) => {
                 if (live) setAi(next ?? null);
             }).catch(() => { });
-            void invoke<Player[]>("island_music_players").then((next) => {
-                if (live) setPlayers(next ?? []);
-            }).catch(() => { });
-        };
-        load();
-        const timer = typeof window.setInterval === "function" ? window.setInterval(load, 4000) : 0;
+        }, 500);
         return () => {
             live = false;
-            if (timer && typeof window.clearInterval === "function") window.clearInterval(timer);
+            if (typeof window.clearInterval === "function") window.clearInterval(timer);
         };
-    }, []);
+    }, [ai?.loading]);
 
     const runAi = async (call: Promise<AiState>) => {
         try {
@@ -127,10 +146,20 @@ export function IslandBarSettingsView({
         onChange: (v: number) => void,
     ) => <Row label={label} hint={hint} stacked><Slider label={label} value={value} min={min} max={max} unit={unit} onChange={onChange} /></Row>;
 
+    // Fusion puts a switched-on tab back in its usual place (config::with_panel).
     const panelToggle = (name: string) => {
         const next = s.panels.includes(name)
             ? s.panels.filter((p) => p !== name)
-            : [...s.panels, name];
+            : (() => {
+                const rest = s.panels.filter((p) => p !== name);
+                const before = ISLAND_PANELS.indexOf(name as typeof ISLAND_PANELS[number]);
+                const at = ISLAND_PANELS.slice(0, before)
+                    .reverse()
+                    .map((b) => rest.indexOf(b))
+                    .filter((i) => i >= 0)[0];
+                rest.splice(at === undefined ? 0 : at + 1, 0, name);
+                return rest;
+            })();
         patch({ panels: next, panels_version: 2 });
     };
 
@@ -218,12 +247,8 @@ export function IslandBarSettingsView({
                 </Row>
                 {toggle(texts.islandBarWindowsAccent, texts.islandBarWindowsAccentHint, s.general.windows_accent,
                     (v) => section("general", { windows_accent: v }), "tint")}
-                <Row label={texts.islandBarOpacity} hint={texts.islandBarOpacityHint} icon={icon("tint")}>
-                    <Toggle label={texts.islandBarThemeDefault} checked={s.island.opacity === null}
-                        onChange={(useDefault) => section("island", { opacity: useDefault ? null : 80 })} />
-                </Row>
-                {s.island.opacity !== null ? slider(texts.islandBarOpacity, texts.islandBarOpacityHint,
-                    s.island.opacity, 20, 100, "%", (v) => section("island", { opacity: v })) : null}
+                {slider(texts.islandBarOpacity, texts.islandBarOpacityHint,
+                    s.island.opacity ?? 80, 20, 100, "%", (v) => section("island", { opacity: v }))}
                 {toggle(texts.islandBarSolid, texts.islandBarSolidHint, s.island.solid,
                     (v) => section("island", { solid: v }), "indicators")}
                 <Row label={texts.islandBarShape} hint={texts.islandBarShapeHint} icon={icon("size")}>

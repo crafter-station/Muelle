@@ -137,7 +137,6 @@ Office took too long	Office가 너무 오래 걸렸습니다
 On	켬
 Only icons on the buttons	버튼에는 아이콘만
 Opacity	불투명도
-Open Muelle when you sign in	로그인할 때 Muelle 열기
 Open config file	구성 파일 열기
 Open data folder	데이터 폴더 열기
 Over maximised windows	최대화된 창 위에서
@@ -166,7 +165,6 @@ Settings error	설정 오류
 Shape	모양
 Show notch	노치 표시
 Show notifications	알림 표시
-Show tray icon	트레이 아이콘 표시
 Shown beside the time; Windows means your short date	시간 옆에 표시됩니다. Windows는 간단한 날짜 형식입니다
 Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 선으로 줄어듭니다
 Sound output	소리 출력
@@ -260,7 +258,6 @@ Maximised and snapped windows stop below it	최대화하거나 스냅한 창은 
 Volume per app	앱별 볼륨
 No app is playing sound	소리를 내는 앱이 없습니다
 Mono	모노
-Without it, right-click the island for Settings and Quit	없으면 아일랜드를 마우스 오른쪽 단추로 클릭해 설정과 종료
 Add a task, e.g. Pay rent friday	할 일 추가 (예: 월세 내기 18:00)
 Add your own	직접 추가
 Apps show up here once they play something.	무언가를 재생하면 앱이 여기에 나타납니다.
@@ -374,7 +371,6 @@ Secured	Secured
 Show it	Show it
 Solid when closed	Solid when closed
 Space	Space
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Tabs	Tabs
 That file has no name	That file has no name

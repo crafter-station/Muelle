@@ -137,7 +137,6 @@ Office took too long	Office слишком долго не отвечал
 On	Вкл.
 Only icons on the buttons	Только значки на кнопках
 Opacity	Непрозрачность
-Open Muelle when you sign in	Открывать Muelle при входе в систему
 Open config file	Открыть файл конфигурации
 Open data folder	Открыть папку данных
 Over maximised windows	Над развернутыми окнами
@@ -166,7 +165,6 @@ Settings error	Ошибка параметров
 Shape	Форма
 Show notch	Показать вырез
 Show notifications	Показывать уведомления
-Show tray icon	Показывать значок в трее
 Shown beside the time; Windows means your short date	Рядом со временем; Windows — ваш краткий формат даты
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Sound output	Вывод звука
@@ -260,7 +258,6 @@ Maximised and snapped windows stop below it	Развёрнутые и прикр
 Volume per app	Громкость приложений
 No app is playing sound	Ни одно приложение не воспроизводит звук
 Mono	Серый
-Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
 Add a task, e.g. Pay rent friday	Добавьте задачу, например: Оплатить аренду 18:00
 Add your own	Добавить свои
 Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
@@ -374,7 +371,6 @@ Secured	Secured
 Show it	Show it
 Solid when closed	Solid when closed
 Space	Space
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Tabs	Tabs
 That file has no name	That file has no name

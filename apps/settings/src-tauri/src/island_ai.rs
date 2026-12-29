@@ -2,8 +2,6 @@
 //! fusion: assistant chips, installed-app discovery, clipboard paste and the
 //! music player / muted-app pickers. Nothing here reimplements fusion's rules.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use muelle_island::{
     ai::{self, Entry},
     config::{self, AiApp, Config as IslandConfig},
@@ -16,6 +14,9 @@ use muelle_shell::dock_link;
 use serde::{Deserialize, Serialize};
 use windows_101::Win32::Foundation::HWND;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Fusion's app scan runs once per Settings process; polling only reads it.
 static DISCOVERY_STARTED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Serialize)]
@@ -138,7 +139,9 @@ fn save_ai(hidden: Vec<String>, own: Vec<AiApp>) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts fusion's background scan of `shell:AppsFolder` on the first call.
+/// Starts fusion's background scan of `shell:AppsFolder` once, as fusion's
+/// Settings window does when the "Add your own" row is shown. Never called by
+/// the frontend's light polling, which would wipe the cached app list.
 pub fn start_discovery() {
     if !DISCOVERY_STARTED.swap(true, Ordering::SeqCst) {
         apps::look_again();
@@ -149,7 +152,10 @@ pub fn start_discovery() {
 pub fn island_ai_state() -> Result<AiState, String> {
     start_discovery();
     let island = island_config()?;
-    Ok(state_from(&island, false))
+    Ok(state_from(
+        &island,
+        apps::looking() || apps::found(&island).is_none(),
+    ))
 }
 
 /// Clicking a built-in chip shows or hides it, keeping at least one tile.

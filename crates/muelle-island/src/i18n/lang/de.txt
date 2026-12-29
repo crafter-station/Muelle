@@ -137,7 +137,6 @@ Office took too long	Office hat zu lange gebraucht
 On	Ein
 Only icons on the buttons	Nur Symbole auf den Schaltflächen
 Opacity	Deckkraft
-Open Muelle when you sign in	Muelle bei der Anmeldung öffnen
 Open config file	Konfigurationsdatei öffnen
 Open data folder	Datenordner öffnen
 Over maximised windows	Über maximierten Fenstern
@@ -166,7 +165,6 @@ Settings error	Einstellungsfehler
 Shape	Form
 Show notch	Notch anzeigen
 Show notifications	Benachrichtigungen anzeigen
-Show tray icon	Tray-Symbol anzeigen
 Shown beside the time; Windows means your short date	Steht neben der Uhrzeit; Windows ist Ihr kurzes Datum
 Shrink to a thin line so it never covers tabs	Schrumpft zu einer dünnen Linie, damit sie keine Tabs verdeckt
 Sound output	Audioausgabe
@@ -260,7 +258,6 @@ Maximised and snapped windows stop below it	Maximierte und angedockte Fenster en
 Volume per app	Lautstärke pro App
 No app is playing sound	Keine App gibt Ton aus
 Mono	Grau
-Without it, right-click the island for Settings and Quit	Ohne es: Rechtsklick auf die Insel für Einstellungen und Beenden
 Add a task, e.g. Pay rent friday	Aufgabe hinzufügen, z. B. Miete zahlen 18:00
 Add your own	Eigene hinzufügen
 Apps show up here once they play something.	Apps erscheinen hier, sobald sie etwas abspielen.
@@ -374,7 +371,6 @@ Secured	Secured
 Show it	Show it
 Solid when closed	Solid when closed
 Space	Space
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Tabs	Tabs
 That file has no name	That file has no name

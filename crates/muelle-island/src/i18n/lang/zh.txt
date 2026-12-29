@@ -137,7 +137,6 @@ Office took too long	Office 耗时过长
 On	开
 Only icons on the buttons	按钮上仅显示图标
 Opacity	不透明度
-Open Muelle when you sign in	登录时打开 Muelle
 Open config file	打开配置文件
 Open data folder	打开数据文件夹
 Over maximised windows	窗口最大化时
@@ -166,7 +165,6 @@ Settings error	设置错误
 Shape	形状
 Show notch	显示刘海
 Show notifications	显示通知
-Show tray icon	显示托盘图标
 Shown beside the time; Windows means your short date	显示在时间旁边；Windows 即您的短日期格式
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
 Sound output	声音输出
@@ -260,7 +258,6 @@ Maximised and snapped windows stop below it	最大化和贴靠的窗口停在它
 Volume per app	按应用调节音量
 No app is playing sound	没有应用在播放声音
 Mono	黑白
-Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
 Add a task, e.g. Pay rent friday	添加待办，例如：交房租 18:00
 Add your own	添加你自己的
 Apps show up here once they play something.	应用播放内容后会显示在这里。
@@ -374,7 +371,6 @@ Secured	Secured
 Show it	Show it
 Solid when closed	Solid when closed
 Space	Space
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Tabs	Tabs
 That file has no name	That file has no name

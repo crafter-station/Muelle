@@ -2340,6 +2340,7 @@ dependencies = [
 name = "muelle-island"
 version = "0.1.55"
 dependencies = [
+ "muelle-config",
  "serde",
  "serde_json",
  "toml 1.2.3+spec-1.1.0",

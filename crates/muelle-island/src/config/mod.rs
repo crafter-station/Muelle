@@ -1,6 +1,6 @@
 //! Configuration: types, defaults, parsing and live-reload holder.
 //!
-//! The config file is `<exe dir>\data\config.toml`. Every key is optional;
+//! The config file is `%APPDATA%\Muelle\island\config.toml`. Every key is optional;
 //! an empty file means "all defaults". Unknown keys are errors so typos are
 //! reported instead of silently ignored.
 
@@ -131,15 +131,10 @@ pub enum Backdrop {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct General {
-    pub start_with_windows: bool,
-    /// The tray (notification area) icon. Off: the commands it offers stay on
-    /// the island's right-click menu.
-    pub show_tray_icon: bool,
     pub follow: FollowMode,
     pub fixed_monitor: Option<String>,
-    /// The words' language: `system` (Windows' own), or `en`, `pt-BR`,
-    /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
-    /// follows Windows too.
+    /// The words' language: `system` (Windows' own), or one of Muelle's own
+    /// language codes. Anything else follows Windows too.
     pub language: String,
     /// Themes that don't choose an accent of their own use Windows' accent
     /// colour, and follow it when it changes. Off: the usual cyan.
@@ -149,8 +144,6 @@ pub struct General {
 impl Default for General {
     fn default() -> Self {
         Self {
-            start_with_windows: true,
-            show_tray_icon: true,
             follow: FollowMode::Follow,
             fixed_monitor: None,
             language: crate::i18n::SYSTEM.to_string(),
@@ -666,12 +659,29 @@ impl fmt::Display for ConfigError {
     }
 }
 
+/// Startup and the tray icon belong to Muelle alone. Blank out those keys in
+/// old config files instead of rejecting them, keeping line numbers intact.
+fn without_muelle_owned_keys(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let key = line.split_once('=').map(|(k, _)| k.trim()).unwrap_or("");
+            if matches!(key, "start_with_windows" | "show_tray_icon") {
+                ""
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Parses config text. Missing keys take defaults; built-in themes are always present.
 pub fn parse(text: &str) -> Result<Config, ConfigError> {
-    let mut cfg: Config = toml::from_str(text).map_err(|e| ConfigError {
+    let clean = without_muelle_owned_keys(text);
+    let mut cfg: Config = toml::from_str(&clean).map_err(|e| ConfigError {
         line: e
             .span()
-            .map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
+            .map(|s| clean[..s.start.min(clean.len())].matches('\n').count() + 1),
         message: e.message().to_string(),
     })?;
     cfg.add_builtin_themes();
@@ -798,14 +808,30 @@ tint = true
     }
 
     #[test]
-    fn the_tray_icon_shows_until_it_is_turned_off() {
-        assert!(parse("").unwrap().general.show_tray_icon);
-        assert!(
-            !parse("[general]\nshow_tray_icon = false\n")
-                .unwrap()
-                .general
-                .show_tray_icon
-        );
+    fn old_startup_and_tray_keys_are_ignored() {
+        let c = parse(
+            "[general]\nstart_with_windows = false\nshow_tray_icon = false\nfollow = \"primary\"\n",
+        )
+        .unwrap();
+        assert_eq!(c.general.follow, crate::config::FollowMode::Primary);
+    }
+
+    #[test]
+    fn muelle_defaults_match_the_islands_own_defaults() {
+        let toml = muelle_config::IslandBarSettings::default()
+            .to_toml()
+            .unwrap_or_default();
+        let parsed = parse(&toml).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(parsed, Config::default());
+    }
+
+    #[test]
+    fn the_followed_music_player_reaches_the_island() {
+        let mut settings = muelle_config::IslandBarSettings::default();
+        settings.music.player = "Spotify.exe".into();
+        let toml = settings.to_toml().unwrap_or_default();
+        let parsed = parse(&toml).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(parsed.music.player, "Spotify.exe");
     }
 
     #[test]

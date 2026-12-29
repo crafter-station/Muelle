@@ -28,7 +28,7 @@ const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "
 const base = {
   language: "en", menuBar: true, smartHide: false, islandBar: false,
   islandBarSettings: {
-    general: { start_with_windows: true, show_tray_icon: true, follow: "follow", fixed_monitor: null, language: "system", windows_accent: false },
+    general: { follow: "follow", fixed_monitor: null, language: "system", windows_accent: false },
     island: { shape: "hanging", collapsed_w: 200, collapsed_h: 34, expanded_w: 560, expanded_h: 260, radius_collapsed: 17, radius_expanded: 28, top_offset: 8, collapse_delay_ms: 350, open_on: "hover", key: "off", hover_delay_ms: 250, hide_in_fullscreen: true, fullscreen_clock: false, dodge: "slim", idle: "clock", clock_date: "day", slim_w: 120, slim_h: 6, solid: false, opacity: null, music_line: false, music_title: false, reserve: false, clock_size: 100 },
     theme: "glass",
     panels: ["music","ai","todo","notes","wallpapers","tools","shelf","screentime","notifications","controls"],
@@ -675,7 +675,7 @@ test("changing an island setting sends only the islandBarSettings patch", async 
     assert.deepEqual(Object.keys(lastCall), ["islandBarSettings"]);
     assert.strictEqual(lastCall.islandBarSettings.island.clock_date, "day", "clock_date should be day");
     // Other island settings should remain unchanged
-    assert.strictEqual(lastCall.islandBarSettings.general.start_with_windows, true);
+    assert.strictEqual(lastCall.islandBarSettings.general.follow, "follow");
   } finally { unmount(); }
 });
 

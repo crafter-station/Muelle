@@ -47,8 +47,6 @@ pub const ISLAND_PANELS: [&str; 10] = [
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IslandGeneral {
-    pub start_with_windows: bool,
-    pub show_tray_icon: bool,
     pub follow: String,
     pub fixed_monitor: Option<String>,
     pub language: String,
@@ -60,8 +58,6 @@ impl Eq for IslandGeneral {}
 impl Default for IslandGeneral {
     fn default() -> Self {
         Self {
-            start_with_windows: true,
-            show_tray_icon: true,
             follow: "follow".into(),
             fixed_monitor: None,
             language: "system".into(),
@@ -304,7 +300,8 @@ mod tests {
         assert!(text.contains("[general]"));
         assert!(text.contains("[island]"));
         assert!(text.contains("[popups]"));
-        assert!(text.contains("start_with_windows = true"));
+        assert!(!text.contains("start_with_windows"));
+        assert!(!text.contains("show_tray_icon"));
         assert!(text.contains("collapsed_w = 200.0"));
     }
 

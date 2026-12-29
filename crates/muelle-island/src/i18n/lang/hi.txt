@@ -137,7 +137,6 @@ Office took too long	Office ने बहुत समय लिया
 On	चालू
 Only icons on the buttons	बटनों पर केवल आइकन
 Opacity	अपारदर्शिता
-Open Muelle when you sign in	साइन इन करने पर Muelle खोलें
 Open config file	कॉन्फ़िग फ़ाइल खोलें
 Open data folder	डेटा फ़ोल्डर खोलें
 Over maximised windows	अधिकतम विंडो पर
@@ -166,7 +165,6 @@ Settings error	सेटिंग्स त्रुटि
 Shape	आकृति
 Show notch	नॉच दिखाएँ
 Show notifications	सूचनाएँ दिखाएँ
-Show tray icon	ट्रे आइकन दिखाएँ
 Shown beside the time; Windows means your short date	समय के पास दिखती है; Windows यानी आपकी छोटी तारीख
 Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें
 Sound output	ध्वनि आउटपुट
@@ -260,7 +258,6 @@ Maximised and snapped windows stop below it	बड़ी और स्नैप 
 Volume per app	हर ऐप का वॉल्यूम
 No app is playing sound	कोई ऐप आवाज़ नहीं चला रहा
 Mono	मोनो
-Without it, right-click the island for Settings and Quit	इसके बिना, सेटिंग्स और बंद करने के लिए आइलैंड पर राइट-क्लिक करें
 Add a task, e.g. Pay rent friday	कार्य जोड़ें, जैसे किराया भरना 18:00
 Add your own	अपने जोड़ें
 Apps show up here once they play something.	कुछ चलाते ही ऐप यहाँ दिखते हैं।
@@ -374,7 +371,6 @@ Secured	Secured
 Show it	Show it
 Solid when closed	Solid when closed
 Space	Space
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Tabs	Tabs
 That file has no name	That file has no name

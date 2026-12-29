@@ -212,7 +212,6 @@ On	开
 On the closed island, between the cover and the bars	On the closed island, between the cover and the bars
 Only icons on the buttons	按钮上仅显示图标
 Opacity	Opacity
-Open Muelle when you sign in	登录时打开 Muelle
 Open after hovering	Open after hovering
 Open config file	打开配置文件
 Open corners	Open corners
@@ -265,7 +264,6 @@ Show it	顯示
 Show notch	显示刘海
 Show notifications	Show notifications
 Show the current line on the closed island while playing	播放时在关闭状态的灵动岛上显示当前行
-Show tray icon	Show tray icon
 Shown beside the time; Windows means your short date	显示在时间旁边；Windows 即您的短日期格式
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
 Solid when closed	Solid when closed
@@ -273,7 +271,6 @@ Song title on the closed island	收起的灵动岛上显示歌名
 Sound output	声音输出
 Space	Space
 Speakers	扬声器
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Sticky keys	粘滞键
 Sticky keys aren't available	粘滞键不可用
@@ -366,7 +363,6 @@ Windows kept {} on	Windows 使 {} 保持开启
 Windows notifications in the island	Windows notifications in the island
 Windows refused the change ({})	Windows refused the change ({})
 Windows' picture support is missing	Windows' picture support is missing
-Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
 Working on it…	正在处理…
 Write something down…	写点什么…
 Yesterday	昨天

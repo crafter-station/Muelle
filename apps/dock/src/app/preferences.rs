@@ -539,10 +539,8 @@ impl App {
             return;
         }
         let mut settings = self.config.island_bar_settings.clone();
-        // The island has no identity of its own inside Muelle: no separate
-        // Windows startup or tray icon, and Muelle's language is the only one.
-        settings.general.start_with_windows = false;
-        settings.general.show_tray_icon = false;
+        // The island has no identity of its own inside Muelle: Muelle's language
+        // is the only one, and startup and tray belong to Muelle alone.
         settings.general.language =
             muelle_config::island_language_code(self.config.language).into();
         let Ok(toml) = settings.to_toml() else {

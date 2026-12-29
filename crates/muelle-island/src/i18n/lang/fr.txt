@@ -137,7 +137,6 @@ Office took too long	Office a mis trop de temps
 On	Activé
 Only icons on the buttons	Uniquement les icônes sur les boutons
 Opacity	Opacité
-Open Muelle when you sign in	Ouvrir Muelle à l'ouverture de session
 Open config file	Ouvrir le fichier de configuration
 Open data folder	Ouvrir le dossier de données
 Over maximised windows	Sur les fenêtres agrandies
@@ -166,7 +165,6 @@ Settings error	Erreur de paramètres
 Shape	Forme
 Show notch	Afficher l'encoche
 Show notifications	Afficher les notifications
-Show tray icon	Afficher l'icône de notification
 Shown beside the time; Windows means your short date	Affichée à côté de l'heure ; Windows est votre date courte
 Shrink to a thin line so it never covers tabs	Se réduit à une fine ligne pour ne jamais masquer les onglets
 Sound output	Sortie audio
@@ -260,7 +258,6 @@ Maximised and snapped windows stop below it	Les fenêtres agrandies et ancrées 
 Volume per app	Volume par application
 No app is playing sound	Aucune application ne joue de son
 Mono	Gris
-Without it, right-click the island for Settings and Quit	Sans elle, clic droit sur l'île pour Paramètres et Quitter
 Add a task, e.g. Pay rent friday	Ajouter une tâche, ex. Payer le loyer 18:00
 Add your own	Ajouter les vôtres
 Apps show up here once they play something.	Les apps apparaissent ici dès qu'elles lisent quelque chose.
@@ -374,7 +371,6 @@ Secured	Secured
 Show it	Show it
 Solid when closed	Solid when closed
 Space	Space
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Tabs	Tabs
 That file has no name	That file has no name

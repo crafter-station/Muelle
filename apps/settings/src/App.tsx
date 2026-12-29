@@ -110,6 +110,7 @@ export function App() {
   const [section, setSection] = useState<SectionId>("dock");
   const [weatherTarget, setWeatherTarget] = useState(0);
   const [quotesTarget, setQuotesTarget] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   const [version, setVersion] = useState("");
   const [updateState, setUpdateState] = useState<UpdateState>({ kind: "checking" });
@@ -196,7 +197,12 @@ export function App() {
         if (alive && read === wallpaperRevision.current) setWallpaper(image);
       });
     };
-    const onFocus = () => { refreshWallpaper(); readTarget(); void refreshOnFocus().catch(logError("refresh on focus")); };
+    const onFocus = () => {
+      refreshWallpaper();
+      readTarget();
+      setFocusTick((n) => n + 1);
+      void refreshOnFocus().catch(logError("refresh on focus"));
+    };
     readWindowsPreferences();
     refreshWallpaper();
     window.addEventListener("focus", onFocus);
@@ -1296,6 +1302,7 @@ export function App() {
                   texts={t}
                   update={update}
                   wallpaper={wallpaper}
+                  focusTick={focusTick}
                 />
               ) : null}
               {config.menuBar ? (

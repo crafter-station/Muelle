@@ -190,18 +190,6 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x8A, 0x8F, 0x98, 0xFF),
             rows: vec![
                 row(
-                    k!("Start with Windows"),
-                    k!("Open Muelle when you sign in"),
-                    toggle("general", "start_with_windows", |c| {
-                        c.general.start_with_windows
-                    }),
-                ),
-                row(
-                    k!("Show tray icon"),
-                    k!("Without it, right-click the island for Settings and Quit"),
-                    toggle("general", "show_tray_icon", |c| c.general.show_tray_icon),
-                ),
-                row(
                     k!("Screen"),
                     k!("Which monitor shows the island"),
                     Control::Choice {
@@ -814,7 +802,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..2, 2..8, 8..12, 12..13]);
+        assert_eq!(cards_of("General"), [0..6, 6..10, 10..11]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

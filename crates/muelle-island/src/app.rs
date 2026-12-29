@@ -3260,7 +3260,6 @@ mod tests {
             }
         };
         let mut cfg = Config::default();
-        cfg.general.show_tray_icon = false;
         cfg.popups = crate::config::PopupsCfg {
             volume: false,
             mic: false,
@@ -3611,11 +3610,7 @@ mod tests {
 
     #[test]
     fn muelle_owns_the_only_tray_icon() {
-        let mut cfg = Config::default();
-        cfg.general.show_tray_icon = false;
-        assert!(!tray_visible(&cfg));
-        cfg.general.show_tray_icon = true;
-        assert!(!tray_visible(&cfg));
+        assert!(!tray_visible(&Config::default()));
     }
 
     #[test]

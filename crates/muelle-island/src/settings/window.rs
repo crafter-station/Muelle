@@ -1876,29 +1876,29 @@ mod tests {
     #[test]
     fn a_flipped_switch_slides_from_its_old_side() {
         let mut v = view("General", Pointer::default());
-        v.flip = Some(("general", "start_with_windows", true, Instant::now()));
+        v.flip = Some(("island", "hide_in_fullscreen", true, Instant::now()));
         assert!(
-            v.slid("general", "start_with_windows", true) < 0.2,
+            v.slid("island", "hide_in_fullscreen", true) < 0.2,
             "just flipped: still near off"
         );
         assert_eq!(
-            v.slid("general", "other", true),
+            v.slid("island", "other", true),
             1.0,
             "other switches stay put"
         );
         assert_eq!(
-            v.slid("general", "start_with_windows", false),
+            v.slid("island", "hide_in_fullscreen", false),
             0.0,
             "the change did not take: no slide"
         );
         v.flip = Some((
-            "general",
-            "start_with_windows",
+            "island",
+            "hide_in_fullscreen",
             false,
             Instant::now() - Duration::from_secs(1),
         ));
         assert_eq!(
-            v.slid("general", "start_with_windows", false),
+            v.slid("island", "hide_in_fullscreen", false),
             0.0,
             "settled off"
         );
@@ -1909,7 +1909,7 @@ mod tests {
         let hits = drawn("settings-general", &view("General", Pointer::default()));
         let (r, _) = hits
             .iter()
-            .find(|(_, h)| matches!(h, Hit::Toggle("general", "start_with_windows", _)))
+            .find(|(_, h)| matches!(h, Hit::Toggle("island", "hide_in_fullscreen", _)))
             .expect("switch row");
         assert!(
             r.w > W - SIDEBAR_W - 2.0 * PAD - 1.0 && r.h >= ROW_H,

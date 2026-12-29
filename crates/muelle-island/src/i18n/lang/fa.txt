@@ -212,7 +212,6 @@ On	On
 On the closed island, between the cover and the bars	On the closed island, between the cover and the bars
 Only icons on the buttons	Only icons on the buttons
 Opacity	Opacity
-Open Muelle when you sign in	Open Muelle when you sign in
 Open after hovering	Open after hovering
 Open config file	Open config file
 Open corners	Open corners
@@ -265,7 +264,6 @@ Show it	نمایش
 Show notch	Show notch
 Show notifications	Show notifications
 Show the current line on the closed island while playing	Show the current line on the closed island while playing
-Show tray icon	Show tray icon
 Shown beside the time; Windows means your short date	Shown beside the time; Windows means your short date
 Shrink to a thin line so it never covers tabs	Shrink to a thin line so it never covers tabs
 Solid when closed	Solid when closed
@@ -273,7 +271,6 @@ Song title on the closed island	Song title on the closed island
 Sound output	Sound output
 Space	Space
 Speakers	Speakers
-Start with Windows	Start with Windows
 Startup and where the island shows	Startup and where the island shows
 Sticky keys	Sticky keys
 Sticky keys aren't available	Sticky keys aren't available
@@ -366,7 +363,6 @@ Windows kept {} on	Windows kept {} on
 Windows notifications in the island	Windows notifications in the island
 Windows refused the change ({})	Windows refused the change ({})
 Windows' picture support is missing	Windows' picture support is missing
-Without it, right-click the island for Settings and Quit	Without it, right-click the island for Settings and Quit
 Working on it…	Working on it…
 Write something down…	Write something down…
 Yesterday	Yesterday

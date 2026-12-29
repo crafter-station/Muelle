@@ -69,7 +69,7 @@ impl Tray {
         tray
     }
 
-    /// Shows or hides the icon (the `general.show_tray_icon` setting).
+    /// Shows or hides the icon (Muelle owns the tray; this stays hidden).
     pub fn set_visible(&mut self, show: bool) {
         if show == self.shown {
             return;
