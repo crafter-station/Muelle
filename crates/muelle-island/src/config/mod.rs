@@ -659,29 +659,12 @@ impl fmt::Display for ConfigError {
     }
 }
 
-/// Startup and the tray icon belong to Muelle alone. Blank out those keys in
-/// old config files instead of rejecting them, keeping line numbers intact.
-fn without_muelle_owned_keys(text: &str) -> String {
-    text.lines()
-        .map(|line| {
-            let key = line.split_once('=').map(|(k, _)| k.trim()).unwrap_or("");
-            if matches!(key, "start_with_windows" | "show_tray_icon") {
-                ""
-            } else {
-                line
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 /// Parses config text. Missing keys take defaults; built-in themes are always present.
 pub fn parse(text: &str) -> Result<Config, ConfigError> {
-    let clean = without_muelle_owned_keys(text);
-    let mut cfg: Config = toml::from_str(&clean).map_err(|e| ConfigError {
+    let mut cfg: Config = toml::from_str(text).map_err(|e| ConfigError {
         line: e
             .span()
-            .map(|s| clean[..s.start.min(clean.len())].matches('\n').count() + 1),
+            .map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
         message: e.message().to_string(),
     })?;
     cfg.add_builtin_themes();
@@ -805,15 +788,6 @@ tint = true
         assert!(!d.island.music_line, "music shows on the closed island");
         let c = parse("[island]\nmusic_line = true").unwrap();
         assert!(c.island.music_line);
-    }
-
-    #[test]
-    fn old_startup_and_tray_keys_are_ignored() {
-        let c = parse(
-            "[general]\nstart_with_windows = false\nshow_tray_icon = false\nfollow = \"primary\"\n",
-        )
-        .unwrap();
-        assert_eq!(c.general.follow, crate::config::FollowMode::Primary);
     }
 
     #[test]
