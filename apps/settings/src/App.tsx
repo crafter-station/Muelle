@@ -2532,12 +2532,28 @@ export function App() {
               ) : null}
             </>
           ) : section === "desktop" ? (
-            <DesktopDateSettings
-              config={config}
-              texts={t}
-              onChange={update}
-              wallpaper={wallpaper}
-            />
+            <>
+              <Card>
+                <Row
+                  label={t.doubleClickHideIcons}
+                  hint={t.doubleClickHideIconsHint}
+                >
+                  <Toggle
+                    label={t.doubleClickHideIcons}
+                    checked={config.doubleClickHideIcons ?? true}
+                    onChange={(doubleClickHideIcons) =>
+                      update({ doubleClickHideIcons })
+                    }
+                  />
+                </Row>
+              </Card>
+              <DesktopDateSettings
+                config={config}
+                texts={t}
+                onChange={update}
+                wallpaper={wallpaper}
+              />
+            </>
           ) : section === "island" ? (
             <>
               <Card title={t.groupBehavior}>

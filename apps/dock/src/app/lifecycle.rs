@@ -395,6 +395,7 @@ pub fn run() -> Result<()> {
             menu_open: false,
             start_open: false,
             win_key: None,
+            desktop_icon_watch: None,
             mascot: None,
             companion: super::companion::State::default(),
             weather: super::weather::State::default(),
@@ -735,6 +736,7 @@ impl App {
         self.apply_menu_bar_setting();
         self.sync_desktop_date();
         self.watch_win_key();
+        self.watch_desktop_icons();
         // A dock that ended without exiting may have left Start's window on
         // another display.
         muelle_shell::launcher::restore_start_menu();

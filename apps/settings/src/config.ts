@@ -330,6 +330,8 @@ export interface Config {
   genie: boolean;
   genieSpeed: GenieSpeed;
   showMinimized: boolean;
+  /** A double-click on empty desktop hides its icons; another brings them back; on by default. */
+  doubleClickHideIcons?: boolean;
   showOtherWorkspaces: boolean;
   windowPreviews: WindowPreviews;
   clickShowsWindows: boolean;

@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad si apre sopra il tuo sfondo, anche animato come quelli di Wallpaper Engine.",
   "searchBackgroundDim": "Oscuramento",
   "desktop": "Desktop",
+  "doubleClickHideIcons": "Doppio clic nasconde le icone",
+  "doubleClickHideIconsHint": "Un doppio clic su una zona vuota del desktop nasconde le icone; un altro doppio clic le ri mostra.",
   "dateShow": "Data sul desktop",
   "dateShowHint": "Mostra giorno, data e ora sullo sfondo. Trascina per spostare o fai clic destro.",
   "dateMove": "Trascina per spostare, o usa i tasti freccia",

@@ -161,6 +161,7 @@ impl Fixture {
             menu_open: false,
             start_open: false,
             win_key: None,
+            desktop_icon_watch: None,
             mascot: None,
             companion: super::super::companion::State::default(),
             weather: super::super::weather::State::default(),

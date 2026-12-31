@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad öffnet sich über deinem Hintergrundbild, einschließlich animierter Hintergründe etwa von Wallpaper Engine.",
   "searchBackgroundDim": "Abdunklung",
   "desktop": "Desktop",
+  "doubleClickHideIcons": "Doppelklick blendet Symbole aus",
+  "doubleClickHideIconsHint": "Ein Doppelklick auf eine leere Desktop-Fläche blendet die Symbole aus; ein weiterer Doppelklick zeigt sie wieder.",
   "dateShow": "Datum auf dem Desktop",
   "dateShowHint": "Zeigt Tag, Datum und Uhrzeit auf dem Hintergrund. Zum Verschieben ziehen oder Rechtsklick.",
   "dateMove": "Zum Verschieben ziehen oder Pfeiltasten verwenden",

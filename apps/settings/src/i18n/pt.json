@@ -543,6 +543,8 @@
   "searchBlurHint": "O Launchpad abre sobre o seu papel de parede, incluindo os animados como o Wallpaper Engine.",
   "searchBackgroundDim": "Escurecimento",
   "desktop": "Área de trabalho",
+  "doubleClickHideIcons": "Clique duplo oculta os ícones",
+  "doubleClickHideIconsHint": "Um clique duplo numa área vazia da área de trabalho oculta os ícones; outro clique duplo mostra-os de novo.",
   "dateShow": "Data na área de trabalho",
   "dateShowHint": "Exibe dia, data e hora no papel de parede. Arraste para mover ou clique com o botão direito.",
   "dateMove": "Arraste para mover ou use as setas",

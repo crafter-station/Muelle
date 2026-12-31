@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad는 배경 화면 위에 열립니다. Wallpaper Engine 같은 움직이는 배경 화면도 지원합니다.",
   "searchBackgroundDim": "어둡게 하기",
   "desktop": "바탕 화면",
+  "doubleClickHideIcons": "더블클릭으로 아이콘 숨기기",
+  "doubleClickHideIconsHint": "바탕화면 빈 공간을 더블클릭하면 아이콘이 숨겨지고, 다시 더블클릭하면 돌아옵니다.",
   "dateShow": "바탕 화면 날짜",
   "dateShowHint": "바탕화면에 요일, 날짜, 시간을 표시합니다. 끌어 이동하거나 우클릭하세요.",
   "dateMove": "끌어서 옮기거나 화살표 키를 사용하세요",

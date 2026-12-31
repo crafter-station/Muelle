@@ -204,6 +204,9 @@ const QUIET_CHANGED: u32 = WM_APP + 65;
 const MENU_BAR_START: u32 = WM_APP + 15;
 /// A tap of the Windows key, taken from Start (see `App::watch_win_key`).
 const START_FROM_KEY: u32 = WM_APP + 16;
+/// A double-click on the desktop, from the icon watcher (see
+/// `App::watch_desktop_icons`): the point of the click rides in the message.
+const DESKTOP_ICON_TOGGLE: u32 = WM_APP + 23;
 /// Posted by the shared `media::Watch` when playback, track, timeline, or
 /// local library changes (serves both Menu Bar and Dock Media Card).
 const MEDIA_CHANGED: u32 = WM_APP + 17;
@@ -1127,6 +1130,9 @@ pub(crate) struct App {
     /// Takes taps of the Windows key while Start opens on the pointer's
     /// display (`Config::start_on_pointer_display`).
     win_key: Option<muelle_shell::winkey::WinKey>,
+    /// Watches the desktop for the double-clicks that hide its icons
+    /// (`Config::double_click_hide_icons`).
+    desktop_icon_watch: Option<muelle_shell::desktop_icons::DesktopIconWatch>,
     /// The crab, while it is out (see `perform`).
     mascot: Option<mascot::Mascot>,
     companion: companion::State,

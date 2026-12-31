@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad opens over your wallpaper, live ones such as Wallpaper Engine included.",
   "searchBackgroundDim": "Dimming",
   "desktop": "Desktop",
+  "doubleClickHideIcons": "Double-click to hide desktop icons",
+  "doubleClickHideIconsHint": "Double-click an empty part of the desktop to hide its icons. Double-click again to bring them back.",
   "dateShow": "Date on the desktop",
   "dateShowHint": "Shows day, date and time on your wallpaper. Drag to move or right-click for options.",
   "dateMove": "Drag to move, or use the arrow keys",

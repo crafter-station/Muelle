@@ -124,6 +124,11 @@ pub struct Config {
     /// Minimized windows get a live thumbnail in the right section of the
     /// dock. Off by default: they go into their app's icon instead.
     pub show_minimized: bool,
+    /// A double-click on an empty part of the desktop hides its icons, and
+    /// another one brings them back. On by default; a double-click on an
+    /// icon is left to Explorer, which opens it.
+    #[serde(default = "double_click_hide_icons_default")]
+    pub double_click_hide_icons: bool,
     /// Include shell-cloaked windows from Windows/tiling-WM workspaces.
     /// Off by default to preserve the current-desktop taskbar behavior.
     pub show_other_workspaces: bool,
@@ -709,6 +714,12 @@ fn folder_key(path: &str) -> String {
     }
 }
 
+/// The double-click feature is new: configuration files written before it
+/// get it on, as new installations do.
+fn double_click_hide_icons_default() -> bool {
+    true
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -746,6 +757,7 @@ impl Default for Config {
             genie: true,
             genie_speed: GenieSpeed::Fast,
             show_minimized: false,
+            double_click_hide_icons: true,
             show_other_workspaces: false,
             window_previews: WindowPreviews::Multiple,
             click_shows_windows: true,

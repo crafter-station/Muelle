@@ -543,6 +543,8 @@
   "searchBlurHint": "Le Launchpad s’ouvre sur votre fond d’écran, y compris les fonds animés comme Wallpaper Engine.",
   "searchBackgroundDim": "Assombrissement",
   "desktop": "Bureau",
+  "doubleClickHideIcons": "Double-clic pour masquer les icônes",
+  "doubleClickHideIconsHint": "Un double-clic sur une zone vide du bureau masque ses icônes ; un autre double-clic les affiche.",
   "dateShow": "Date sur le bureau",
   "dateShowHint": "Affiche jour, date et heure sur le fond d'écran. Glissez pour déplacer ou faites un clic droit.",
   "dateMove": "Faites glisser pour déplacer, ou utilisez les flèches",

@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad 在您的壁纸之上打开，支持 Wallpaper Engine 等动态壁纸。",
   "searchBackgroundDim": "调暗",
   "desktop": "桌面",
+  "doubleClickHideIcons": "双击隐藏桌面图标",
+  "doubleClickHideIconsHint": "双击桌面空白处隐藏图标，再次双击即可恢复显示。",
   "dateShow": "桌面日期",
   "dateShowHint": "在壁纸上显示星期、日期和时间。可拖动位置，右键查看更多选项。",
   "dateMove": "拖动以移动，或使用方向键",

@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad se abre sobre tu fondo de pantalla, también los animados como Wallpaper Engine.",
   "searchBackgroundDim": "Atenuación",
   "desktop": "Escritorio",
+  "doubleClickHideIcons": "Doble clic para ocultar los iconos",
+  "doubleClickHideIconsHint": "Un doble clic en una parte vacía del escritorio oculta sus iconos; otro doble clic los devuelve.",
   "dateShow": "Fecha en el escritorio",
   "dateShowHint": "Muestra día, fecha y hora sobre el fondo. Arrástrala para moverla o haz clic derecho.",
   "dateMove": "Arrastra para mover, o usa las flechas",

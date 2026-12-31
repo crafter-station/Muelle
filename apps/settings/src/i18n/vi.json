@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad mở đè trên hình nền của bạn, kể cả hình nền động như Wallpaper Engine.",
   "searchBackgroundDim": "Làm tối nền",
   "desktop": "Màn hình nền",
+  "doubleClickHideIcons": "Nhấp đúp ẩn biểu tượng",
+  "doubleClickHideIconsHint": "Nhấp đúp vào vùng trống trên màn hình nền để ẩn biểu tượng; nhấp đúp lần nữa để hiện lại.",
   "dateShow": "Ngày giờ trên màn hình nền",
   "dateShowHint": "Thứ, ngày và giờ hiển thị trên hình nền, nằm dưới mọi cửa sổ. Kéo đi bất cứ đâu; nhấp chuột phải để xem thêm tùy chọn.",
   "dateMove": "Kéo để di chuyển, hoặc dùng các phím mũi tên",

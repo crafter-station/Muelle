@@ -543,6 +543,8 @@
   "searchBlurHint": "Launchpad 在您的桌布之上開啟，支援 Wallpaper Engine 等動態桌布。",
   "searchBackgroundDim": "調暗",
   "desktop": "桌面",
+  "doubleClickHideIcons": "雙擊隱藏桌面圖示",
+  "doubleClickHideIconsHint": "雙擊桌面空白處隱藏圖示，再次雙擊即可恢復顯示。",
   "dateShow": "桌面日期",
   "dateShowHint": "在桌布上顯示星期、日期與時間。可拖曳移動，按右鍵查看更多選項。",
   "dateMove": "拖曳以移動，或使用方向鍵",

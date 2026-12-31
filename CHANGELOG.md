@@ -25,6 +25,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   shelf, and the shelf's capsule pulses. On a full shelf the oldest image added this way
   makes room, never a file you dropped (#483).
 - The shelf now shows the newest file first.
+- **Double-click hides the desktop icons**: a double-click on an empty part of the
+  desktop hides its icons, and another one brings them back. A double-click on an icon
+  is left to Explorer, which opens it. On by default; off in Settings -> Desktop.
 
 ### Español
 
@@ -44,6 +47,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   estantería, y la cápsula de la estantería late. Con la estantería llena, deja sitio la
   imagen más antigua añadida así, nunca un archivo que hayas soltado tú (#483).
 - La estantería muestra ahora primero el archivo más nuevo.
+- **Doble clic para ocultar los iconos del escritorio**: un doble clic en una parte
+  vacía del escritorio oculta sus iconos, y otro doble clic los devuelve. Un doble clic
+  sobre un icono queda para el Explorador, que lo abre. Viene activado; se desactiva en
+  Ajustes -> Escritorio.
 
 ## [0.1.60]
 

@@ -27,6 +27,9 @@
 
 mod aside;
 mod memory;
+mod watch;
+
+pub use watch::DesktopIconWatch;
 
 use std::{
     env, fs, io,
@@ -61,13 +64,14 @@ use windows::{
                 SWFO_NEEDDISPATCH, ShellWindows, StrRetToStrW,
             },
             WindowsAndMessaging::{
-                FindWindowExW, GetShellWindow, GetSystemMetrics, SM_SHUTTINGDOWN, SMTO_ABORTIFHUNG,
-                SPI_SETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageTimeoutW,
+                EnumChildWindows, FindWindowExW, GetClassNameW, GetShellWindow, GetSystemMetrics,
+                IsWindowVisible, SM_SHUTTINGDOWN, SMTO_ABORTIFHUNG, SPI_SETWORKAREA, SW_HIDE,
+                SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageTimeoutW, ShowWindow,
                 SystemParametersInfoW, WM_SETTINGCHANGE,
             },
         },
     },
-    core::{Interface, PWSTR, w},
+    core::{BOOL, Interface, PWSTR, w},
 };
 
 /// How long the work area stays unchanged before icons are put back:
@@ -1055,8 +1059,125 @@ fn desktop_list() -> Option<HWND> {
                     }
                 }
             })?;
-        FindWindowExW(Some(host), None, w!("SysListView32"), None).ok()
+        FindWindowExW(Some(host), None, w!("SysListView32"), None)
+            .ok()
+            .or_else(|| list_among(host))
     }
+}
+
+/// The icon list of `host`, found by enumerating its children: some Windows
+/// builds leave the list out of the host's child list, so `FindWindowExW`
+/// misses it while the enumeration still walks to it.
+fn list_among(host: HWND) -> Option<HWND> {
+    unsafe extern "system" fn collect(window: HWND, data: LPARAM) -> BOOL {
+        let mut name = [0u16; 64];
+        // SAFETY: The buffer lives through the call, which returns the number
+        // of characters written.
+        let length = unsafe { GetClassNameW(window, &mut name) };
+        let end = (length.max(0) as usize).min(name.len());
+        if String::from_utf16_lossy(&name[..end]) == "SysListView32" {
+            // SAFETY: `data` is the output slot this enumeration was given.
+            unsafe { *(data.0 as *mut isize) = window.0 as isize };
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+    let mut found: isize = 0;
+    // SAFETY: The callback writes `found` and stops the enumeration with it.
+    let _ =
+        unsafe { EnumChildWindows(Some(host), Some(collect), LPARAM((&raw mut found) as isize)) };
+    (found != 0).then_some(HWND(found as *mut _))
+}
+
+/// A toggle in flight: two quick double-clicks must not interleave their
+/// reads of the icons' state.
+static TOGGLING: Mutex<()> = Mutex::new(());
+
+/// What a double-click on the desktop does (`Config::double_click_hide_icons`):
+/// hides the icons, or brings them back while they are hidden. A double-click
+/// on an icon is left to Explorer, which opens it.
+///
+/// The calls into Explorer take as long as Explorer takes — seconds while it
+/// refreshes the desktop — so none of them run on the caller's thread.
+pub fn toggle_desktop_icons(at: POINT) {
+    std::thread::Builder::new()
+        .name("ocultar los iconos".into())
+        .spawn(move || {
+            // A panicked toggle must not poison the rest.
+            let _turn = TOGGLING
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            toggle_now(at);
+        })
+        .ok();
+}
+
+fn toggle_now(at: POINT) {
+    // Explorer rebuilds the desktop view for a moment after a change: a
+    // failed first look is tried again before giving up on it.
+    let mut list = desktop_list();
+    for _ in 0..2 {
+        if list.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        list = desktop_list();
+    }
+    let Some(list) = list else {
+        return;
+    };
+    // SAFETY: Read-only visibility query on Explorer's window.
+    let hidden = !unsafe { IsWindowVisible(list) }.as_bool();
+    if !hidden && over_icon(at) {
+        return;
+    }
+    // SAFETY: Shows or hides the list view that holds the icons; the wallpaper
+    // belongs to the windows around it and stays.
+    let shown = unsafe { ShowWindow(list, if hidden { SW_SHOW } else { SW_HIDE }) };
+    crate::log::line(&format!(
+        "iconos del escritorio {}: {}",
+        if hidden { "visibles" } else { "ocultos" },
+        shown.as_bool()
+    ));
+}
+
+/// Whether `at`, in physical screen pixels, is over one of the desktop icons.
+///
+/// The folder view reports icon positions in the virtualized screen space a
+/// legacy process sees, while hook points are physical pixels: the click is
+/// brought into that space with the scale of the monitor it is on, then the
+/// icon cells are checked.
+fn over_icon(at: POINT) -> bool {
+    let scale = click_scale(at);
+    let point = POINT {
+        x: ((at.x as f64) / f64::from(scale)).round() as i32,
+        y: ((at.y as f64) / f64::from(scale)).round() as i32,
+    };
+    let _com = Mta::enter();
+    let Some(desktop) = Desktop::open() else {
+        crate::log::line("dbg over_icon: no desktop");
+        return false;
+    };
+    let Some((spacing, _)) = desktop.grid() else {
+        crate::log::line("dbg over_icon: no grid");
+        return false;
+    };
+    let icons = desktop.icons();
+    icons.iter().any(|icon| {
+        point.x >= icon.at.x
+            && point.x < icon.at.x + spacing.x
+            && point.y >= icon.at.y
+            && point.y < icon.at.y + spacing.y
+    })
+}
+
+/// The DPI scale of the monitor `point` is on; 1.0 when no monitor is found.
+fn click_scale(point: POINT) -> f32 {
+    crate::system::monitors()
+        .into_iter()
+        .find(|monitor| inside(monitor.screen, point))
+        .map(|monitor| monitor.scale)
+        .unwrap_or(1.0)
 }
 
 /// Where the icons that have a place in `wanted` belong. `names` has one entry

@@ -414,6 +414,19 @@ impl App {
         }
     }
 
+    /// Watches the desktop while Settings asks for it: a double-click on an
+    /// empty part of it hides the icons, and another one brings them back.
+    pub(super) fn watch_desktop_icons(&mut self) {
+        if !self.config.double_click_hide_icons {
+            self.desktop_icon_watch = None;
+        } else if self.desktop_icon_watch.is_none() {
+            self.desktop_icon_watch = muelle_shell::desktop_icons::DesktopIconWatch::watch(
+                self.input,
+                super::DESKTOP_ICON_TOGGLE,
+            );
+        }
+    }
+
     /// Where Start opens for the Windows key: beside the Start icon of the
     /// dock on the pointer's display, or of the dock coming out there with
     /// Start, or else over that display's bottom edge.
