@@ -545,6 +545,8 @@
   "desktop": "Desktop",
   "doubleClickHideIcons": "Double-click to hide desktop icons",
   "doubleClickHideIconsHint": "Double-click an empty part of the desktop to hide its icons. Double-click again to bring them back.",
+  "showDisksOnDesktop": "Show disks on the desktop",
+  "showDisksOnDesktopHint": "Every mounted disk gets an icon on the desktop, as on macOS. They go away when unplugged, and the icons are removed when this is off.",
   "dateShow": "Date on the desktop",
   "dateShowHint": "Shows day, date and time on your wallpaper. Drag to move or right-click for options.",
   "dateMove": "Drag to move, or use the arrow keys",

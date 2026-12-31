@@ -545,6 +545,8 @@
   "desktop": "Escritorio",
   "doubleClickHideIcons": "Doble clic para ocultar los iconos",
   "doubleClickHideIconsHint": "Un doble clic en una parte vacía del escritorio oculta sus iconos; otro doble clic los devuelve.",
+  "showDisksOnDesktop": "Mostrar los discos en el escritorio",
+  "showDisksOnDesktopHint": "Cada disco montado recibe un icono en el escritorio, como en macOS. Desaparecen al desconectarlo y los iconos se retiran al desactivar esto.",
   "dateShow": "Fecha en el escritorio",
   "dateShowHint": "Muestra día, fecha y hora sobre el fondo. Arrástrala para moverla o haz clic derecho.",
   "dateMove": "Arrastra para mover, o usa las flechas",

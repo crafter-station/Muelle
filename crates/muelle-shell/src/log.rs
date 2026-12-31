@@ -79,6 +79,23 @@ pub fn flush() {
     }
 }
 
+/// Writes a line immediately, for use when the async writer may not run
+/// again — a panic about to abort the process, for instance.
+pub fn line_sync(text: &str) {
+    if cfg!(any(test, feature = "test-logs-to-stderr")) {
+        eprintln!("muelle: {text}");
+        return;
+    }
+    let Some(folder) = env::var_os("LOCALAPPDATA").map(|folder| Path::new(&folder).join("Muelle"))
+    else {
+        return;
+    };
+    // SAFETY: Read-only clock query; the timestamp reflects the event time.
+    let now = unsafe { GetLocalTime() };
+    let end = text.floor_char_boundary(text.len().min(LINE_LIMIT));
+    let _ = write_record(&folder.join("muelle.log"), now, &text[..end]);
+}
+
 fn write_record(path: &Path, now: SYSTEMTIME, text: &str) -> std::io::Result<()> {
     let record = format!(
         "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03} {text}",

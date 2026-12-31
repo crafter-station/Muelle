@@ -545,6 +545,8 @@
   "desktop": "Área de trabalho",
   "doubleClickHideIcons": "Clique duplo oculta os ícones",
   "doubleClickHideIconsHint": "Um clique duplo numa área vazia da área de trabalho oculta os ícones; outro clique duplo mostra-os de novo.",
+  "showDisksOnDesktop": "Mostrar discos na área de trabalho",
+  "showDisksOnDesktopHint": "Cada disco montado ganha um ícone na área de trabalho, como no macOS. Desaparecem ao desconectar e os ícones são removidos quando isto está desligado.",
   "dateShow": "Data na área de trabalho",
   "dateShowHint": "Exibe dia, data e hora no papel de parede. Arraste para mover ou clique com o botão direito.",
   "dateMove": "Arraste para mover ou use as setas",

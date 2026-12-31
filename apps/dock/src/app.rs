@@ -207,6 +207,9 @@ const START_FROM_KEY: u32 = WM_APP + 16;
 /// A double-click on the desktop, from the icon watcher (see
 /// `App::watch_desktop_icons`): the point of the click rides in the message.
 const DESKTOP_ICON_TOGGLE: u32 = WM_APP + 23;
+/// A drive came or went, announced by the disk watcher (see
+/// `App::watch_desktop_disks`).
+const DISKS_CHANGED: u32 = WM_APP + 27;
 /// Posted by the shared `media::Watch` when playback, track, timeline, or
 /// local library changes (serves both Menu Bar and Dock Media Card).
 const MEDIA_CHANGED: u32 = WM_APP + 17;
@@ -1133,6 +1136,9 @@ pub(crate) struct App {
     /// Watches the desktop for the double-clicks that hide its icons
     /// (`Config::double_click_hide_icons`).
     desktop_icon_watch: Option<muelle_shell::desktop_icons::DesktopIconWatch>,
+    /// Watches the drives for the shortcuts on the desktop
+    /// (`Config::show_disks_on_desktop`).
+    disk_watch: Option<muelle_shell::desktop_disks::DiskWatch>,
     /// The crab, while it is out (see `perform`).
     mascot: Option<mascot::Mascot>,
     companion: companion::State,

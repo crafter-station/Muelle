@@ -545,6 +545,8 @@
   "desktop": "Màn hình nền",
   "doubleClickHideIcons": "Nhấp đúp ẩn biểu tượng",
   "doubleClickHideIconsHint": "Nhấp đúp vào vùng trống trên màn hình nền để ẩn biểu tượng; nhấp đúp lần nữa để hiện lại.",
+  "showDisksOnDesktop": "Hiện ổ đĩa trên màn hình nền",
+  "showDisksOnDesktopHint": "Mỗi ổ đĩa được gắn sẽ có biểu tượng trên màn hình nền như trên macOS. Biểu tượng biến mất khi ngắt kết nối và bị gỡ khi tắt tính năng này.",
   "dateShow": "Ngày giờ trên màn hình nền",
   "dateShowHint": "Thứ, ngày và giờ hiển thị trên hình nền, nằm dưới mọi cửa sổ. Kéo đi bất cứ đâu; nhấp chuột phải để xem thêm tùy chọn.",
   "dateMove": "Kéo để di chuyển, hoặc dùng các phím mũi tên",

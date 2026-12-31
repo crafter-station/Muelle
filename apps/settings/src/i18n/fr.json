@@ -545,6 +545,8 @@
   "desktop": "Bureau",
   "doubleClickHideIcons": "Double-clic pour masquer les icônes",
   "doubleClickHideIconsHint": "Un double-clic sur une zone vide du bureau masque ses icônes ; un autre double-clic les affiche.",
+  "showDisksOnDesktop": "Afficher les disques sur le bureau",
+  "showDisksOnDesktopHint": "Chaque disque monté reçoit une icône sur le bureau, comme sur macOS. Elles disparaissent au débranchement et sont retirées quand ceci est désactivé.",
   "dateShow": "Date sur le bureau",
   "dateShowHint": "Affiche jour, date et heure sur le fond d'écran. Glissez pour déplacer ou faites un clic droit.",
   "dateMove": "Faites glisser pour déplacer, ou utilisez les flèches",

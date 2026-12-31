@@ -31,8 +31,8 @@ use windows::{
         UI::{
             HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
             Shell::{
-                FOLDERID_Downloads, FOLDERID_Screenshots, KF_FLAG_CREATE, KF_FLAG_DEFAULT,
-                KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
+                FOLDERID_Desktop, FOLDERID_Downloads, FOLDERID_Screenshots, KF_FLAG_CREATE,
+                KF_FLAG_DEFAULT, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
             },
             WindowsAndMessaging::{
                 GetShellWindow, GetSystemMetrics, SM_SHUTTINGDOWN, SPI_GETCLIENTAREAANIMATION,
@@ -746,6 +746,12 @@ fn monitor_info(handle: HMONITOR) -> Option<Monitor> {
 #[must_use]
 pub fn downloads_folder() -> Option<String> {
     known_folder(&FOLDERID_Downloads, KF_FLAG_DEFAULT)
+}
+
+/// Path to the user's desktop folder, which OneDrive may have moved.
+#[must_use]
+pub fn desktop_folder() -> Option<String> {
+    known_folder(&FOLDERID_Desktop, KF_FLAG_DEFAULT)
 }
 
 /// Path to the folder Windows saves screenshots in (`Pictures\Screenshots`,

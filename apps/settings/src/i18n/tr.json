@@ -545,6 +545,8 @@
   "desktop": "Masaüstü",
   "doubleClickHideIcons": "Çift tıklayla simgeleri gizle",
   "doubleClickHideIconsHint": "Masaüstünün boş bir yerine çift tıklamak simgeleri gizler; bir çift tıklama daha geri getirir.",
+  "showDisksOnDesktop": "Masaüstünde sürücuları göster",
+  "showDisksOnDesktopHint": "Her bağlanan sürücü macOS'teki gibi masaüstünde bir simge alır. Bağlantı kopunca simgeler kaybolur, bu kapalıyken de kaldırılır.",
   "dateShow": "Masaüstünde tarih",
   "dateShowHint": "Duvar kâğıdında gün, tarih ve saati gösterir. Taşımak için sürükleyin veya sağ tıklayın.",
   "dateMove": "Taşımak için sürükleyin veya ok tuşlarını kullanın",

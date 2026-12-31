@@ -325,6 +325,7 @@ impl App {
         }
         self.watch_win_key();
         self.watch_desktop_icons();
+        self.watch_desktop_disks();
         self.update_menu_bar_app()?;
         self.calm_windows();
         if appearance_changed {

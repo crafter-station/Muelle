@@ -545,6 +545,8 @@
   "desktop": "Desktop",
   "doubleClickHideIcons": "Doppelklick blendet Symbole aus",
   "doubleClickHideIconsHint": "Ein Doppelklick auf eine leere Desktop-Fläche blendet die Symbole aus; ein weiterer Doppelklick zeigt sie wieder.",
+  "showDisksOnDesktop": "Laufwerke auf dem Desktop anzeigen",
+  "showDisksOnDesktopHint": "Jedes eingebundene Laufwerk erhält wie unter macOS ein Symbol auf dem Desktop. Sie verschwinden beim Auswerfen, und die Symbole werden entfernt, wenn dies aus ist.",
   "dateShow": "Datum auf dem Desktop",
   "dateShowHint": "Zeigt Tag, Datum und Uhrzeit auf dem Hintergrund. Zum Verschieben ziehen oder Rechtsklick.",
   "dateMove": "Zum Verschieben ziehen oder Pfeiltasten verwenden",

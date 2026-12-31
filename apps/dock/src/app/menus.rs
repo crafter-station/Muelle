@@ -427,6 +427,19 @@ impl App {
         }
     }
 
+    /// Draws a desktop icon for every disk while Settings asks for it, and
+    /// takes them down when it stops asking.
+    pub(super) fn watch_desktop_disks(&mut self) {
+        let enabled = self.config.show_disks_on_desktop;
+        if enabled && self.disk_watch.is_none() {
+            self.disk_watch =
+                muelle_shell::desktop_disks::DiskWatch::register(self.input, super::DISKS_CHANGED);
+        } else if !enabled {
+            self.disk_watch = None;
+        }
+        crate::desktop_drives::sync(enabled);
+    }
+
     /// Where Start opens for the Windows key: beside the Start icon of the
     /// dock on the pointer's display, or of the dock coming out there with
     /// Start, or else over that display's bottom edge.

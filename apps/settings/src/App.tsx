@@ -2546,6 +2546,18 @@ export function App() {
                     }
                   />
                 </Row>
+                <Row
+                  label={t.showDisksOnDesktop}
+                  hint={t.showDisksOnDesktopHint}
+                >
+                  <Toggle
+                    label={t.showDisksOnDesktop}
+                    checked={config.showDisksOnDesktop ?? true}
+                    onChange={(showDisksOnDesktop) =>
+                      update({ showDisksOnDesktop })
+                    }
+                  />
+                </Row>
               </Card>
               <DesktopDateSettings
                 config={config}

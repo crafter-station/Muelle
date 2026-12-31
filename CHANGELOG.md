@@ -28,6 +28,11 @@ copia la sección de la versión que se publica a la release de GitHub.
 - **Double-click hides the desktop icons**: a double-click on an empty part of the
   desktop hides its icons, and another one brings them back. A double-click on an icon
   is left to Explorer, which opens it. On by default; off in Settings -> Desktop.
+- **Disks on the desktop**: every fixed and removable disk gets an icon on the
+  desktop, drawn by Muelle as macOS shows mounted volumes, named the way Windows
+  names the drive. They stay visible when the desktop icons are hidden, a disk
+  that goes away loses its icon, and turning the option off removes them. On by
+  default; Settings -> Desktop.
 
 ### Español
 
@@ -51,6 +56,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   vacía del escritorio oculta sus iconos, y otro doble clic los devuelve. Un doble clic
   sobre un icono queda para el Explorador, que lo abre. Viene activado; se desactiva en
   Ajustes -> Escritorio.
+- **Discos en el escritorio**: cada disco fijo o extraíble recibe un icono en el
+  escritorio, dibujado por Muelle como macOS muestra los volúmenes montados, con el
+  nombre con el que Windows nombra la unidad. Siguen visibles cuando los iconos del
+  escritorio se ocultan; un disco que se va pierde su icono, y desactivar la opción
+  los quita. Viene activado; en Ajustes -> Escritorio.
 
 ## [0.1.60]
 

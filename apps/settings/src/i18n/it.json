@@ -545,6 +545,8 @@
   "desktop": "Desktop",
   "doubleClickHideIcons": "Doppio clic nasconde le icone",
   "doubleClickHideIconsHint": "Un doppio clic su una zona vuota del desktop nasconde le icone; un altro doppio clic le ri mostra.",
+  "showDisksOnDesktop": "Mostra i dischi sul desktop",
+  "showDisksOnDesktopHint": "Ogni disco montato riceve un'icona sul desktop, come su macOS. Scompaiono quando lo si scollega e le icone vengono rimosse quando è disattivato.",
   "dateShow": "Data sul desktop",
   "dateShowHint": "Mostra giorno, data e ora sullo sfondo. Trascina per spostare o fai clic destro.",
   "dateMove": "Trascina per spostare, o usa i tasti freccia",

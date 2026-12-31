@@ -332,6 +332,8 @@ export interface Config {
   showMinimized: boolean;
   /** A double-click on empty desktop hides its icons; another brings them back; on by default. */
   doubleClickHideIcons?: boolean;
+  /** Every fixed and removable disk gets a desktop shortcut, as on macOS; on by default. */
+  showDisksOnDesktop?: boolean;
   showOtherWorkspaces: boolean;
   windowPreviews: WindowPreviews;
   clickShowsWindows: boolean;

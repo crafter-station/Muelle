@@ -1112,6 +1112,14 @@ pub fn toggle_desktop_icons(at: POINT) {
         .ok();
 }
 
+/// The desktop grid's cell size, in the virtualized space the folder view
+/// reports positions in. The drawn drive icons size their windows with it.
+#[must_use]
+pub fn cell_spacing() -> Option<POINT> {
+    let _com = Mta::enter();
+    Desktop::open().and_then(|desktop| desktop.grid().map(|(spacing, _)| spacing))
+}
+
 fn toggle_now(at: POINT) {
     // Explorer rebuilds the desktop view for a moment after a change: a
     // failed first look is tried again before giving up on it.

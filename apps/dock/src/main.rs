@@ -21,6 +21,7 @@ mod claude;
 mod clock;
 mod desktop_corner;
 mod desktop_date;
+mod desktop_drives;
 mod dock_accessories;
 mod dock_media;
 mod dock_monitor;
@@ -86,6 +87,21 @@ use windows::{
 };
 
 fn main() -> Result<()> {
+    // A panic aborts the process and there is no console to show it on: the
+    // trace goes to the log, synchronously, before the abort takes effect.
+    std::panic::set_hook(Box::new(|info| {
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_else(|| "?".to_owned());
+        let payload = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_owned())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "sin mensaje".to_owned());
+        muelle_shell::log::line_sync(&format!("pánico en {location}: {payload}"));
+    }));
     // Suppress system modal error dialogs (missing DLLs, missing ordinals in 3rd-party shell extensions).
     // SAFETY: Affects process-level error mode without side effects on memory or concurrency.
     unsafe {

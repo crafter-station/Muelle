@@ -8,6 +8,7 @@ pub mod browser_profiles;
 mod command_line;
 mod control_panel;
 pub mod desktop_date;
+pub mod desktop_disks;
 pub mod desktop_icons;
 pub mod dock_link;
 pub mod end_task;

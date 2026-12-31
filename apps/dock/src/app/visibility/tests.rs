@@ -162,6 +162,7 @@ impl Fixture {
             start_open: false,
             win_key: None,
             desktop_icon_watch: None,
+            disk_watch: None,
             mascot: None,
             companion: super::super::companion::State::default(),
             weather: super::super::weather::State::default(),

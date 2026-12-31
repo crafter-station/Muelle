@@ -129,6 +129,11 @@ pub struct Config {
     /// icon is left to Explorer, which opens it.
     #[serde(default = "double_click_hide_icons_default")]
     pub double_click_hide_icons: bool,
+    /// Every fixed and removable disk gets a shortcut on the desktop, as
+    /// macOS puts mounted volumes there. On by default; the shortcuts are
+    /// removed when this turns off, on exit, and for the uninstall.
+    #[serde(default = "show_disks_on_desktop_default")]
+    pub show_disks_on_desktop: bool,
     /// Include shell-cloaked windows from Windows/tiling-WM workspaces.
     /// Off by default to preserve the current-desktop taskbar behavior.
     pub show_other_workspaces: bool,
@@ -720,6 +725,11 @@ fn double_click_hide_icons_default() -> bool {
     true
 }
 
+/// The disk shortcuts are new too: existing configuration files get them on.
+fn show_disks_on_desktop_default() -> bool {
+    true
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -758,6 +768,7 @@ impl Default for Config {
             genie_speed: GenieSpeed::Fast,
             show_minimized: false,
             double_click_hide_icons: true,
+            show_disks_on_desktop: true,
             show_other_workspaces: false,
             window_previews: WindowPreviews::Multiple,
             click_shows_windows: true,
