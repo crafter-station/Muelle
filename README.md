@@ -39,7 +39,9 @@
 - An optional full-screen overview of the active app's windows: turn on
   *App window overview shortcut* under Settings → Windows, then press
   Ctrl+Alt+Shift+F9. Windows' Advanced gestures can map that shortcut to a
-  touchpad swipe; Muelle does not change the Windows gesture. Use arrow keys
+  touchpad swipe; Muelle does not change the Windows gesture. Live previews
+  spread out over the wallpaper and return to their original positions when
+  you select a window or dismiss the overview. Use arrow keys
   and Enter to select a window, Escape to dismiss, or Page Up/Down to change
   pages. An unavailable shortcut is reported in Settings.
 - Minimized windows fold into their app's icon with the Genie effect; turn on

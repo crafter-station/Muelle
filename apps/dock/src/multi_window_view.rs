@@ -2,6 +2,7 @@
 //! the live previews; the dock draws cards
 //! and titles without capturing or retaining the contents of other windows.
 
+mod overview_layout;
 mod peek;
 
 use std::{
@@ -27,10 +28,11 @@ use windows::{
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetForegroundWindow,
                 HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, MA_NOACTIVATE, RegisterClassW,
-                SWP_NOACTIVATE, SWP_SHOWWINDOW, SetForegroundWindow, SetTimer, SetWindowPos,
-                WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE,
-                WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
-                WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+                SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow, SetTimer,
+                SetWindowPos, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP,
+                WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW,
+                WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                WS_POPUP,
             },
         },
     },
@@ -41,6 +43,7 @@ use windows_numerics::{Vector2, Vector3};
 use crate::{
     app,
     gfx::{Gfx, Ink},
+    overview_backdrop::Backdrop,
     scene::Theme,
     strings::text,
     thumbnails::Thumbnails,
@@ -57,9 +60,9 @@ const CAPTION_INSET: f32 = 8.0;
 const PREVIEW_INSET: f32 = 4.0;
 const CLOSE_BUTTON_GAP: f32 = 4.0;
 const OPEN_SECONDS: f32 = 0.2;
-const OVERVIEW_OPEN_SECONDS: f32 = 0.24;
-const OVERVIEW_SHADE_SECONDS: f32 = 0.14;
-const OVERVIEW_CLOSE_SECONDS: f32 = 0.16;
+const OVERVIEW_OPEN_SECONDS: f32 = 0.32;
+const OVERVIEW_SHADE_SECONDS: f32 = 0.18;
+const OVERVIEW_CLOSE_SECONDS: f32 = 0.27;
 const LEAVE_DELAY: Duration = Duration::from_millis(400);
 static OVERVIEW_WINDOW: AtomicIsize = AtomicIsize::new(0);
 
@@ -79,68 +82,6 @@ struct MultiWindowLayout {
 }
 
 impl MultiWindowLayout {
-    /// Full-monitor overview, with a centered final row and bounded pages.
-    fn expose(screen: RECT, edge: DockEdge, scale: f32, count: usize) -> Self {
-        let width = (screen.right - screen.left).max(1);
-        let height = (screen.bottom - screen.top).max(1);
-        let gap = ((24.0 * scale).round() as i32).min(width.min(height) / 12);
-        let margin_x = ((width as f32 * 0.06) as i32).max(gap).min(width / 4);
-        let margin_y = ((height as f32 * 0.09) as i32).max(gap).min(height / 4);
-        let usable_w = (width - 2 * margin_x).max(1);
-        let usable_h = (height - 2 * margin_y).max(1);
-        let dimensions = |items: usize| {
-            let cols = (((items.max(1) as f32 * usable_w as f32 / usable_h as f32)
-                .sqrt()
-                .ceil() as usize)
-                .min(items.max(1)))
-            .max(1);
-            let rows = items.max(1).div_ceil(cols);
-            let cell_w = ((usable_w - gap * (cols as i32 - 1)) / cols as i32).max(1);
-            let cell_h = ((usable_h - gap * (rows as i32 - 1)) / rows as i32).max(1);
-            let card_w = cell_w
-                .min((width as f32 * 0.72) as i32)
-                .min((cell_h as f32 * 1.55) as i32)
-                .max(1);
-            let card_h = cell_h.min((card_w as f32 / 1.55) as i32).max(1);
-            (cols, rows, card_w, card_h)
-        };
-        // The capacity depends only on the monitor, so it stays stable on the
-        // last page. Reserve room for a readable title and a useful preview.
-        let per_page = (1..=12)
-            .rev()
-            .find(|&n| {
-                let (_, _, w, h) = dimensions(n);
-                w as f32 >= 140.0 * scale && h as f32 >= (CAPTION_HEIGHT + 48.0) * scale
-            })
-            .unwrap_or(1);
-        let shown = count.min(per_page);
-        let (cols, rows, card_w, card_h) = dimensions(shown);
-        let grid_h = rows as i32 * card_h + (rows as i32 - 1) * gap;
-        let top = (height - grid_h) / 2;
-        let cards = (0..shown)
-            .map(|i| {
-                let row = i / cols;
-                let in_row = (shown - row * cols).min(cols);
-                let row_w = in_row as i32 * card_w + (in_row as i32 - 1) * gap;
-                let x = (width - row_w) / 2 + (i % cols) as i32 * (card_w + gap);
-                let y = top + row as i32 * (card_h + gap);
-                RECT {
-                    left: x,
-                    top: y,
-                    right: x + card_w,
-                    bottom: y + card_h,
-                }
-            })
-            .collect();
-        Self {
-            screen,
-            bounds: screen,
-            cards,
-            per_page,
-            edge,
-        }
-    }
-
     fn new(screen: RECT, anchor: RECT, edge: DockEdge, scale: f32, count: usize) -> Self {
         let gap = (10.0 * scale) as i32;
         // On a side dock the row of previews sits beside the icon, in the
@@ -338,9 +279,72 @@ pub enum MultiWindowAction {
 struct Card {
     root: ContainerVisual,
     highlight: SpriteVisual,
+    close: Option<CloseButton>,
+    flight: Option<Flight>,
+}
+
+struct CloseButton {
     close_btn: SpriteVisual,
     close_normal_brush: CompositionSurfaceBrush,
     close_hover_brush: CompositionSurfaceBrush,
+}
+
+/// Both endpoints are in physical pixels relative to the overlay. Resolve them
+/// once per page, so closing retraces the same path without querying windows
+/// on every frame. The source windows themselves never move.
+struct Flight {
+    origin: RECT,
+    target: RECT,
+    fade: bool,
+    shadow: SpriteVisual,
+}
+
+fn local_origin(source: Option<RECT>, screen: RECT, target: RECT) -> (RECT, bool) {
+    if let Some(r) = source
+        && r.left < screen.right
+        && r.right > screen.left
+        && r.top < screen.bottom
+        && r.bottom > screen.top
+        && r.left < r.right
+        && r.top < r.bottom
+    {
+        // Do not crop a partially visible or maximized frame. DWM clips the
+        // destination itself without distorting the thumbnail's aspect ratio.
+        return (
+            RECT {
+                left: r.left - screen.left,
+                top: r.top - screen.top,
+                right: r.right - screen.left,
+                bottom: r.bottom - screen.top,
+            },
+            false,
+        );
+    }
+    // Minimized windows and windows on another monitor have no visible start
+    // here. Fade them up from a smaller version of their own slot.
+    let dx = (target.right - target.left) / 8;
+    let dy = (target.bottom - target.top) / 8;
+    (
+        RECT {
+            left: target.left + dx,
+            right: target.right - dx,
+            top: target.top + dy,
+            bottom: target.bottom - dy,
+        },
+        true,
+    )
+}
+
+fn flight_rect(origin: RECT, target: RECT, t: f32) -> RECT {
+    let lerp = |from: i32, to: i32| from + ((to - from) as f32 * t).round() as i32;
+    let left = lerp(origin.left, target.left);
+    let top = lerp(origin.top, target.top);
+    RECT {
+        left,
+        top,
+        right: lerp(origin.right, target.right).max(left + 1),
+        bottom: lerp(origin.bottom, target.bottom).max(top + 1),
+    }
 }
 
 pub struct MultiWindowView {
@@ -362,6 +366,8 @@ pub struct MultiWindowView {
     page: usize,
     cards: Vec<Card>,
     shade: Option<SpriteVisual>,
+    backdrop: Option<Backdrop>,
+    pub(crate) pending_activation: Option<isize>,
     page_label: Option<SpriteVisual>,
     opened: Instant,
     shade_started: Instant,
@@ -478,6 +484,12 @@ impl MultiWindowView {
             page: 0,
             cards: Vec::new(),
             shade: None,
+            backdrop: if persistent {
+                Backdrop::new(hwnd, at.screen)
+            } else {
+                None
+            },
+            pending_activation: None,
             page_label: None,
             opened: Instant::now(),
             shade_started: Instant::now(),
@@ -543,6 +555,10 @@ impl MultiWindowView {
         self.persistent && self.hwnd.0 as isize == foreground
     }
 
+    pub fn focus_on_drop(&mut self, hwnd: isize) {
+        self.foreground = hwnd;
+    }
+
     /// Start a short exit for explicit dismissal. External focus changes and
     /// application shutdown still close immediately.
     pub fn begin_dismiss(&mut self) -> Result<bool> {
@@ -550,6 +566,14 @@ impl MultiWindowView {
             return Ok(false);
         }
         if self.closing.is_none() {
+            // DWM stacks the last registered preview on top. Change only the
+            // selected relationship before the windows start overlapping.
+            if let Some(selected) = self.pending_activation {
+                let shown = &self.windows[self.page..self.page + self.cards.len()];
+                let others: Vec<_> = shown.iter().copied().filter(|&h| h != selected).collect();
+                self.thumbnails.sync(&others);
+                self.thumbnails.sync(shown);
+            }
             let cards = ease_out(self.open_progress());
             let shade =
                 ease_out(self.shade_started.elapsed().as_secs_f32() / OVERVIEW_SHADE_SECONDS);
@@ -644,7 +668,7 @@ impl MultiWindowView {
                 Y: height,
             })?;
             shade.SetBrush(&c.CreateColorBrushWithColor(Color {
-                A: 180,
+                A: if self.backdrop.is_some() { 62 } else { 180 },
                 R: 8,
                 G: 10,
                 B: 14,
@@ -702,7 +726,18 @@ impl MultiWindowView {
         self.cards.clear();
         let shown =
             &self.windows[self.page..(self.page + self.layout.per_page).min(self.windows.len())];
-        self.thumbnails.sync(shown);
+        if self.persistent {
+            // Register the foreground window last, so it covers the others
+            // while they are still stacked in their original positions.
+            let mut stack: Vec<_> = shown.iter().rev().copied().collect();
+            if let Some(i) = stack.iter().position(|&h| h == self.foreground) {
+                let front = stack.remove(i);
+                stack.push(front);
+            }
+            self.thumbnails.sync(&stack);
+        } else {
+            self.thumbnails.sync(shown);
+        }
         for (&hwnd, rect) in shown.iter().zip(&self.layout.cards) {
             let card = c.CreateContainerVisual()?;
             let size = Vector2 {
@@ -710,6 +745,103 @@ impl MultiWindowView {
                 Y: (rect.bottom - rect.top) as f32,
             };
             card.SetSize(size)?;
+            let title = tracker::title(hwnd);
+            let title = if title.is_empty() {
+                text().new_window.replace('&', "")
+            } else {
+                title
+            };
+            if self.persistent {
+                let slot = RECT {
+                    bottom: (rect.bottom - (CAPTION_HEIGHT * self.scale).round() as i32)
+                        .max(rect.top + 1),
+                    ..*rect
+                };
+                let mut target = self.thumbnails.preview_bounds(hwnd, slot).unwrap_or(slot);
+                let dy = (target.top - slot.top) / 2;
+                target.top -= dy;
+                target.bottom -= dy;
+                let (origin, fade) =
+                    local_origin(tracker::visible_rect(hwnd), self.layout.bounds, target);
+
+                // The visual behind each DWM image follows the fitted window,
+                // never the entire grid cell. Only a selected window gets a rim.
+                let shadow = c.CreateSpriteVisual()?;
+                let drop_shadow = c.CreateDropShadow()?;
+                drop_shadow.SetBlurRadius(16.0 * self.scale)?;
+                drop_shadow.SetOffset(Vector3::new(0.0, 5.0 * self.scale, 0.0))?;
+                drop_shadow.SetColor(Color {
+                    A: 130,
+                    R: 0,
+                    G: 0,
+                    B: 0,
+                })?;
+                shadow.SetShadow(&drop_shadow)?;
+                layers.InsertAtTop(&shadow)?;
+
+                let highlight = c.CreateSpriteVisual()?;
+                let rim = (2.5 * self.scale).round().max(1.0);
+                let outline = Vector2::new(
+                    (target.right - target.left) as f32 + 2.0 * rim,
+                    (target.bottom - target.top) as f32 + 2.0 * rim,
+                );
+                highlight.SetSize(outline)?;
+                highlight.SetOffset(Vector3::new(
+                    (target.left - rect.left) as f32 - rim,
+                    (target.top - rect.top) as f32 - rim,
+                    0.0,
+                ))?;
+                let shape = c.CreateRoundedRectangleGeometry()?;
+                shape.SetSize(outline)?;
+                shape.SetCornerRadius(Vector2::new(4.0 * self.scale, 4.0 * self.scale))?;
+                highlight.SetClip(&c.CreateGeometricClipWithGeometry(&shape)?)?;
+                highlight.SetBrush(&c.CreateColorBrushWithColor(Color {
+                    A: 215,
+                    R: 64,
+                    G: 155,
+                    B: 255,
+                })?)?;
+                highlight.SetOpacity(0.0)?;
+                card.Children()?.InsertAtTop(&highlight)?;
+                let label =
+                    gfx.text_brush_fitted(&title, self.scale, 12.0, false, ink, size.X.max(1.0))?;
+                let caption = c.CreateSpriteVisual()?;
+                caption.SetBrush(&label.brush)?;
+                let text_shadow = c.CreateDropShadow()?;
+                text_shadow.SetMask(&label.brush)?;
+                text_shadow.SetBlurRadius(4.0 * self.scale)?;
+                text_shadow.SetOffset(Vector3::new(0.0, self.scale, 0.0))?;
+                text_shadow.SetColor(Color {
+                    A: 210,
+                    R: 0,
+                    G: 0,
+                    B: 0,
+                })?;
+                caption.SetShadow(&text_shadow)?;
+                caption.SetSize(Vector2::new(label.width, label.height))?;
+                caption.SetOffset(Vector3::new(
+                    ((size.X - label.width) / 2.0).round(),
+                    (target.bottom - rect.top) as f32
+                        + ((CAPTION_HEIGHT * self.scale - label.height) / 2.0).round(),
+                    0.0,
+                ))?;
+                card.Children()?.InsertAtTop(&caption)?;
+                card.SetOffset(Vector3::new(rect.left as f32, rect.top as f32, 0.0))?;
+                card.SetOpacity(0.0)?;
+                layers.InsertAtTop(&card)?;
+                self.cards.push(Card {
+                    root: card,
+                    highlight,
+                    close: None,
+                    flight: Some(Flight {
+                        origin,
+                        target,
+                        fade,
+                        shadow,
+                    }),
+                });
+                continue;
+            }
             let shape = c.CreateRoundedRectangleGeometry()?;
             shape.SetSize(size)?;
             shape.SetCornerRadius(Vector2 {
@@ -719,14 +851,7 @@ impl MultiWindowView {
             card.SetClip(&c.CreateGeometricClipWithGeometry(&shape)?)?;
             let background = c.CreateSpriteVisual()?;
             background.SetSize(size)?;
-            background.SetBrush(&c.CreateColorBrushWithColor(if self.persistent {
-                Color {
-                    A: 205,
-                    R: 35,
-                    G: 37,
-                    B: 43,
-                }
-            } else if self.theme.light {
+            background.SetBrush(&c.CreateColorBrushWithColor(if self.theme.light {
                 Color {
                     A: 56,
                     R: 241,
@@ -752,12 +877,6 @@ impl MultiWindowView {
             })?)?;
             highlight.SetOpacity(0.0)?;
             card.Children()?.InsertAtTop(&highlight)?;
-            let title = tracker::title(hwnd);
-            let title = if title.is_empty() {
-                text().new_window.replace('&', "")
-            } else {
-                title
-            };
             let close_bounds = muelle_core::preview::close_button_bounds(
                 muelle_core::layout::Rect {
                     x: 0.0,
@@ -822,9 +941,12 @@ impl MultiWindowView {
             self.cards.push(Card {
                 root: card,
                 highlight,
-                close_btn,
-                close_normal_brush,
-                close_hover_brush,
+                close: Some(CloseButton {
+                    close_btn,
+                    close_normal_brush,
+                    close_hover_brush,
+                }),
+                flight: None,
             });
         }
         if let Some(target) = &self.target {
@@ -837,6 +959,28 @@ impl MultiWindowView {
 
     fn update(&mut self) -> Result<()> {
         self.update_at(self.local_cursor()?)
+    }
+
+    fn hit(&self, point: POINT) -> Option<usize> {
+        if !self.persistent {
+            return self.layout.hit(point);
+        }
+        // Unused space in a cell belongs to the desktop, not to the window.
+        self.cards.iter().position(|card| {
+            card.flight.as_ref().is_some_and(|flight| {
+                let mut bounds = flight.target;
+                bounds.bottom += (CAPTION_HEIGHT * self.scale).round() as i32;
+                contains(bounds, point)
+            })
+        })
+    }
+
+    fn hit_close(&self, point: POINT) -> Option<usize> {
+        if self.persistent {
+            None
+        } else {
+            self.layout.hit_close(point, self.scale)
+        }
     }
 
     fn open_progress(&self) -> f32 {
@@ -879,14 +1023,19 @@ impl MultiWindowView {
                 )
             },
         );
-        let hovered = self.keyboard_selection.or_else(|| self.layout.hit(cursor));
-        let close_hovered = self.layout.hit_close(cursor, self.scale);
+        let hovered = self.keyboard_selection.or_else(|| self.hit(cursor));
+        let close_hovered = self.hit_close(cursor);
         if self.closing.is_none()
             && progress >= 1.0
             && self.drawn == Some(hovered)
             && self.close_hovered == close_hovered
         {
             return Ok(());
+        }
+        if let Some(backdrop) = &mut self.backdrop {
+            // Cover the real windows before their moving copies separate.
+            // Unlike the card clock, the shade clock survives page changes.
+            backdrop.update((shade_opacity * 16.0).min(1.0));
         }
         if let Some(shade) = &self.shade {
             shade.SetOpacity(shade_opacity)?;
@@ -899,57 +1048,70 @@ impl MultiWindowView {
             - self.layout.bounds.left) as f32;
         let travel = (1.0 - eased) * 36.0 * self.scale;
         for (index, (card, rect)) in self.cards.iter().zip(&self.layout.cards).enumerate() {
+            if let Some(flight) = &card.flight {
+                let hwnd = self.windows[self.page + index];
+                let frame = flight_rect(flight.origin, flight.target, eased);
+                let opacity = if flight.fade {
+                    (255.0 * eased) as u8
+                } else {
+                    255
+                };
+                self.thumbnails.place_fitted(hwnd, frame, opacity);
+                flight
+                    .shadow
+                    .SetOffset(Vector3::new(frame.left as f32, frame.top as f32, 0.0))?;
+                flight.shadow.SetSize(Vector2::new(
+                    (frame.right - frame.left) as f32,
+                    (frame.bottom - frame.top) as f32,
+                ))?;
+                flight.shadow.SetOpacity(eased)?;
+                // Keep captions at their final baseline. Reveal them only as
+                // the windows settle, and remove them first on the way back.
+                card.root
+                    .SetOpacity(((eased - 0.92) / 0.08).clamp(0.0, 1.0))?;
+                card.highlight
+                    .SetOpacity(if hovered == Some(index) && eased >= 1.0 {
+                        1.0
+                    } else {
+                        0.0
+                    })?;
+                continue;
+            }
             let width = (rect.right - rect.left) as f32;
             let height = (rect.bottom - rect.top) as f32;
-            let factor = if self.persistent {
-                0.94 + 0.06 * eased
-            } else {
-                1.0
-            };
             // Above a bottom dock the cards fan out of the icon and rise; beside
             // a side dock they slide out of it.
-            let (x, y) = if self.persistent {
-                (
-                    rect.left as f32 + width * (1.0 - factor) / 2.0,
-                    rect.top as f32
-                        + height * (1.0 - factor) / 2.0
-                        + (1.0 - eased) * 14.0 * self.scale,
-                )
-            } else {
-                match self.layout.edge {
-                    DockEdge::Bottom => {
-                        let start_x = center - width / 2.0;
-                        (
-                            start_x + (rect.left as f32 - start_x) * eased,
-                            rect.top as f32 + travel,
-                        )
-                    }
-                    DockEdge::Left => (rect.left as f32 - travel, rect.top as f32),
-                    DockEdge::Right => (rect.left as f32 + travel, rect.top as f32),
+            let (x, y) = match self.layout.edge {
+                DockEdge::Bottom => {
+                    let start_x = center - width / 2.0;
+                    (
+                        start_x + (rect.left as f32 - start_x) * eased,
+                        rect.top as f32 + travel,
+                    )
                 }
+                DockEdge::Left => (rect.left as f32 - travel, rect.top as f32),
+                DockEdge::Right => (rect.left as f32 + travel, rect.top as f32),
             };
             card.root.SetOffset(Vector3 { X: x, Y: y, Z: 0.0 })?;
-            card.root.SetScale(Vector3 {
-                X: factor,
-                Y: factor,
-                Z: 1.0,
-            })?;
             card.root.SetOpacity(eased)?;
             card.highlight
                 .SetOpacity(if hovered == Some(index) { 1.0 } else { 0.0 })?;
-            card.close_btn.SetBrush(if close_hovered == Some(index) {
-                &card.close_hover_brush
-            } else {
-                &card.close_normal_brush
-            })?;
-            card.close_btn
-                .SetOpacity(if hovered == Some(index) { 1.0 } else { 0.0 })?;
+            if let Some(close) = &card.close {
+                close.close_btn.SetBrush(if close_hovered == Some(index) {
+                    &close.close_hover_brush
+                } else {
+                    &close.close_normal_brush
+                })?;
+                close
+                    .close_btn
+                    .SetOpacity(if hovered == Some(index) { 1.0 } else { 0.0 })?;
+            }
             if let Some(&hwnd) = self.windows.get(self.page + index) {
                 let slot = RECT {
-                    left: (x + PREVIEW_INSET * self.scale * factor).round() as i32,
-                    top: (y + thumbnail_top_inset(self.scale) * factor).round() as i32,
-                    right: (x + (width - PREVIEW_INSET * self.scale) * factor).round() as i32,
-                    bottom: (y + (height - PREVIEW_INSET * self.scale) * factor).round() as i32,
+                    left: (x + PREVIEW_INSET * self.scale).round() as i32,
+                    top: (y + thumbnail_top_inset(self.scale)).round() as i32,
+                    right: (x + width - PREVIEW_INSET * self.scale).round() as i32,
+                    bottom: (y + height - PREVIEW_INSET * self.scale).round() as i32,
                 };
                 if slot.right > slot.left && slot.bottom > slot.top {
                     self.thumbnails
@@ -1118,16 +1280,17 @@ impl MultiWindowView {
             return;
         }
         self.clear_peek();
-        self.pressed_background = self.persistent && self.layout.hit(point).is_none();
+        self.pressed_background =
+            self.persistent && self.open_progress() >= 1.0 && self.hit(point).is_none();
         // Do not select a card while it is still moving past another card.
         if self.open_progress() >= 1.0 {
-            if let Some(index) = self.layout.hit_close(point, self.scale) {
+            if let Some(index) = self.hit_close(point) {
                 self.close_pressed = Some(index);
                 self.pressed = None;
                 return;
             }
             self.close_pressed = None;
-            self.pressed = self.layout.hit(point);
+            self.pressed = self.hit(point);
         } else {
             self.close_pressed = None;
             self.pressed = None;
@@ -1142,11 +1305,11 @@ impl MultiWindowView {
         if self.closing.is_some() {
             return None;
         }
-        if std::mem::take(&mut self.pressed_background) && self.layout.hit(point).is_none() {
+        if std::mem::take(&mut self.pressed_background) && self.hit(point).is_none() {
             return Some(MultiWindowAction::Dismiss);
         }
         if let Some(pressed_close) = self.close_pressed.take()
-            && self.layout.hit_close(point, self.scale) == Some(pressed_close)
+            && self.hit_close(point) == Some(pressed_close)
         {
             return self
                 .windows
@@ -1154,7 +1317,7 @@ impl MultiWindowView {
                 .copied()
                 .map(MultiWindowAction::Close);
         }
-        let hit = self.layout.hit(point);
+        let hit = self.hit(point);
         self.pressed
             .take()
             .filter(|pressed| Some(*pressed) == hit)
@@ -1168,7 +1331,7 @@ impl MultiWindowView {
         }
         self.clear_peek();
         let point = self.local_cursor()?;
-        let hit = self.layout.hit(point);
+        let hit = self.hit(point);
         Ok(hit.and_then(|index| self.windows.get(self.page + index).copied()))
     }
 
@@ -1209,7 +1372,13 @@ impl MultiWindowView {
                 bounds.top,
                 bounds.right - bounds.left,
                 bounds.bottom - bounds.top,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOACTIVATE
+                    | SWP_SHOWWINDOW
+                    | if self.persistent {
+                        SWP_NOZORDER
+                    } else {
+                        Default::default()
+                    },
             )?;
         }
         self.rebuild(gfx)?;
@@ -1269,6 +1438,7 @@ impl Drop for MultiWindowView {
         }
         // Release DWM relationships and composition target before the HWND.
         self.thumbnails.sync(&[]);
+        self.backdrop = None;
         self.target = None;
         unsafe {
             let _ = KillTimer(Some(self.hwnd), TIMER);
@@ -1301,6 +1471,51 @@ unsafe extern "system" fn multi_window_view_proc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overview_retraces_partially_visible_windows_on_negative_monitors() {
+        let screen = RECT {
+            left: -1920,
+            top: -100,
+            right: 0,
+            bottom: 980,
+        };
+        let window = RECT {
+            left: -1930,
+            top: -110,
+            right: -930,
+            bottom: 490,
+        };
+        let target = RECT {
+            left: 900,
+            top: 300,
+            right: 1400,
+            bottom: 600,
+        };
+        let (origin, fade) = local_origin(Some(window), screen, target);
+        assert!(!fade);
+        assert_eq!((origin.left, origin.top), (-10, -10));
+        assert_eq!(flight_rect(origin, target, 0.0), origin);
+        assert_eq!(flight_rect(origin, target, 1.0), target);
+        let mid = flight_rect(origin, target, 0.5);
+        assert_eq!(
+            (mid.left, mid.top, mid.right, mid.bottom),
+            (445, 145, 1195, 595)
+        );
+        let progress = ease_out(0.23);
+        assert_eq!(
+            flight_rect(origin, target, closing_value(progress, 0.0)),
+            flight_rect(origin, target, progress)
+        );
+        assert_eq!(
+            flight_rect(origin, target, closing_value(progress, 1.0)),
+            origin
+        );
+        for source in [None, Some(target)] {
+            let (fallback, fade) = local_origin(source, screen, target);
+            assert!(fade && fallback.left > target.left && fallback.right < target.right);
+        }
+    }
 
     #[test]
     fn overview_motion_is_smooth_and_closing_preserves_current_opacity() {
@@ -1630,9 +1845,22 @@ mod tests {
             "disabled animations close immediately"
         );
         overview.animated = true;
-        overview.opened = Instant::now() - Duration::from_millis(100);
+        overview.opened = Instant::now() - Duration::from_secs(1);
+        overview.update()?;
+        let flight = overview.cards[0]
+            .flight
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("expected overview geometry"))?;
+        let (origin, target) = (flight.origin, flight.target);
+        assert_ne!(origin, target);
+        assert_eq!(overview.thumbnails.placed_bounds(windows[0]), Some(target));
         assert!(overview.begin_dismiss()?);
         assert!(overview.closing.is_some());
+        if let Some((started, _, _)) = overview.closing.as_mut() {
+            *started -= Duration::from_secs(1);
+        }
+        overview.update()?;
+        assert_eq!(overview.thumbnails.placed_bounds(windows[0]), Some(origin));
         assert_eq!(
             overview.key(&gfx, 0x0D)?,
             None,
@@ -1678,7 +1906,14 @@ mod tests {
             view.animated = false;
             view.update_at(POINT { x: -1, y: -1 })?;
             for card in &view.cards {
-                assert_eq!(card.close_btn.Opacity()?, 0.0);
+                assert_eq!(
+                    card.close
+                        .as_ref()
+                        .ok_or_else(|| anyhow::anyhow!("compact close button missing"))?
+                        .close_btn
+                        .Opacity()?,
+                    0.0
+                );
             }
             let first = view.layout.cards[0];
             view.update_at(POINT {
@@ -1687,7 +1922,11 @@ mod tests {
             })?;
             for (index, card) in view.cards.iter().enumerate() {
                 assert_eq!(
-                    card.close_btn.Opacity()?,
+                    card.close
+                        .as_ref()
+                        .ok_or_else(|| anyhow::anyhow!("compact close button missing"))?
+                        .close_btn
+                        .Opacity()?,
                     if index == 0 { 1.0 } else { 0.0 }
                 );
             }

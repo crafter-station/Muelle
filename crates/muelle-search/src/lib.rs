@@ -21,6 +21,7 @@ mod index;
 pub mod input;
 mod launchpad;
 mod mirror;
+pub use mirror::Mirror as WallpaperMirror;
 mod render;
 mod search;
 mod shell;

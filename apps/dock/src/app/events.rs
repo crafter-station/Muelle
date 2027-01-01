@@ -668,15 +668,18 @@ pub fn menu_bar_accessories_reset() {
 }
 
 pub fn multi_window_view_tick() {
-    with_app("vistas de ventanas", |app| {
+    with_app_then("vistas de ventanas", |app| {
         let on_icon = app.pointer_on_preview_icon();
         if let Some(view) = &mut app.preview
             && !view.tick(on_icon, &app.last_rects)?
         {
+            if let Some(hwnd) = view.pending_activation.take() {
+                return Ok(app.finish_preview_selection(hwnd));
+            }
             app.close_preview();
             app.render()?;
         }
-        Ok(())
+        Ok(None)
     });
 }
 
@@ -700,12 +703,7 @@ pub fn multi_window_view_release() {
                 app.dismiss_preview()?;
             }
             Some(MultiWindowAction::Activate(hwnd)) => {
-                app.close_preview();
-                // Resolve against the current tracker snapshot: a closed window
-                // must never select a different entry by its former index.
-                if app.windows.iter().any(|window| window.hwnd == hwnd) {
-                    return Ok(app.activating(vec![hwnd]));
-                }
+                return app.select_preview(hwnd);
             }
             Some(MultiWindowAction::Close(hwnd)) => {
                 muelle_shell::tracker::request_close_window(hwnd);
@@ -771,10 +769,7 @@ pub fn multi_window_view_key(key: usize) {
         };
         match action {
             Some(MultiWindowAction::Activate(hwnd)) => {
-                app.close_preview();
-                if app.windows.iter().any(|window| window.hwnd == hwnd) {
-                    return Ok(app.activating(vec![hwnd]));
-                }
+                return app.select_preview(hwnd);
             }
             Some(MultiWindowAction::Dismiss) => {
                 app.dismiss_preview()?;

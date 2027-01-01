@@ -50,6 +50,7 @@ mod minimize_hook;
 mod moments;
 mod multi_window_view;
 mod overlays;
+mod overview_backdrop;
 mod postcards;
 mod quote;
 mod recovery;

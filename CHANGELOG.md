@@ -12,7 +12,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - An optional shortcut opens an overview of the active app's windows. It can
   be assigned to a touchpad gesture in Windows; Muelle leaves those settings
-  unchanged. The overview supports keyboard selection and respects Windows'
+  unchanged. Live previews spread out from their original positions and
+  return when dismissed. The overview supports keyboard selection and respects Windows'
   animation preference (#499).
 - On Windows 10, the menu bar's arrow opens the hidden tray icons at once and under the
   arrow again. Since 0.1.56 they could take seconds, open in the top-left corner, or not
@@ -45,7 +46,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - Un atajo opcional abre una vista de las ventanas de la aplicación activa. Se
   puede asignar a un gesto del panel táctil en Windows, sin que Muelle cambie
-  esa configuración. La vista admite el teclado y respeta la preferencia de
+  esa configuración. Las vistas previas se separan desde su posición original
+  y vuelven al cerrar la vista. Admite el teclado y respeta la preferencia de
   animaciones de Windows (#499).
 - En Windows 10, la flecha de la barra superior vuelve a abrir los iconos ocultos de la
   bandeja al instante y debajo de ella. Desde la 0.1.56 podían tardar segundos, abrirse en

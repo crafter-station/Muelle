@@ -94,7 +94,21 @@ impl Thumbnails {
     /// Fits the preview with its bottom edge on the caption's common baseline.
     /// Returns the actual DWM bounds so the hover outline can follow the image.
     pub fn place_preview(&mut self, hwnd: isize, slot: RECT, opacity: u8) -> Option<RECT> {
-        let thumbnail = self.live.get_mut(&hwnd)?;
+        let destination = self.preview_bounds(hwnd, slot)?;
+        self.place_fitted(hwnd, destination, opacity)
+    }
+
+    /// Positions an already fitted thumbnail without rounding its size twice.
+    pub fn place_fitted(&mut self, hwnd: isize, destination: RECT, opacity: u8) -> Option<RECT> {
+        self.live
+            .get_mut(&hwnd)?
+            .update(destination, opacity)
+            .then_some(destination)
+    }
+
+    /// Resolve the aspect-correct endpoint before starting an overview flight.
+    pub fn preview_bounds(&self, hwnd: isize, slot: RECT) -> Option<RECT> {
+        let thumbnail = self.live.get(&hwnd)?;
         let width = (slot.right - slot.left) as f32;
         let (w, h) = thumbnail.fit(width, (slot.bottom - slot.top) as f32);
         let w = w.round().max(1.0) as i32;
@@ -106,9 +120,7 @@ impl Thumbnails {
             right: left + w,
             bottom: slot.bottom,
         };
-        thumbnail
-            .update(destination, opacity)
-            .then_some(destination)
+        Some(destination)
     }
 
     #[cfg(test)]

@@ -4,8 +4,8 @@ use anyhow::Result;
 use muelle_config::WindowPreviews;
 use muelle_core::magnify::magnify;
 use windows::Win32::{
-    Foundation::POINT,
-    UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer},
+    Foundation::{HWND, POINT},
+    UI::WindowsAndMessaging::{GetCursorPos, IsIconic, IsWindowVisible, KillTimer, SetTimer},
 };
 
 use crate::{
@@ -13,7 +13,9 @@ use crate::{
     scene::Theme,
 };
 
-use super::{App, HIDE_DELAY_MS, HIDE_TIMER, PREVIEW_DWELL_MS, PREVIEW_TIMER, Role, window_of};
+use super::{
+    App, HIDE_DELAY_MS, HIDE_TIMER, Outside, PREVIEW_DWELL_MS, PREVIEW_TIMER, Role, window_of,
+};
 
 impl App {
     /// Open the foreground application's windows without relying on hover.
@@ -169,13 +171,50 @@ impl App {
         }
     }
 
+    /// Keep the selection on this view so replacing it or closing it externally
+    /// also cancels the action. Compact previews and reduced motion stay immediate.
+    pub(super) fn select_preview(&mut self, hwnd: isize) -> Result<Option<Outside>> {
+        if let Some(view) = &mut self.preview
+            && view.persistent
+        {
+            view.pending_activation = Some(hwnd);
+            if view.begin_dismiss()? {
+                return Ok(None);
+            }
+        }
+        Ok(self.finish_preview_selection(hwnd))
+    }
+
+    pub(super) fn finish_preview_selection(&mut self, hwnd: isize) -> Option<Outside> {
+        let view = self.preview.as_mut()?;
+        // A window may have disappeared or another app taken focus mid-flight.
+        // Resolve the original handle, never a card index in a reordered list.
+        let target = HWND(hwnd as *mut _);
+        let valid = self.windows.iter().any(|window| {
+            window.hwnd == hwnd && (!view.persistent || window.app_id == view.app_id)
+        }) && (!view.persistent || view.owns_foreground(muelle_shell::tracker::foreground_window()))
+            // SAFETY: Read-only query on a tracked handle. A stale handle returns false.
+            && unsafe { IsWindowVisible(target).as_bool() };
+        // Hand focus straight to the selected window instead of flashing the old
+        // one first. Minimized windows still use the Dock's normal restore path.
+        if valid && view.persistent && !unsafe { IsIconic(target).as_bool() } {
+            view.focus_on_drop(hwnd);
+        }
+        self.close_preview();
+        if valid {
+            return self.activating(vec![hwnd]);
+        }
+        None
+    }
+
     /// Explicit dismissals animate; external focus, monitor and shutdown paths
     /// continue to close immediately.
     pub(super) fn dismiss_preview(&mut self) -> Result<()> {
-        if let Some(view) = &mut self.preview
-            && view.begin_dismiss()?
-        {
-            return Ok(());
+        if let Some(view) = &mut self.preview {
+            view.pending_activation = None;
+            if view.begin_dismiss()? {
+                return Ok(());
+            }
         }
         self.close_preview();
         self.render()
@@ -321,6 +360,7 @@ impl App {
                 })
             });
         let screen = monitor.as_ref().map_or(stage.key.screen, |m| m.screen);
+        let on_dock_monitor = screen == stage.key.screen;
         let scale = monitor.as_ref().map_or(stage.scale, |m| m.scale);
         self.preview = Some(show(
             &self.gfx,
@@ -343,6 +383,15 @@ impl App {
             self.close_preview();
             muelle_shell::log::line("vista de ventanas: Windows no permitió recibir el foco");
             return Ok(());
+        }
+        if persistent {
+            // Reveal the Dock only on the overview's monitor. close_preview
+            // rearms automatic hiding when the overview releases the Dock.
+            if on_dock_monitor && self.slide.target != 0.0 {
+                self.slide.target = 0.0;
+                self.last_frame = std::time::Instant::now();
+            }
+            self.place_windows()?;
         }
         // The view owns its animation and dismissal timer while it is open.
         self.render()?;
