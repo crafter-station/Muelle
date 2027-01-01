@@ -542,7 +542,7 @@ impl MultiWindowView {
                 bounds.bottom - bounds.top,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             )?;
-            SetTimer(Some(hwnd), TIMER, 16, None);
+            SetTimer(Some(hwnd), TIMER, if persistent { 60 } else { 16 }, None);
         }
         view.update()?;
         Ok(view)
@@ -587,9 +587,6 @@ impl MultiWindowView {
                 ease_out(self.shade_started.elapsed().as_secs_f32() / OVERVIEW_SHADE_SECONDS);
             self.closing = Some((Instant::now(), cards, shade));
             self.drawn = None;
-            unsafe {
-                SetTimer(Some(self.hwnd), TIMER, 16, None);
-            }
             self.update()?;
         }
         Ok(true)
@@ -991,6 +988,12 @@ impl MultiWindowView {
         }
     }
 
+    /// Stay on the compositor clock until the endpoint has actually been
+    /// drawn, even when a delayed frame crosses the duration boundary.
+    pub(crate) fn needs_frame(&self) -> bool {
+        self.persistent && self.animated && (self.drawn.is_none() || self.closing.is_some())
+    }
+
     fn open_progress(&self) -> f32 {
         let elapsed = self.opened.elapsed().as_secs_f32();
         let duration = if self.persistent {
@@ -1147,19 +1150,16 @@ impl MultiWindowView {
             }
         }
         self.drawn = (progress >= 1.0 && self.closing.is_none()).then_some(hovered);
-        // Run quickly only during the opening view animation. Nothing is polled
-        // when the popup is closed, and thumbnail pixels are maintained by DWM.
-        unsafe {
-            SetTimer(
-                Some(self.hwnd),
-                TIMER,
-                if progress < 1.0 || self.closing.is_some() {
-                    16
-                } else {
-                    60
-                },
-                None,
-            );
+        // Only the compact hover picker uses its timer for animation.
+        if !self.persistent {
+            unsafe {
+                SetTimer(
+                    Some(self.hwnd),
+                    TIMER,
+                    if progress < 1.0 { 16 } else { 60 },
+                    None,
+                );
+            }
         }
         Ok(())
     }
@@ -1471,7 +1471,7 @@ unsafe extern "system" fn multi_window_view_proc(
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_KEYDOWN => app::multi_window_view_key(w.0),
         WM_MOUSEMOVE => app::multi_window_view_moved(),
-        WM_TIMER if w.0 == TIMER => app::multi_window_view_tick(),
+        WM_TIMER if w.0 == TIMER => app::multi_window_view_tick(false),
         WM_LBUTTONDOWN => app::multi_window_view_press(),
         WM_LBUTTONUP => app::multi_window_view_release(),
         WM_MBUTTONUP => app::multi_window_view_middle_click(),
@@ -1840,6 +1840,7 @@ mod tests {
         )?;
         overview.animated = false;
         assert!(overview.persistent);
+        assert!(!overview.needs_frame());
         let card = overview.layout.cards[0];
         let center = POINT {
             x: (card.left + card.right) / 2,
@@ -1861,8 +1862,14 @@ mod tests {
             "disabled animations close immediately"
         );
         overview.animated = true;
+        overview.drawn = None;
         overview.opened = Instant::now() - Duration::from_secs(1);
+        assert!(overview.needs_frame(), "the final frame is still pending");
         overview.update()?;
+        assert!(
+            !overview.needs_frame(),
+            "a settled view must let the UI sleep"
+        );
         let flight = overview.cards[0]
             .flight
             .as_ref()
@@ -1871,6 +1878,7 @@ mod tests {
         assert_ne!(origin, target);
         assert_eq!(overview.thumbnails.placed_bounds(windows[0]), Some(target));
         assert!(overview.begin_dismiss()?);
+        assert!(overview.needs_frame());
         assert!(overview.closing.is_some());
         if let Some((started, _, _)) = overview.closing.as_mut() {
             *started -= Duration::from_secs(1);

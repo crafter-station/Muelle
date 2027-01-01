@@ -181,8 +181,15 @@ pub(super) fn is_tracked(hwnd: isize) -> bool {
     })
 }
 
-pub(super) fn is_animating() -> bool {
-    APP.with_borrow(|app| app.as_ref().is_some_and(App::is_animating))
+fn animation_targets() -> (bool, bool) {
+    APP.with_borrow(|app| {
+        app.as_ref().map_or((false, false), |app| {
+            (
+                app.is_animating(),
+                app.preview.as_ref().is_some_and(|view| view.needs_frame()),
+            )
+        })
+    })
 }
 
 /// Main loop. Sleeps while idle (0% CPU) and advances one frame per display
@@ -195,7 +202,8 @@ pub(super) fn message_loop() {
     let mut was_animating = None;
     unsafe {
         loop {
-            let animating = is_animating();
+            let (dock, overview) = animation_targets();
+            let animating = dock || overview;
             if was_animating != Some(animating) {
                 power::set_thread_efficiency(!animating);
                 if was_animating == Some(true) {
@@ -214,9 +222,18 @@ pub(super) fn message_loop() {
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
-                with_app_then("animación", App::tick);
+                // Share the compositor clock without redrawing a stationary
+                // Dock for each frame of a window overview.
+                if dock {
+                    with_app_then("animación", App::tick);
+                }
+                if overview {
+                    super::multi_window_view_tick(true);
+                }
                 // Wait for the next refresh to pace animation without timers.
-                let _ = DwmFlush();
+                if DwmFlush().is_err() {
+                    thread::sleep(Duration::from_millis(16));
+                }
             } else {
                 let status = GetMessageW(&mut msg, None, 0, 0);
                 if status.0 <= 0 {

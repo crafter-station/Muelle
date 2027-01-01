@@ -667,12 +667,27 @@ pub fn menu_bar_accessories_reset() {
     });
 }
 
-pub fn multi_window_view_tick() {
+pub fn multi_window_view_tick(frame: bool) {
     with_app_then("vistas de ventanas", |app| {
-        let on_icon = app.pointer_on_preview_icon();
-        if let Some(view) = &mut app.preview
-            && !view.tick(on_icon, &app.last_rects)?
+        // A queued timer can arrive during a flight, or the view may have
+        // been replaced while the message loop was draining input.
+        if !app
+            .preview
+            .as_ref()
+            .is_some_and(|view| view.needs_frame() == frame)
         {
+            return Ok(None);
+        }
+        let on_icon = app.pointer_on_preview_icon();
+        if let Some(view) = &mut app.preview {
+            match view.tick(on_icon, &app.last_rects) {
+                Ok(true) => return Ok(None),
+                Err(error) => {
+                    app.close_preview();
+                    return Err(error);
+                }
+                Ok(false) => {}
+            }
             if let Some(hwnd) = view.pending_activation.take() {
                 return Ok(app.finish_preview_selection(hwnd));
             }
