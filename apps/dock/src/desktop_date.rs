@@ -379,10 +379,10 @@ impl Widget {
     }
 
     /// Whether Windows shows another picture than the one last read, as its
-    /// slideshow does without telling.
+    /// slideshow does without telling. A live wallpaper is always another one.
     pub fn wallpaper_changed(&mut self) -> bool {
         let now = wallpaper_stamp();
-        now != std::mem::replace(&mut self.wallpaper, now)
+        now != std::mem::replace(&mut self.wallpaper, now) || date::live_wallpaper()
     }
 
     /// Reads the wallpaper behind the text on a worker; `Event::Sampled`
@@ -407,7 +407,11 @@ impl Widget {
                     (rect.right - margin - screen.left) as f32 / width,
                     (rect.bottom - margin - screen.top) as f32 / height,
                 ];
-                let sample = date::sample(hwnd, width / height, area);
+                let aspect = width / height;
+                let sample = date::live_wallpaper()
+                    .then(|| date::sample_screen(hwnd, screen, aspect, area))
+                    .flatten()
+                    .unwrap_or_else(|| date::sample(hwnd, aspect, area));
                 *READ.lock().unwrap_or_else(PoisonError::into_inner) = Some(sample);
                 // SAFETY: A message without data; fails if the window is gone.
                 unsafe {

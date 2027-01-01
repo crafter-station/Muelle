@@ -10,8 +10,13 @@ use muelle_config::{DateFormat, DesktopDate};
 use serde::Serialize;
 use windows::{
     Win32::{
+        Foundation::{HWND, RECT},
         Globalization::{GetLocaleInfoEx, LOCALE_SLONGDATE},
-        Graphics::Gdi::{COLOR_DESKTOP, GetSysColor},
+        Graphics::{
+            Dwm::DwmFlush,
+            Gdi::{COLOR_DESKTOP, GetSysColor},
+        },
+        UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE},
     },
     core::{HSTRING, PCWSTR, w},
 };
@@ -112,6 +117,63 @@ pub fn sample(window: isize, aspect: f32, area: Area) -> Sample {
     crate::imagery::wallpaper_preview(window)
         .and_then(|picture| Sample::read(&picture, aspect, area))
         .unwrap_or_else(|| Sample::plain(desktop_color()))
+}
+
+/// Whether Wallpaper Engine is running. It draws its own window over the
+/// wallpaper Windows knows, so that file says nothing about what is seen.
+#[must_use]
+pub fn live_wallpaper() -> bool {
+    use windows::Win32::{
+        Foundation::CloseHandle,
+        System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+            TH32CS_SNAPPROCESS,
+        },
+    };
+    // SAFETY: The snapshot is closed below; `entry` has its size set and
+    // belongs to it.
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return false;
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut found = false;
+        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
+        while more && !found {
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&unit| unit == 0)
+                .unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]).to_lowercase();
+            found = name == "wallpaper32.exe" || name == "wallpaper64.exe";
+            more = Process32NextW(snapshot, &mut entry).is_ok();
+        }
+        let _ = CloseHandle(snapshot);
+        found
+    }
+}
+
+/// Like [`sample`], from what is on `screen` now, for a live wallpaper that no
+/// file describes. `window` (the date itself) is left out of the copy. Windows
+/// in front of the desktop are in it: the date lies under all of them, so it is
+/// read again every time it is looked at. Slow: for a worker thread.
+#[must_use]
+pub fn sample_screen(window: isize, screen: RECT, aspect: f32, area: Area) -> Option<Sample> {
+    let window = HWND(window as *mut _);
+    // SAFETY: Only this process' own window, restored right after the copy.
+    let picture = unsafe {
+        let _ = SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE);
+        // One composition cycle, so the copy is of the desktop without the date.
+        let _ = DwmFlush();
+        let picture = crate::screen::capture(screen);
+        let _ = SetWindowDisplayAffinity(window, WDA_NONE);
+        picture
+    };
+    Sample::read(&picture?, aspect, area)
 }
 
 #[cfg(test)]
