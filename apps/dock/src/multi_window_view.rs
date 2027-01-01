@@ -1,9 +1,13 @@
-//! Hover-only window picker. DWM owns the live previews; the dock draws cards
+//! Window picker for Dock hover and the optional active-app overview. DWM owns
+//! the live previews; the dock draws cards
 //! and titles without capturing or retaining the contents of other windows.
 
 mod peek;
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::atomic::{AtomicIsize, Ordering},
+    time::{Duration, Instant},
+};
 
 use anyhow::Result;
 use muelle_core::frame::DockEdge;
@@ -21,12 +25,12 @@ use windows::{
         UI::{
             Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE},
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, HWND_TOPMOST,
-                IDC_ARROW, KillTimer, LoadCursorW, MA_NOACTIVATE, RegisterClassW, SWP_NOACTIVATE,
-                SWP_SHOWWINDOW, SetTimer, SetWindowPos, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP,
-                WM_MOUSEACTIVATE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW,
-                WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-                WS_POPUP,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, GetForegroundWindow,
+                HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, MA_NOACTIVATE, RegisterClassW,
+                SWP_NOACTIVATE, SWP_SHOWWINDOW, SetForegroundWindow, SetTimer, SetWindowPos,
+                WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+                WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
+                WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
             },
         },
     },
@@ -53,7 +57,15 @@ const CAPTION_INSET: f32 = 8.0;
 const PREVIEW_INSET: f32 = 4.0;
 const CLOSE_BUTTON_GAP: f32 = 4.0;
 const OPEN_SECONDS: f32 = 0.2;
+const OVERVIEW_OPEN_SECONDS: f32 = 0.24;
+const OVERVIEW_SHADE_SECONDS: f32 = 0.14;
+const OVERVIEW_CLOSE_SECONDS: f32 = 0.16;
 const LEAVE_DELAY: Duration = Duration::from_millis(400);
+static OVERVIEW_WINDOW: AtomicIsize = AtomicIsize::new(0);
+
+pub fn is_overview_window(hwnd: HWND) -> bool {
+    hwnd.0 as isize != 0 && OVERVIEW_WINDOW.load(Ordering::Relaxed) == hwnd.0 as isize
+}
 
 /// Pure layout shared by rendering and hit testing, including negative-origin
 /// monitors. Overflow is paged instead of shrinking previews to unreadable sizes.
@@ -67,6 +79,68 @@ struct MultiWindowLayout {
 }
 
 impl MultiWindowLayout {
+    /// Full-monitor overview, with a centered final row and bounded pages.
+    fn expose(screen: RECT, edge: DockEdge, scale: f32, count: usize) -> Self {
+        let width = (screen.right - screen.left).max(1);
+        let height = (screen.bottom - screen.top).max(1);
+        let gap = ((24.0 * scale).round() as i32).min(width.min(height) / 12);
+        let margin_x = ((width as f32 * 0.06) as i32).max(gap).min(width / 4);
+        let margin_y = ((height as f32 * 0.09) as i32).max(gap).min(height / 4);
+        let usable_w = (width - 2 * margin_x).max(1);
+        let usable_h = (height - 2 * margin_y).max(1);
+        let dimensions = |items: usize| {
+            let cols = (((items.max(1) as f32 * usable_w as f32 / usable_h as f32)
+                .sqrt()
+                .ceil() as usize)
+                .min(items.max(1)))
+            .max(1);
+            let rows = items.max(1).div_ceil(cols);
+            let cell_w = ((usable_w - gap * (cols as i32 - 1)) / cols as i32).max(1);
+            let cell_h = ((usable_h - gap * (rows as i32 - 1)) / rows as i32).max(1);
+            let card_w = cell_w
+                .min((width as f32 * 0.72) as i32)
+                .min((cell_h as f32 * 1.55) as i32)
+                .max(1);
+            let card_h = cell_h.min((card_w as f32 / 1.55) as i32).max(1);
+            (cols, rows, card_w, card_h)
+        };
+        // The capacity depends only on the monitor, so it stays stable on the
+        // last page. Reserve room for a readable title and a useful preview.
+        let per_page = (1..=12)
+            .rev()
+            .find(|&n| {
+                let (_, _, w, h) = dimensions(n);
+                w as f32 >= 140.0 * scale && h as f32 >= (CAPTION_HEIGHT + 48.0) * scale
+            })
+            .unwrap_or(1);
+        let shown = count.min(per_page);
+        let (cols, rows, card_w, card_h) = dimensions(shown);
+        let grid_h = rows as i32 * card_h + (rows as i32 - 1) * gap;
+        let top = (height - grid_h) / 2;
+        let cards = (0..shown)
+            .map(|i| {
+                let row = i / cols;
+                let in_row = (shown - row * cols).min(cols);
+                let row_w = in_row as i32 * card_w + (in_row as i32 - 1) * gap;
+                let x = (width - row_w) / 2 + (i % cols) as i32 * (card_w + gap);
+                let y = top + row as i32 * (card_h + gap);
+                RECT {
+                    left: x,
+                    top: y,
+                    right: x + card_w,
+                    bottom: y + card_h,
+                }
+            })
+            .collect();
+        Self {
+            screen,
+            bounds: screen,
+            cards,
+            per_page,
+            edge,
+        }
+    }
+
     fn new(screen: RECT, anchor: RECT, edge: DockEdge, scale: f32, count: usize) -> Self {
         let gap = (10.0 * scale) as i32;
         // On a side dock the row of previews sits beside the icon, in the
@@ -201,6 +275,44 @@ fn contains(rect: RECT, point: POINT) -> bool {
     point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom
 }
 
+fn ease_out(progress: f32) -> f32 {
+    1.0 - (1.0 - progress.clamp(0.0, 1.0)).powi(3)
+}
+
+fn closing_value(start: f32, progress: f32) -> f32 {
+    start * (1.0 - ease_out(progress))
+}
+
+fn next_keyboard_card(cards: &[RECT], current: usize, key: usize) -> usize {
+    if cards.is_empty() {
+        return 0;
+    }
+    let current = current.min(cards.len() - 1);
+    if key == 0x09 {
+        return (current + 1) % cards.len();
+    }
+    let center = |r: &RECT| ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    let (x, y) = center(&cards[current]);
+    cards
+        .iter()
+        .enumerate()
+        .filter_map(|(i, rect)| {
+            let (cx, cy) = center(rect);
+            let dx = i64::from(cx - x);
+            let dy = i64::from(cy - y);
+            let (primary, secondary) = match key {
+                0x25 if dx < 0 => (-dx, dy.abs()),
+                0x27 if dx > 0 => (dx, dy.abs()),
+                0x26 if dy < 0 => (-dy, dx.abs()),
+                0x28 if dy > 0 => (dy, dx.abs()),
+                _ => return None,
+            };
+            Some((primary * primary + 2 * secondary * secondary, i))
+        })
+        .min()
+        .map_or(current, |(_, i)| i)
+}
+
 /// The thumbnail starts below the shared title/close-button row.
 fn thumbnail_top_inset(scale: f32) -> f32 {
     let close = muelle_core::preview::close_button_bounds(
@@ -220,6 +332,7 @@ fn thumbnail_top_inset(scale: f32) -> f32 {
 pub enum MultiWindowAction {
     Activate(isize),
     Close(isize),
+    Dismiss,
 }
 
 struct Card {
@@ -242,14 +355,22 @@ pub struct MultiWindowView {
     /// the screen edge, past `anchor`: closing there would only make it open
     /// the view again, over and over.
     on_icon: bool,
+    /// Explicitly opened by the touchpad shortcut, not by pointer hover.
+    pub(crate) persistent: bool,
     scale: f32,
     theme: Theme,
     page: usize,
     cards: Vec<Card>,
+    shade: Option<SpriteVisual>,
+    page_label: Option<SpriteVisual>,
     opened: Instant,
+    shade_started: Instant,
+    closing: Option<(Instant, f32, f32)>,
     animated: bool,
     left_at: Option<Instant>,
     pressed: Option<usize>,
+    pressed_background: bool,
+    keyboard_selection: Option<usize>,
     close_hovered: Option<usize>,
     close_pressed: Option<usize>,
     mouse_was_down: bool,
@@ -287,6 +408,30 @@ impl MultiWindowView {
         scale: f32,
         theme: Theme,
     ) -> Result<Self> {
+        Self::show_mode(gfx, app_id, windows, at, scale, theme, false)
+    }
+
+    pub fn show_expose(
+        gfx: &Gfx,
+        app_id: String,
+        windows: Vec<isize>,
+        at: &Anchor,
+        scale: f32,
+        theme: Theme,
+    ) -> Result<Self> {
+        Self::show_mode(gfx, app_id, windows, at, scale, theme, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn show_mode(
+        gfx: &Gfx,
+        app_id: String,
+        windows: Vec<isize>,
+        at: &Anchor,
+        scale: f32,
+        theme: Theme,
+        persistent: bool,
+    ) -> Result<Self> {
         // SAFETY: Class and window belong to this UI thread. Once created,
         // `view` owns the HWND even if subsequent graphics setup fails.
         let hwnd = unsafe {
@@ -319,19 +464,30 @@ impl MultiWindowView {
             hwnd,
             target: None,
             thumbnails: Thumbnails::new(hwnd),
-            layout: MultiWindowLayout::new(at.screen, at.icon, at.edge, scale, windows.len()),
+            layout: if persistent {
+                MultiWindowLayout::expose(at.screen, at.edge, scale, windows.len())
+            } else {
+                MultiWindowLayout::new(at.screen, at.icon, at.edge, scale, windows.len())
+            },
             windows,
             anchor: at.icon,
             on_icon: false,
+            persistent,
             scale,
             theme,
             page: 0,
             cards: Vec::new(),
+            shade: None,
+            page_label: None,
             opened: Instant::now(),
+            shade_started: Instant::now(),
+            closing: None,
             drawn: None,
             animated: animations_enabled(),
             left_at: None,
             pressed: None,
+            pressed_background: false,
+            keyboard_selection: persistent.then_some(0),
             close_hovered: None,
             close_pressed: None,
             mouse_was_down: false,
@@ -339,6 +495,9 @@ impl MultiWindowView {
             peek_dwell: peek::Dwell::default(),
             peek: None,
         };
+        if persistent {
+            OVERVIEW_WINDOW.store(hwnd.0 as isize, Ordering::Relaxed);
+        }
         // Match the dock's native backdrop setup. Unsupported Windows versions
         // fall back to an opaque tint.
         let _ = muelle_shell::system::enable_host_backdrop(hwnd.0 as isize);
@@ -349,6 +508,8 @@ impl MultiWindowView {
                 .CreateDesktopWindowTarget(hwnd, true)?
         });
         view.rebuild(gfx)?;
+        // Start both animations after the potentially expensive first thumbnail setup.
+        view.shade_started = view.opened;
         let bounds = view.layout.bounds;
         // SAFETY: Show our window without stealing focus from the active app.
         unsafe {
@@ -372,6 +533,83 @@ impl MultiWindowView {
             && self.windows.iter().all(|hwnd| windows.contains(hwnd))
     }
 
+    /// Called after the view is installed in App, while handling the user's hotkey.
+    pub fn focus_overview(&self) -> bool {
+        // SAFETY: The view owns this live HWND and Windows may refuse activation.
+        unsafe { SetForegroundWindow(self.hwnd).as_bool() }
+    }
+
+    pub fn owns_foreground(&self, foreground: isize) -> bool {
+        self.persistent && self.hwnd.0 as isize == foreground
+    }
+
+    /// Start a short exit for explicit dismissal. External focus changes and
+    /// application shutdown still close immediately.
+    pub fn begin_dismiss(&mut self) -> Result<bool> {
+        if !self.persistent || !self.animated {
+            return Ok(false);
+        }
+        if self.closing.is_none() {
+            let cards = ease_out(self.open_progress());
+            let shade =
+                ease_out(self.shade_started.elapsed().as_secs_f32() / OVERVIEW_SHADE_SECONDS);
+            self.closing = Some((Instant::now(), cards, shade));
+            self.drawn = None;
+            unsafe {
+                SetTimer(Some(self.hwnd), TIMER, 16, None);
+            }
+            self.update()?;
+        }
+        Ok(true)
+    }
+
+    pub fn pointer_moved(&mut self) -> Result<()> {
+        if self.closing.is_some() {
+            return Ok(());
+        }
+        if self.keyboard_selection.take().is_some() {
+            self.drawn = None;
+            self.update()?;
+        }
+        Ok(())
+    }
+
+    pub fn key(&mut self, gfx: &Gfx, key: usize) -> Result<Option<MultiWindowAction>> {
+        if !self.persistent || self.closing.is_some() {
+            return Ok(None);
+        }
+        let selected = self
+            .keyboard_selection
+            .or(self.drawn.flatten())
+            .unwrap_or(0);
+        match key {
+            0x1B => return Ok(Some(MultiWindowAction::Dismiss)), // Escape
+            0x0D => {
+                return Ok(self
+                    .windows
+                    .get(self.page + selected)
+                    .copied()
+                    .map(MultiWindowAction::Activate));
+            }
+            0x21 => {
+                self.scroll(gfx, true)?;
+                self.keyboard_selection = Some(0);
+            }
+            0x22 => {
+                self.scroll(gfx, false)?;
+                self.keyboard_selection = Some(0);
+            }
+            0x25..=0x28 | 0x09 => {
+                self.keyboard_selection =
+                    Some(next_keyboard_card(&self.layout.cards, selected, key));
+            }
+            _ => return Ok(None),
+        }
+        self.drawn = None;
+        self.update()?;
+        Ok(None)
+    }
+
     fn local_cursor(&self) -> Result<POINT> {
         let mut point = POINT::default();
         // SAFETY: Valid output buffer for a read-only query.
@@ -388,6 +626,10 @@ impl MultiWindowView {
         // A page or window-list change invalidates card indices. A release
         // after that change must not activate/close a different session.
         self.pressed = None;
+        self.pressed_background = false;
+        if let Some(selected) = &mut self.keyboard_selection {
+            *selected = (*selected).min(self.layout.cards.len().saturating_sub(1));
+        }
         self.close_pressed = None;
         self.close_hovered = None;
         let c = &gfx.compositor;
@@ -395,21 +637,44 @@ impl MultiWindowView {
         let layers = root.Children()?;
         let width = (self.layout.bounds.right - self.layout.bounds.left) as f32;
         let height = (self.layout.bounds.bottom - self.layout.bounds.top) as f32;
-        let panel = self.theme.panel(
-            gfx,
-            Vector2 {
+        if self.persistent {
+            let shade = c.CreateSpriteVisual()?;
+            shade.SetSize(Vector2 {
                 X: width,
                 Y: height,
-            },
-            18.0 * self.scale,
-            self.scale,
-        )?;
-        layers.InsertAtTop(&panel)?;
-        let ink = if self.theme.light {
+            })?;
+            shade.SetBrush(&c.CreateColorBrushWithColor(Color {
+                A: 180,
+                R: 8,
+                G: 10,
+                B: 14,
+            })?)?;
+            shade.SetOpacity(if self.animated {
+                ease_out(self.shade_started.elapsed().as_secs_f32() / OVERVIEW_SHADE_SECONDS)
+            } else {
+                1.0
+            })?;
+            layers.InsertAtTop(&shade)?;
+            self.shade = Some(shade);
+        } else {
+            self.shade = None;
+            let panel = self.theme.panel(
+                gfx,
+                Vector2 {
+                    X: width,
+                    Y: height,
+                },
+                18.0 * self.scale,
+                self.scale,
+            )?;
+            layers.InsertAtTop(&panel)?;
+        }
+        let ink = if self.theme.light && !self.persistent {
             Ink::Dark
         } else {
             Ink::Light
         };
+        self.page_label = None;
         if self.windows.len() > self.layout.per_page {
             let heading = format!(
                 "{}–{} / {}",
@@ -430,6 +695,9 @@ impl MultiWindowView {
                 Z: 0.0,
             })?;
             layers.InsertAtTop(&header)?;
+            if self.persistent {
+                self.page_label = Some(header);
+            }
         }
         self.cards.clear();
         let shown =
@@ -451,7 +719,14 @@ impl MultiWindowView {
             card.SetClip(&c.CreateGeometricClipWithGeometry(&shape)?)?;
             let background = c.CreateSpriteVisual()?;
             background.SetSize(size)?;
-            background.SetBrush(&c.CreateColorBrushWithColor(if self.theme.light {
+            background.SetBrush(&c.CreateColorBrushWithColor(if self.persistent {
+                Color {
+                    A: 205,
+                    R: 35,
+                    G: 37,
+                    B: 43,
+                }
+            } else if self.theme.light {
                 Color {
                     A: 56,
                     R: 241,
@@ -522,8 +797,9 @@ impl MultiWindowView {
                 };
                 let btn_bounds = muelle_core::preview::close_button_bounds(card_rect, self.scale);
                 let btn_side = btn_bounds.visual.width as u32;
-                let normal_brush = gfx.close_button_brush(btn_side, false, self.theme.light)?;
-                let hover_brush = gfx.close_button_brush(btn_side, true, self.theme.light)?;
+                let light = self.theme.light && !self.persistent;
+                let normal_brush = gfx.close_button_brush(btn_side, false, light)?;
+                let hover_brush = gfx.close_button_brush(btn_side, true, light)?;
 
                 let btn_visual = c.CreateSpriteVisual()?;
                 btn_visual.SetBrush(&normal_brush)?;
@@ -563,18 +839,60 @@ impl MultiWindowView {
         self.update_at(self.local_cursor()?)
     }
 
-    fn update_at(&mut self, cursor: POINT) -> Result<()> {
+    fn open_progress(&self) -> f32 {
         let elapsed = self.opened.elapsed().as_secs_f32();
-        let progress = if self.animated {
-            (elapsed / OPEN_SECONDS).min(1.0)
+        let duration = if self.persistent {
+            OVERVIEW_OPEN_SECONDS
+        } else {
+            OPEN_SECONDS
+        };
+        if self.animated {
+            (elapsed / duration).min(1.0)
         } else {
             1.0
-        };
-        let eased = 1.0 - (1.0 - progress).powi(3);
-        let hovered = self.layout.hit(cursor);
+        }
+    }
+
+    fn update_at(&mut self, cursor: POINT) -> Result<()> {
+        let progress = self.open_progress();
+        let eased = self.closing.map_or_else(
+            || ease_out(progress),
+            |(started, start, _)| {
+                closing_value(
+                    start,
+                    started.elapsed().as_secs_f32() / OVERVIEW_CLOSE_SECONDS,
+                )
+            },
+        );
+        let shade_opacity = self.closing.map_or_else(
+            || {
+                if self.animated {
+                    ease_out(self.shade_started.elapsed().as_secs_f32() / OVERVIEW_SHADE_SECONDS)
+                } else {
+                    1.0
+                }
+            },
+            |(started, _, start)| {
+                closing_value(
+                    start,
+                    started.elapsed().as_secs_f32() / OVERVIEW_CLOSE_SECONDS,
+                )
+            },
+        );
+        let hovered = self.keyboard_selection.or_else(|| self.layout.hit(cursor));
         let close_hovered = self.layout.hit_close(cursor, self.scale);
-        if progress >= 1.0 && self.drawn == Some(hovered) && self.close_hovered == close_hovered {
+        if self.closing.is_none()
+            && progress >= 1.0
+            && self.drawn == Some(hovered)
+            && self.close_hovered == close_hovered
+        {
             return Ok(());
+        }
+        if let Some(shade) = &self.shade {
+            shade.SetOpacity(shade_opacity)?;
+        }
+        if let Some(label) = &self.page_label {
+            label.SetOpacity(eased)?;
         }
         self.close_hovered = close_hovered;
         let center = (self.anchor.left + (self.anchor.right - self.anchor.left) / 2
@@ -582,20 +900,40 @@ impl MultiWindowView {
         let travel = (1.0 - eased) * 36.0 * self.scale;
         for (index, (card, rect)) in self.cards.iter().zip(&self.layout.cards).enumerate() {
             let width = (rect.right - rect.left) as f32;
+            let height = (rect.bottom - rect.top) as f32;
+            let factor = if self.persistent {
+                0.94 + 0.06 * eased
+            } else {
+                1.0
+            };
             // Above a bottom dock the cards fan out of the icon and rise; beside
             // a side dock they slide out of it.
-            let (x, y) = match self.layout.edge {
-                DockEdge::Bottom => {
-                    let start_x = center - width / 2.0;
-                    (
-                        start_x + (rect.left as f32 - start_x) * eased,
-                        rect.top as f32 + travel,
-                    )
+            let (x, y) = if self.persistent {
+                (
+                    rect.left as f32 + width * (1.0 - factor) / 2.0,
+                    rect.top as f32
+                        + height * (1.0 - factor) / 2.0
+                        + (1.0 - eased) * 14.0 * self.scale,
+                )
+            } else {
+                match self.layout.edge {
+                    DockEdge::Bottom => {
+                        let start_x = center - width / 2.0;
+                        (
+                            start_x + (rect.left as f32 - start_x) * eased,
+                            rect.top as f32 + travel,
+                        )
+                    }
+                    DockEdge::Left => (rect.left as f32 - travel, rect.top as f32),
+                    DockEdge::Right => (rect.left as f32 + travel, rect.top as f32),
                 }
-                DockEdge::Left => (rect.left as f32 - travel, rect.top as f32),
-                DockEdge::Right => (rect.left as f32 + travel, rect.top as f32),
             };
             card.root.SetOffset(Vector3 { X: x, Y: y, Z: 0.0 })?;
+            card.root.SetScale(Vector3 {
+                X: factor,
+                Y: factor,
+                Z: 1.0,
+            })?;
             card.root.SetOpacity(eased)?;
             card.highlight
                 .SetOpacity(if hovered == Some(index) { 1.0 } else { 0.0 })?;
@@ -607,26 +945,43 @@ impl MultiWindowView {
             card.close_btn
                 .SetOpacity(if hovered == Some(index) { 1.0 } else { 0.0 })?;
             if let Some(&hwnd) = self.windows.get(self.page + index) {
-                self.thumbnails.place_preview(
-                    hwnd,
-                    RECT {
-                        left: (x + PREVIEW_INSET * self.scale).round() as i32,
-                        top: (y + thumbnail_top_inset(self.scale)).round() as i32,
-                        right: (x + width - PREVIEW_INSET * self.scale).round() as i32,
-                        bottom: (y + (CARD_HEIGHT - PREVIEW_INSET) * self.scale).round() as i32,
-                    },
-                    (255.0 * eased) as u8,
-                );
+                let slot = RECT {
+                    left: (x + PREVIEW_INSET * self.scale * factor).round() as i32,
+                    top: (y + thumbnail_top_inset(self.scale) * factor).round() as i32,
+                    right: (x + (width - PREVIEW_INSET * self.scale) * factor).round() as i32,
+                    bottom: (y + (height - PREVIEW_INSET * self.scale) * factor).round() as i32,
+                };
+                if slot.right > slot.left && slot.bottom > slot.top {
+                    self.thumbnails
+                        .place_preview(hwnd, slot, (255.0 * eased) as u8);
+                } else {
+                    // Extremely small screens can leave only the title. Do not
+                    // send DWM an inverted rectangle or leave an old preview up.
+                    self.thumbnails.place_preview(
+                        hwnd,
+                        RECT {
+                            left: 0,
+                            top: 0,
+                            right: 1,
+                            bottom: 1,
+                        },
+                        0,
+                    );
+                }
             }
         }
-        self.drawn = (progress >= 1.0).then_some(hovered);
+        self.drawn = (progress >= 1.0 && self.closing.is_none()).then_some(hovered);
         // Run quickly only during the opening view animation. Nothing is polled
         // when the popup is closed, and thumbnail pixels are maintained by DWM.
         unsafe {
             SetTimer(
                 Some(self.hwnd),
                 TIMER,
-                if progress < 1.0 { 16 } else { 60 },
+                if progress < 1.0 || self.closing.is_some() {
+                    16
+                } else {
+                    60
+                },
                 None,
             );
         }
@@ -641,6 +996,10 @@ impl MultiWindowView {
     ) -> Result<bool> {
         self.on_icon = on_icon;
         let foreground = tracker::foreground_window();
+        // Even switching back to the original app takes keyboard focus away.
+        if self.persistent && !self.owns_foreground(foreground) {
+            return Ok(false);
+        }
         let mut point = POINT::default();
         // SAFETY: Read-only pointer/key state queries; no global input hook.
         let (escape, mouse_down) = unsafe {
@@ -649,11 +1008,23 @@ impl MultiWindowView {
                 return Err(error.into());
             }
             (
-                GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0,
+                !self.persistent && GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0,
                 app::primary_button_down(),
             )
         };
         let now = Instant::now();
+        if let Some((started, _, _)) = self.closing {
+            if foreground != self.foreground && !self.owns_foreground(foreground) {
+                return Ok(false);
+            }
+            self.update_at(POINT {
+                x: point.x - self.layout.bounds.left,
+                y: point.y - self.layout.bounds.top,
+            })?;
+            return Ok(
+                now.saturating_duration_since(started).as_secs_f32() < OVERVIEW_CLOSE_SECONDS
+            );
+        }
         match self.tick_at(point, foreground, escape, mouse_down, now) {
             Ok(true) => {}
             result => {
@@ -661,7 +1032,9 @@ impl MultiWindowView {
                 return result;
             }
         }
-        self.sync_peek_at(point, now, remembered);
+        if !self.persistent {
+            self.sync_peek_at(point, now, remembered);
+        }
         Ok(true)
     }
 
@@ -680,7 +1053,7 @@ impl MultiWindowView {
             x: point.x - self.layout.bounds.left,
             y: point.y - self.layout.bounds.top,
         };
-        let settled = !self.animated || self.opened.elapsed().as_secs_f32() >= OPEN_SECONDS;
+        let settled = self.open_progress() >= 1.0;
         let target =
             (settled && !self.mouse_was_down && self.layout.hit_close(local, self.scale).is_none())
                 .then(|| self.layout.hit(local))
@@ -705,19 +1078,26 @@ impl MultiWindowView {
         mouse_down: bool,
         now: Instant,
     ) -> Result<bool> {
-        if foreground != self.foreground {
+        if foreground != self.foreground && !self.owns_foreground(foreground) {
             self.clear_peek();
             return Ok(false);
         }
         let inside = self.on_icon || self.layout.keeps_open(self.anchor, point);
-        if escape || (mouse_down && !self.mouse_was_down && !inside) {
+        let click_inside = if self.persistent {
+            contains(self.layout.bounds, point)
+        } else {
+            inside
+        };
+        if escape || (mouse_down && !self.mouse_was_down && !click_inside) {
             self.clear_peek();
             return Ok(false);
         }
         self.mouse_was_down = mouse_down;
         if inside {
             self.left_at = None;
-        } else if now.saturating_duration_since(*self.left_at.get_or_insert(now)) >= LEAVE_DELAY {
+        } else if !self.persistent
+            && now.saturating_duration_since(*self.left_at.get_or_insert(now)) >= LEAVE_DELAY
+        {
             self.clear_peek();
             return Ok(false);
         }
@@ -734,9 +1114,13 @@ impl MultiWindowView {
     }
 
     fn press_at(&mut self, point: POINT) {
+        if self.closing.is_some() {
+            return;
+        }
         self.clear_peek();
+        self.pressed_background = self.persistent && self.layout.hit(point).is_none();
         // Do not select a card while it is still moving past another card.
-        if !self.animated || self.opened.elapsed().as_secs_f32() >= OPEN_SECONDS {
+        if self.open_progress() >= 1.0 {
             if let Some(index) = self.layout.hit_close(point, self.scale) {
                 self.close_pressed = Some(index);
                 self.pressed = None;
@@ -755,6 +1139,12 @@ impl MultiWindowView {
     }
 
     fn release_at(&mut self, point: POINT) -> Option<MultiWindowAction> {
+        if self.closing.is_some() {
+            return None;
+        }
+        if std::mem::take(&mut self.pressed_background) && self.layout.hit(point).is_none() {
+            return Some(MultiWindowAction::Dismiss);
+        }
         if let Some(pressed_close) = self.close_pressed.take()
             && self.layout.hit_close(point, self.scale) == Some(pressed_close)
         {
@@ -773,6 +1163,9 @@ impl MultiWindowView {
     }
 
     pub fn middle_click(&mut self) -> Result<Option<isize>> {
+        if self.closing.is_some() || self.open_progress() < 1.0 {
+            return Ok(None);
+        }
         self.clear_peek();
         let point = self.local_cursor()?;
         let hit = self.layout.hit(point);
@@ -780,21 +1173,33 @@ impl MultiWindowView {
     }
 
     pub fn sync_windows(&mut self, gfx: &Gfx, windows: Vec<isize>) -> Result<bool> {
+        if self.closing.is_some() {
+            return Ok(true);
+        }
         self.clear_peek();
         self.windows = windows;
         if self.windows.is_empty() {
             return Ok(false);
         }
         if self.page >= self.windows.len() {
-            self.page = self.page.saturating_sub(self.layout.per_page);
+            self.page = (self.windows.len() - 1) / self.layout.per_page * self.layout.per_page;
         }
-        self.layout = MultiWindowLayout::new(
-            self.layout.screen,
-            self.anchor,
-            self.layout.edge,
-            self.scale,
-            self.windows.len(),
-        );
+        self.layout = if self.persistent {
+            MultiWindowLayout::expose(
+                self.layout.screen,
+                self.layout.edge,
+                self.scale,
+                self.windows.len() - self.page,
+            )
+        } else {
+            MultiWindowLayout::new(
+                self.layout.screen,
+                self.anchor,
+                self.layout.edge,
+                self.scale,
+                self.windows.len(),
+            )
+        };
         let bounds = self.layout.bounds;
         unsafe {
             SetWindowPos(
@@ -819,6 +1224,9 @@ impl MultiWindowView {
     }
 
     pub fn scroll(&mut self, gfx: &Gfx, previous: bool) -> Result<()> {
+        if self.closing.is_some() {
+            return Ok(());
+        }
         let page = if previous {
             self.page.saturating_sub(self.layout.per_page)
         } else {
@@ -828,6 +1236,14 @@ impl MultiWindowView {
         };
         if page != self.page {
             self.page = page;
+            if self.persistent {
+                self.layout = MultiWindowLayout::expose(
+                    self.layout.screen,
+                    self.layout.edge,
+                    self.scale,
+                    self.windows.len() - self.page,
+                );
+            }
             self.pressed = None;
             self.rebuild(gfx)?;
             self.update()?;
@@ -839,6 +1255,18 @@ impl MultiWindowView {
 impl Drop for MultiWindowView {
     fn drop(&mut self) {
         self.clear_peek();
+        if self.persistent {
+            let _ = OVERVIEW_WINDOW.compare_exchange(
+                self.hwnd.0 as isize,
+                0,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            );
+        }
+        // Restore the original app only if the overview still owns focus.
+        if self.owns_foreground(unsafe { GetForegroundWindow() }.0 as isize) {
+            let _ = unsafe { SetForegroundWindow(HWND(self.foreground as *mut _)) };
+        }
         // Release DWM relationships and composition target before the HWND.
         self.thumbnails.sync(&[]);
         self.target = None;
@@ -857,6 +1285,8 @@ unsafe extern "system" fn multi_window_view_proc(
 ) -> LRESULT {
     match msg {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
+        WM_KEYDOWN => app::multi_window_view_key(w.0),
+        WM_MOUSEMOVE => app::multi_window_view_moved(),
         WM_TIMER if w.0 == TIMER => app::multi_window_view_tick(),
         WM_LBUTTONDOWN => app::multi_window_view_press(),
         WM_LBUTTONUP => app::multi_window_view_release(),
@@ -871,6 +1301,100 @@ unsafe extern "system" fn multi_window_view_proc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overview_motion_is_smooth_and_closing_preserves_current_opacity() {
+        assert_eq!(ease_out(0.0), 0.0);
+        assert_eq!(ease_out(1.0), 1.0);
+        assert!(ease_out(0.5) > 0.5);
+        let mid_open = ease_out(0.35);
+        assert_eq!(closing_value(mid_open, 0.0), mid_open);
+        assert!(closing_value(mid_open, 0.5) < mid_open);
+        assert_eq!(closing_value(mid_open, 1.0), 0.0);
+    }
+
+    #[test]
+    fn keyboard_moves_to_nearest_card_in_requested_direction() {
+        let cards = [
+            RECT {
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+            },
+            RECT {
+                left: 120,
+                top: 0,
+                right: 220,
+                bottom: 100,
+            },
+            RECT {
+                left: 0,
+                top: 120,
+                right: 100,
+                bottom: 220,
+            },
+        ];
+        assert_eq!(next_keyboard_card(&cards, 0, 0x27), 1);
+        assert_eq!(next_keyboard_card(&cards, 0, 0x28), 2);
+        assert_eq!(next_keyboard_card(&cards, 0, 0x25), 0);
+        assert_eq!(next_keyboard_card(&cards, 2, 0x09), 0);
+    }
+
+    #[test]
+    fn expose_centers_large_non_overlapping_cards_on_each_page() {
+        let screen = RECT {
+            left: -1920,
+            top: -200,
+            right: 0,
+            bottom: 880,
+        };
+        for count in [1, 2, 5, 12, 20] {
+            for scale in [1.0, 1.5, 2.0] {
+                let layout = MultiWindowLayout::expose(screen, DockEdge::Bottom, scale, count);
+                assert_eq!(layout.bounds, screen);
+                assert_eq!(layout.cards.len(), count.min(layout.per_page));
+                for (i, card) in layout.cards.iter().enumerate() {
+                    assert!(card.left >= 0 && card.top >= 0);
+                    assert!(card.right <= 1920 && card.bottom <= 1080);
+                    assert!(card.right > card.left && card.bottom > card.top);
+                    for other in &layout.cards[i + 1..] {
+                        assert!(
+                            card.right <= other.left
+                                || other.right <= card.left
+                                || card.bottom <= other.top
+                                || other.bottom <= card.top
+                        );
+                    }
+                }
+                let last = &layout.cards[layout.cards.len() - 1];
+                let first = layout.cards.iter().find(|r| r.top == last.top);
+                assert!(first.is_some_and(|r| (r.left + last.right - 1920).abs() <= 2));
+                if count <= 2 {
+                    assert!(layout.cards[0].right - layout.cards[0].left > 500);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn expose_pages_keep_previews_usable_at_high_dpi_on_a_small_display() {
+        let screen = RECT {
+            left: 0,
+            top: 0,
+            right: 800,
+            bottom: 600,
+        };
+        let scale = 2.5;
+        let first = MultiWindowLayout::expose(screen, DockEdge::Bottom, scale, 12);
+        assert!(first.per_page < 12);
+        for card in &first.cards {
+            assert!((card.bottom - card.top) as f32 > thumbnail_top_inset(scale) + 32.0 * scale);
+            assert!(card.left >= 0 && card.top >= 0 && card.right <= 800 && card.bottom <= 600);
+        }
+        let last = MultiWindowLayout::expose(screen, DockEdge::Bottom, scale, 1);
+        assert_eq!(first.per_page, last.per_page);
+    }
 
     #[test]
     fn thumbnail_starts_below_close_button_when_enabled() {
@@ -1061,6 +1585,60 @@ mod tests {
             "a changed list cancels the old press instead of selecting another session"
         );
         drop(four);
+        let mut overview = MultiWindowView::show_expose(
+            &gfx,
+            "sessions".into(),
+            windows[..4].to_vec(),
+            &Anchor {
+                icon: RECT {
+                    left: -32000,
+                    top: -31000,
+                    right: -31940,
+                    bottom: -30940,
+                },
+                screen: RECT {
+                    left: -33000,
+                    top: -33000,
+                    right: -30000,
+                    bottom: -30000,
+                },
+                edge: DockEdge::Bottom,
+            },
+            1.0,
+            Theme::new(crate::appearance::current()),
+        )?;
+        overview.animated = false;
+        assert!(overview.persistent);
+        let card = overview.layout.cards[0];
+        let center = POINT {
+            x: (card.left + card.right) / 2,
+            y: (card.top + card.bottom) / 2,
+        };
+        overview.press_at(center);
+        assert_eq!(
+            overview.release_at(center),
+            Some(MultiWindowAction::Activate(windows[0]))
+        );
+        let background = POINT { x: 1, y: 1 };
+        overview.press_at(background);
+        assert_eq!(
+            overview.release_at(background),
+            Some(MultiWindowAction::Dismiss)
+        );
+        assert!(
+            !overview.begin_dismiss()?,
+            "disabled animations close immediately"
+        );
+        overview.animated = true;
+        overview.opened = Instant::now() - Duration::from_millis(100);
+        assert!(overview.begin_dismiss()?);
+        assert!(overview.closing.is_some());
+        assert_eq!(
+            overview.key(&gfx, 0x0D)?,
+            None,
+            "input is ignored while closing"
+        );
+        drop(overview);
         let themes = crate::appearance::Material::ALL
             .into_iter()
             .flat_map(|material| {
@@ -1158,6 +1736,20 @@ mod tests {
             view.on_icon = false;
             assert!(view.tick_at(below, view.foreground, false, false, last)?);
             assert!(!view.tick_at(below, view.foreground, false, false, last + LEAVE_DELAY)?);
+            // A gesture can start with the pointer far from the dock. Keep the
+            // picker open until it is dismissed or the foreground changes.
+            view.persistent = true;
+            assert!(view.tick_at(outside, view.foreground, false, false, last)?);
+            assert!(view.tick_at(
+                outside,
+                view.foreground,
+                false,
+                false,
+                last + LEAVE_DELAY * 2
+            )?);
+            assert!(!view.tick_at(outside, view.foreground, true, false, last)?);
+            assert!(!view.tick_at(outside, view.foreground, false, true, last)?);
+            view.persistent = false;
             for (&source, rect) in windows.iter().zip(&view.layout.cards) {
                 let image = view
                     .thumbnails

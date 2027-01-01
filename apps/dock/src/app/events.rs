@@ -105,6 +105,9 @@ pub(super) unsafe extern "system" fn on_win_event(
             app.sync()
         });
     } else if event == EVENT_SYSTEM_FOREGROUND {
+        if crate::multi_window_view::is_overview_window(hwnd) {
+            return;
+        }
         if taskbar::is_exposed(hwnd) {
             // Windows gives the taskbar the focus at sign-in, which raises an
             // auto-hidden one: the dock had not hidden it (issue #230).
@@ -693,6 +696,9 @@ pub fn multi_window_view_release() {
             None => None,
         };
         match action {
+            Some(MultiWindowAction::Dismiss) => {
+                app.dismiss_preview()?;
+            }
             Some(MultiWindowAction::Activate(hwnd)) => {
                 app.close_preview();
                 // Resolve against the current tracker snapshot: a closed window
@@ -745,9 +751,37 @@ pub fn multi_window_view_scroll(previous: bool) {
 }
 
 pub fn multi_window_view_dismiss() {
-    with_app("cerrar vistas", |app| {
-        app.close_preview();
-        app.render()
+    with_app("cerrar vistas", App::dismiss_preview);
+}
+
+pub fn multi_window_view_moved() {
+    with_app("puntero en vista de ventanas", |app| {
+        if let Some(view) = &mut app.preview {
+            view.pointer_moved()?;
+        }
+        Ok(())
+    });
+}
+
+pub fn multi_window_view_key(key: usize) {
+    with_app_then("teclado en vista de ventanas", |app| {
+        let action = match &mut app.preview {
+            Some(view) => view.key(&app.gfx, key)?,
+            None => None,
+        };
+        match action {
+            Some(MultiWindowAction::Activate(hwnd)) => {
+                app.close_preview();
+                if app.windows.iter().any(|window| window.hwnd == hwnd) {
+                    return Ok(app.activating(vec![hwnd]));
+                }
+            }
+            Some(MultiWindowAction::Dismiss) => {
+                app.dismiss_preview()?;
+            }
+            _ => {}
+        }
+        Ok(None)
     });
 }
 
@@ -1393,6 +1427,17 @@ pub(super) unsafe extern "system" fn wndproc(
         edge_watch::CHANGED => with_app("borde de pantalla", App::edge_changed),
         WM_TIMER if w.0 == EDGE_TIMER => with_app("mostrar al llegar al borde", App::edge_rested),
         WM_TIMER if w.0 == PREVIEW_TIMER => with_app("selector de ventanas", App::preview_tick),
+        muelle_shell::dock_link::WINDOW_OVERVIEW_STATUS => {
+            return LRESULT(super::window_overview_hotkey::status() as isize);
+        }
+        windows::Win32::UI::WindowsAndMessaging::WM_HOTKEY
+            if w.0 == super::GESTURE_HOTKEY_ID as usize =>
+        {
+            with_app(
+                "ventanas de la aplicación activa",
+                App::show_foreground_windows,
+            )
+        }
         WM_TIMER if w.0 == LEAVE_TIMER => {
             // SAFETY: `hwnd` is this live window on its owning UI thread.
             unsafe {
@@ -1566,6 +1611,12 @@ pub(super) unsafe extern "system" fn wndproc(
             });
         }
         WM_DESTROY => {
+            unsafe {
+                let _ = windows::Win32::UI::Input::KeyboardAndMouse::UnregisterHotKey(
+                    Some(hwnd),
+                    super::GESTURE_HOTKEY_ID,
+                );
+            }
             muelle_shell::log::line("cierre: solicitado");
             with_app("cierre del dock", |app| {
                 app.stop_local_music();

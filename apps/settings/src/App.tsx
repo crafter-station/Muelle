@@ -49,6 +49,7 @@ import {
   initialSection,
   openAnimationSettings,
   loadWindowsPreferences,
+  loadWindowOverviewStatus,
   installUpdate,
   loadConfig,
   loadWallpaperPreview,
@@ -161,6 +162,9 @@ const RESET_CONFIRM_MS = 4000;
 
 export function App() {
   const [config, setConfig] = useState<Config | null>(null);
+  const [windowOverviewStatus, setWindowOverviewStatus] = useState<number | null>(
+    null,
+  );
   const [autostart, setAutostartState] = useState(false);
   const [windowsPreferences, setWindowsPreferences] =
     useState<WindowsPreferences | null>(null);
@@ -506,6 +510,31 @@ export function App() {
   ]);
 
   const configLoaded = config !== null;
+  useEffect(() => {
+    if (!config?.windowOverviewShortcut) {
+      setWindowOverviewStatus(null);
+      return;
+    }
+    let active = true;
+    setWindowOverviewStatus(null);
+    // Wait for the debounced write, then recheck once. A synchronous status
+    // query can overtake the reload message posted to a busy Dock.
+    const readStatus = async (verify: boolean) => {
+      if (!(await writes.current) || !active) return;
+      const status = await loadWindowOverviewStatus().catch(() => null);
+      if (!active) return;
+      setWindowOverviewStatus(status);
+      if (verify) timer = window.setTimeout(() => void readStatus(false), 500);
+    };
+    let timer = window.setTimeout(
+      () => void readStatus(true),
+      SAVE_INTERVAL_MS + 100,
+    );
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [config?.windowOverviewShortcut, config?.search]);
   useEffect(() => {
     if (!configLoaded || !spotlightTarget || typeof document === "undefined")
       return;
@@ -2120,6 +2149,23 @@ export function App() {
                 />
               </Card>
               <Card>
+                <Row
+                  icon={<SettingIcon name="spaces" />}
+                  label={t.windowOverviewShortcut}
+                  hint={
+                    windowOverviewStatus === 2
+                      ? `${t.windowOverviewShortcutHint} ${t.windowOverviewShortcutUnavailable}`
+                      : t.windowOverviewShortcutHint
+                  }
+                >
+                  <Toggle
+                    label={t.windowOverviewShortcut}
+                    checked={config.windowOverviewShortcut ?? false}
+                    onChange={(windowOverviewShortcut) =>
+                      update({ windowOverviewShortcut })
+                    }
+                  />
+                </Row>
                 <Row
                   icon={<SettingIcon name="click" />}
                   label={t.clickShowsWindows}

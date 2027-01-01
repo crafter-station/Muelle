@@ -6,7 +6,7 @@ use windows::{
         System::DataExchange::COPYDATASTRUCT,
         UI::WindowsAndMessaging::{
             FindWindowW, PostMessageW, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
-            SPI_SETDESKWALLPAPER, SendMessageTimeoutW, WM_COPYDATA, WM_SETTINGCHANGE,
+            SPI_SETDESKWALLPAPER, SendMessageTimeoutW, WM_APP, WM_COPYDATA, WM_SETTINGCHANGE,
         },
     },
     core::{PCWSTR, w},
@@ -15,6 +15,27 @@ use windows::{
 pub const DOCK_WINDOW_CLASS: PCWSTR = w!("MuelleWindow");
 /// Name of the registered window message meaning "the configuration file changed".
 pub const CONFIG_CHANGED: PCWSTR = w!("Muelle.ConfigChanged");
+/// Numeric status query: 0 disabled, 1 registered, 2 unavailable.
+pub const WINDOW_OVERVIEW_STATUS: u32 = WM_APP + 90;
+
+/// Read the Dock's shortcut status without sharing pointers across processes.
+#[must_use]
+pub fn window_overview_status() -> Option<u32> {
+    let window = unsafe { FindWindowW(DOCK_WINDOW_CLASS, None).ok()? };
+    let mut reply = 0usize;
+    let delivered = unsafe {
+        SendMessageTimeoutW(
+            window,
+            WINDOW_OVERVIEW_STATUS,
+            WPARAM(0),
+            LPARAM(0),
+            SMTO_ABORTIFHUNG,
+            1000,
+            Some(&mut reply),
+        )
+    };
+    (delivered.0 != 0).then_some(reply as u32)
+}
 /// A direct selection in Settings requests a finite preview after reloading.
 pub const PREVIEW_MASCOT: usize = 1;
 /// `dwData` of the `WM_COPYDATA` that pins or unpins the app it carries: the

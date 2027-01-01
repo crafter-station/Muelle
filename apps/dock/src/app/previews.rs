@@ -16,6 +16,51 @@ use crate::{
 use super::{App, HIDE_DELAY_MS, HIDE_TIMER, PREVIEW_DWELL_MS, PREVIEW_TIMER, Role, window_of};
 
 impl App {
+    /// Open the foreground application's windows without relying on hover.
+    pub(super) fn show_foreground_windows(&mut self) -> Result<()> {
+        if self
+            .preview
+            .as_ref()
+            .is_some_and(|view| view.owns_foreground(muelle_shell::tracker::foreground_window()))
+        {
+            return self.dismiss_preview();
+        }
+        if self.menu_open
+            || self.card_popup_open()
+            || self.press.is_some()
+            || self.drag.is_some()
+            || self.drag_over
+            || self.fullscreen
+            || self.switching
+            || self.group_view.is_some()
+            || self.folder_stack.is_some()
+        {
+            return Ok(());
+        }
+        let foreground = muelle_shell::tracker::foreground_window();
+        let Some(id) = self
+            .windows
+            .iter()
+            .find(|w| w.hwnd == foreground)
+            .map(|w| w.app_id.clone())
+        else {
+            return Ok(());
+        };
+        if self
+            .preview
+            .as_ref()
+            .is_some_and(|view| view.persistent && view.app_id == id)
+        {
+            return self.dismiss_preview();
+        }
+        let index = self.entries.iter().position(|entry| {
+            entry.id.as_deref() == Some(id.as_str())
+                || entry.members.iter().any(|member| member == &id)
+        });
+        self.close_preview();
+        self.show_preview(id, index, true)
+    }
+
     pub(super) fn preview_target(&self) -> Option<(&str, usize)> {
         if !self.hovering
             || self.menu_open
@@ -75,6 +120,10 @@ impl App {
     }
 
     pub(super) fn aim_preview(&mut self) {
+        if self.preview.as_ref().is_some_and(|view| view.persistent) {
+            self.cancel_preview_dwell();
+            return;
+        }
         let target = self.hover_target().map(|(id, _)| id);
         if self
             .preview
@@ -120,6 +169,18 @@ impl App {
         }
     }
 
+    /// Explicit dismissals animate; external focus, monitor and shutdown paths
+    /// continue to close immediately.
+    pub(super) fn dismiss_preview(&mut self) -> Result<()> {
+        if let Some(view) = &mut self.preview
+            && view.begin_dismiss()?
+        {
+            return Ok(());
+        }
+        self.close_preview();
+        self.render()
+    }
+
     pub(super) fn preview_tick(&mut self) -> Result<()> {
         let mut point = POINT::default();
         // SAFETY: Read-only pointer and window queries on the UI thread.
@@ -143,7 +204,7 @@ impl App {
         {
             return Ok(());
         }
-        self.show_preview(candidate, index)
+        self.show_preview(candidate, Some(index), false)
     }
 
     /// As on the Windows taskbar, a click on an app with several windows
@@ -162,7 +223,7 @@ impl App {
             return false;
         };
         self.cancel_preview_dwell();
-        if let Err(error) = self.show_preview(id.to_owned(), index) {
+        if let Err(error) = self.show_preview(id.to_owned(), Some(index), false) {
             muelle_shell::log::line(&format!("selector de ventanas al hacer clic: {error:#}"));
         }
         self.preview.is_some()
@@ -188,7 +249,12 @@ impl App {
             })
     }
 
-    fn show_preview(&mut self, candidate: String, index: usize) -> Result<()> {
+    fn show_preview(
+        &mut self,
+        candidate: String,
+        index: Option<usize>,
+        persistent: bool,
+    ) -> Result<()> {
         let Some(stage) = &self.stage else {
             return Ok(());
         };
@@ -198,24 +264,86 @@ impl App {
             self.amount.value,
             &stage.magnifier,
         );
-        let rect = &state.rects[index];
-        let anchor = stage.screen_rect(*rect);
-        let windows = self.preview_windows(&candidate);
+        let anchor = if let Some(index) = index {
+            let Some(rect) = state.rects.get(index) else {
+                return Ok(());
+            };
+            stage.screen_rect(*rect)
+        } else {
+            // The active app may be on another display or absent from this
+            // Dock. Still show its windows at the middle of the Dock's edge.
+            let screen = stage.key.screen;
+            let x = screen.left + (screen.right - screen.left) / 2;
+            let y = screen.top + (screen.bottom - screen.top) / 2;
+            match stage.frame.edge {
+                muelle_core::frame::DockEdge::Bottom => windows::Win32::Foundation::RECT {
+                    left: x,
+                    right: x + 1,
+                    top: screen.bottom - 1,
+                    bottom: screen.bottom,
+                },
+                muelle_core::frame::DockEdge::Left => windows::Win32::Foundation::RECT {
+                    left: screen.left,
+                    right: screen.left + 1,
+                    top: y,
+                    bottom: y + 1,
+                },
+                muelle_core::frame::DockEdge::Right => windows::Win32::Foundation::RECT {
+                    left: screen.right - 1,
+                    right: screen.right,
+                    top: y,
+                    bottom: y + 1,
+                },
+            }
+        };
+        let windows = if persistent {
+            self.preview_order.windows_of(&self.windows, &candidate)
+        } else {
+            self.preview_windows(&candidate)
+        };
         if windows.is_empty() {
             return Ok(());
         }
-        self.preview = Some(MultiWindowView::show(
+        let show = if persistent {
+            MultiWindowView::show_expose
+        } else {
+            MultiWindowView::show
+        };
+        let monitor = persistent
+            .then(
+                || muelle_shell::system::window_screen(muelle_shell::tracker::foreground_window()),
+            )
+            .flatten()
+            .and_then(|screen| {
+                muelle_shell::system::monitor_at(POINT {
+                    x: screen.left + (screen.right - screen.left) / 2,
+                    y: screen.top + (screen.bottom - screen.top) / 2,
+                })
+            });
+        let screen = monitor.as_ref().map_or(stage.key.screen, |m| m.screen);
+        let scale = monitor.as_ref().map_or(stage.scale, |m| m.scale);
+        self.preview = Some(show(
             &self.gfx,
             candidate,
             windows,
             &multi_window_view::Anchor {
                 icon: anchor,
-                screen: stage.key.screen,
+                screen,
                 edge: stage.frame.edge,
             },
-            stage.scale,
+            scale,
             Theme::new(stage.key.look),
         )?);
+        if persistent
+            && !self
+                .preview
+                .as_ref()
+                .is_some_and(|view| view.focus_overview())
+        {
+            self.close_preview();
+            muelle_shell::log::line("vista de ventanas: Windows no permitió recibir el foco");
+            return Ok(());
+        }
         // The view owns its animation and dismissal timer while it is open.
         self.render()?;
         Ok(())
@@ -241,7 +369,11 @@ impl App {
         let Some(view) = &self.preview else {
             return Ok(());
         };
-        let windows = self.preview_windows(&view.app_id);
+        let windows = if view.persistent {
+            self.preview_order.windows_of(&self.windows, &view.app_id)
+        } else {
+            self.preview_windows(&view.app_id)
+        };
         if windows.is_empty() {
             self.close_preview();
         } else if !view.matches(&windows)

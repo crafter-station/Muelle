@@ -866,6 +866,19 @@ fn window_previews_default_to_multiple_windows_and_keep_saved_choices() {
 }
 
 #[test]
+fn window_overview_shortcut_is_opt_in_and_round_trips() {
+    let missing: Config = serde_json::from_str("{}").unwrap_or_default();
+    assert!(!missing.window_overview_shortcut);
+    let enabled: Config =
+        serde_json::from_str(r#"{"windowOverviewShortcut":true}"#).unwrap_or_default();
+    assert!(enabled.window_overview_shortcut);
+    assert_eq!(
+        serde_json::to_value(enabled).unwrap_or_default()["windowOverviewShortcut"],
+        true
+    );
+}
+
+#[test]
 fn click_shows_windows_defaults_on_and_keeps_the_macos_choice() {
     let read = |json: &str| serde_json::from_str::<Config>(json).unwrap_or_default();
     assert!(read("{}").click_shows_windows);

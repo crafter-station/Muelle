@@ -257,6 +257,13 @@ pub async fn search_status() -> Result<SearchStatus, String> {
     .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+pub async fn window_overview_status() -> Result<Option<u32>, String> {
+    tauri::async_runtime::spawn_blocking(muelle_shell::dock_link::window_overview_status)
+        .await
+        .map_err(|error| error.to_string())
+}
+
 /// Releases the search shortcut while a new one is being typed, so that the
 /// window receives it; the search process takes it back by itself if this
 /// app never asks it to.

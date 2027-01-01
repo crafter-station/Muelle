@@ -129,6 +129,8 @@ pub struct Config {
     pub show_other_workspaces: bool,
     /// Which apps open their window previews while hovered (issue #156).
     pub window_previews: WindowPreviews,
+    /// Opt-in global shortcut for the active app's full-screen window overview.
+    pub window_overview_shortcut: bool,
     /// A click on an app with several windows shows them to pick from, as on
     /// the Windows taskbar. Off, the click brings the app forward with its
     /// most recently used window in front, as on macOS, and a click on the app
@@ -748,6 +750,7 @@ impl Default for Config {
             show_minimized: false,
             show_other_workspaces: false,
             window_previews: WindowPreviews::Multiple,
+            window_overview_shortcut: false,
             click_shows_windows: true,
             jump_lists: true,
             menu_bar: true,

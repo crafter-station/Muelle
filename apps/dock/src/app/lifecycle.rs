@@ -278,6 +278,7 @@ pub fn run() -> Result<()> {
         muelle_shell::log::line("inicio: configuración y servicios de Windows");
         muelle_config::migrate_legacy_folder();
         let config = load_config();
+        super::window_overview_hotkey::sync(input, &config);
         strings::set_language(config.language);
         crate::mascot::custom::set(config.mascot_design.as_ref());
         crate::appearance::set(config.appearance);

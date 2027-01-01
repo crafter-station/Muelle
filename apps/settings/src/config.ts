@@ -334,6 +334,7 @@ export interface Config {
   showMinimized: boolean;
   showOtherWorkspaces: boolean;
   windowPreviews: WindowPreviews;
+  windowOverviewShortcut?: boolean;
   clickShowsWindows: boolean;
   jumpLists: boolean;
   menuBar: boolean;
@@ -700,6 +701,7 @@ export interface SearchStatus {
   dictionary: boolean;
 }
 export const loadSearchStatus = () => invoke<SearchStatus>("search_status");
+export const loadWindowOverviewStatus = () => invoke<number | null>("window_overview_status");
 /** Releases the search shortcut while a new one is typed, then claims it again. */
 export const suspendSearchHotkey = (suspend: boolean) =>
   invoke<void>("suspend_search_hotkey", { suspend });

@@ -287,6 +287,9 @@ impl App {
         let search_changed = config.search != self.config.search
             || config.appearance != self.config.appearance
             || config.language != self.config.language;
+        let overview_hotkey_changed = config.window_overview_shortcut
+            != self.config.window_overview_shortcut
+            || config.search != self.config.search;
         let follow_changed = config.menu_bar_dim_inactive != self.config.menu_bar_dim_inactive;
         let date_changed = config.desktop_date != self.config.desktop_date
             || config.desktop_date_place != self.config.desktop_date_place;
@@ -301,6 +304,9 @@ impl App {
             && config.mascot_always_visible
             && !(self.config.mascot && self.config.mascot_always_visible);
         self.config = config;
+        if overview_hotkey_changed {
+            super::window_overview_hotkey::sync(self.input, &self.config);
+        }
         self.sync_dock_shimmer()?;
         if search_changed {
             crate::search_worker::sync(self.config.search.enabled);

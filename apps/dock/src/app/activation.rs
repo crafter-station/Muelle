@@ -1187,6 +1187,13 @@ impl App {
     }
 
     pub(super) fn on_foreground_changed(&mut self) -> Result<()> {
+        if self
+            .preview
+            .as_ref()
+            .is_some_and(|view| view.owns_foreground(tracker::foreground_window()))
+        {
+            return Ok(());
+        }
         self.close_preview();
         let foreground = tracker::foreground_window();
         muelle_shell::desktop_icons::foreground_changed(tracker::is_wallpaper(HWND(

@@ -578,6 +578,7 @@ fn main() {
             wallpapers::wallpaper_selection,
             wallpapers::apply_wallpaper,
             search::search_status,
+            search::window_overview_status,
             search::suspend_search_hotkey,
             search::rebuild_search_index,
             search::clear_search_history,

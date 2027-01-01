@@ -36,6 +36,12 @@
   windows, or never); hover a preview to inspect the window at full size without activating it;
   click a preview to switch to that window. Scroll over the previews for more
   windows, or press Escape to dismiss it.
+- An optional full-screen overview of the active app's windows: turn on
+  *App window overview shortcut* under Settings → Windows, then press
+  Ctrl+Alt+Shift+F9. Windows' Advanced gestures can map that shortcut to a
+  touchpad swipe; Muelle does not change the Windows gesture. Use arrow keys
+  and Enter to select a window, Escape to dismiss, or Page Up/Down to change
+  pages. An unavailable shortcut is reported in Settings.
 - Minimized windows fold into their app's icon with the Genie effect; turn on
   Settings → Windows → *Show minimized windows* to keep them as live thumbnails
   on the right side of the dock instead.

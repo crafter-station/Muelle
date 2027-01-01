@@ -53,6 +53,7 @@ mod system_menu;
 mod tint;
 mod visibility;
 mod weather;
+mod window_overview_hotkey;
 pub(crate) use weather::popup_signal as weather_popup_signal;
 pub(crate) use weather::signal as weather_signal;
 
@@ -134,14 +135,16 @@ pub use events::{
     menu_bar_registry_changed, menu_bar_scrolled, menu_bar_seconds_tick, menu_bar_shelf_changed,
     menu_bar_shelf_notice_tick, menu_bar_slider_press, menu_bar_slider_release, menu_bar_tick,
     menu_bar_tray_changed, menu_bar_tray_context, menu_bar_volume_flush, multi_window_view_dismiss,
-    multi_window_view_middle_click, multi_window_view_press, multi_window_view_release,
-    multi_window_view_scroll, multi_window_view_tick, postcard_event, shelf_drag,
+    multi_window_view_key, multi_window_view_middle_click, multi_window_view_moved,
+    multi_window_view_press, multi_window_view_release, multi_window_view_scroll,
+    multi_window_view_tick, postcard_event, shelf_drag,
 };
 pub(crate) use input::primary_button_down;
 pub use lifecycle::{request_quit, run};
 
 /// These constants are not named in the `windows` crate.
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const GESTURE_HOTKEY_ID: i32 = 0x4D47;
 const HSHELL_WINDOWCREATED: usize = 1;
 const HSHELL_WINDOWACTIVATED: usize = 4;
 const HSHELL_RUDEAPPACTIVATED: usize = 0x8004;
