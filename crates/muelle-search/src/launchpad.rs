@@ -35,7 +35,7 @@ pub const PREVIEWS: usize = 3;
 const RECOMMENDED_HEIGHT: f32 = 52.0;
 const RECOMMENDED_COLUMNS: usize = 3;
 /// Left free at the bottom for the page dots and the dock.
-const BOTTOM: f32 = 150.0;
+pub const BOTTOM: f32 = 150.0;
 const FOOTER: f32 = 44.0;
 /// The most the user's name takes, its picture included.
 const USER_WIDTH: f32 = 320.0;
@@ -506,6 +506,11 @@ impl Popup {
         index > 0 && self.items[index].section() != self.items[index - 1].section()
     }
 
+    /// How tall the menu is, padding and section breaks included.
+    pub fn height(&self) -> f32 {
+        popup_height(&self.items)
+    }
+
     pub fn item_at(&self, x: f32, y: f32, width: f32, height: f32) -> Option<usize> {
         (0..self.items.len()).find(|&i| self.row(i, width, height).contains(x, y))
     }
@@ -923,6 +928,34 @@ mod tests {
         let found = [(1, "Paint"), (3, "Editor"), (2, "Player"), (2, "Editor")]
             .map(|(day, name): (u64, &str)| (at(day), name.to_string()));
         assert_eq!(newest_first(found.into()), ["Editor", "Player", "Paint"]);
+    }
+
+    #[test]
+    fn a_menu_stays_inside_spotlights_panel() {
+        // Spotlight's panel is 640 wide; its menu bounds add the dock
+        // reserve back, and the window grows to the menu's bottom.
+        let items = vec![
+            Choice::Pin(String::new()),
+            Choice::RunAsAdmin(String::new()),
+            Choice::Reveal(String::new()),
+            Choice::PinToDock(String::new()),
+            Choice::Hide(String::new()),
+        ];
+        for panel in [200.0, 420.0, 640.0] {
+            for at in [(24.0, 120.0), (600.0, panel - 20.0), (320.0, panel)] {
+                let popup = Popup::new(items.clone(), at);
+                let area = popup.area(640.0, panel + BOTTOM);
+                assert!(area.left >= 8.0 && area.left + area.width <= 640.0 - 8.0);
+                assert!(area.top >= 8.0);
+                assert_eq!(area.height, popup.height());
+                // Every row is inside the menu and can be clicked.
+                for index in 0..items.len() {
+                    let row = popup.row(index, 640.0, panel + BOTTOM);
+                    let (x, y) = (row.left + 4.0, row.top + row.height / 2.0);
+                    assert_eq!(popup.item_at(x, y, 640.0, panel + BOTTOM), Some(index));
+                }
+            }
+        }
     }
 
     #[test]

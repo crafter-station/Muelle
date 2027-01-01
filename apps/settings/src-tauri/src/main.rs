@@ -584,7 +584,12 @@ fn main() {
             search::clear_search_history,
             search::initial_section,
             wallpapers::slideshow::wallpaper_slideshow,
-            wallpapers::slideshow::set_wallpaper_slideshow
+            wallpapers::slideshow::set_wallpaper_slideshow,
+            wallpapers::live::live_wallpapers,
+            wallpapers::live::live_wallpaper_selection,
+            wallpapers::live::apply_live_wallpaper,
+            wallpapers::live::cancel_live_wallpaper,
+            wallpapers::live::open_live_wallpaper_site
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

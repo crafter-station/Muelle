@@ -327,8 +327,6 @@ pub struct MenuBarWidgets {
     pub circle_menu: bool,
     /// What it looks like (`Config::menu_bar_icon`).
     pub icon: MenuBarIcon,
-    /// Takes the colour of the maximized window (`Config::menu_bar_window_tint`).
-    pub window_tint: bool,
     /// Whether the island shows (`Config::menu_bar_island`).
     pub island: bool,
     pub island_position: IslandPosition,
@@ -368,7 +366,6 @@ impl Default for MenuBarWidgets {
             circle: true,
             circle_menu: true,
             icon: MenuBarIcon::Ring,
-            window_tint: false,
             island: true,
             island_position: IslandPosition::Auto,
             usage_separate: false,
@@ -421,8 +418,6 @@ struct Look {
     /// See `appearance::Look::glass`.
     glass: Glass,
     app_name: String,
-    /// The colour of the maximized window under the bar, while tinting.
-    tint: Option<[u8; 3]>,
     /// The app in front is on another display: its name shows dimmed here,
     /// as macOS does on the menu bars of the other displays.
     dim_app: bool,
@@ -1150,9 +1145,6 @@ pub struct MenuBar {
     panel_visual: Option<ContainerVisual>,
     panel_exit: Option<ExitAnimation>,
     panel_epoch: usize,
-    /// The maximized window the bar takes its colour from, and that colour.
-    window_source: isize,
-    window_color: Option<[u8; 3]>,
     visual_height: i32,
     triggers_span: Span,
     /// The AI capsules apart from the island; empty without them.

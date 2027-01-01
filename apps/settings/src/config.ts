@@ -17,7 +17,8 @@ export type Language =
   | "fa"
   | "tr"
   | "vi"
-  | "it";
+  | "it"
+  | "id";
 export type IslandStyle = "notch" | "bubble";
 export type PlayerStyle = "classic" | "card";
 export type IslandPosition = "left" | "center" | "right";
@@ -394,7 +395,6 @@ export interface Config {
   /** As on macOS, the bar of a display not in use dims. */
   menuBarDimInactive?: boolean;
   /** An always visible bar takes the maximized window's colour. */
-  menuBarWindowTint?: boolean;
   /** Whether the island shows in the menu bar. */
   menuBarIsland?: boolean;
   /** Where the island sits; "auto" keeps each style's own place. */
@@ -690,6 +690,37 @@ export const setWallpaperSlideshow = async (
   wallpaperRequest = undefined;
   wallpaperSelectionRequest = undefined;
   return state;
+};
+/** A video background of motionbgs.com. */
+export interface LiveWallpaper {
+  id: number;
+  title: string;
+  file: string;
+  uhd: boolean;
+}
+export interface LiveWallpaperProgress {
+  received: number;
+  total: number | null;
+}
+export const listLiveWallpapers = (query: string, path: string) =>
+  invoke<{ items: LiveWallpaper[]; next: string | null }>("live_wallpapers", {
+    query,
+    path,
+  });
+export const loadLiveWallpaperSelection = () =>
+  invoke<number | null>("live_wallpaper_selection");
+export const cancelLiveWallpaper = () => invoke<void>("cancel_live_wallpaper");
+export const openLiveWallpaperSite = () =>
+  invoke<void>("open_live_wallpaper_site");
+export const applyLiveWallpaper = async (
+  live: LiveWallpaper,
+  onProgress: (progress: LiveWallpaperProgress) => void,
+) => {
+  const progress = new Channel<LiveWallpaperProgress>();
+  progress.onmessage = onProgress;
+  await invoke<void>("apply_live_wallpaper", { live, progress });
+  wallpaperRequest = undefined;
+  wallpaperSelectionRequest = undefined;
 };
 export const installUpdate = () => invoke<void>("install_update");
 

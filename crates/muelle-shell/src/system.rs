@@ -3,7 +3,7 @@ use std::{
     mem::size_of,
     sync::{
         OnceLock,
-        atomic::{AtomicU8, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -784,6 +784,7 @@ pub enum UiLanguage {
     Turkish,
     Vietnamese,
     Italian,
+    Indonesian,
 }
 
 /// The Windows display language, or English when Muelle has no text in it.
@@ -816,6 +817,7 @@ fn ui_language_from_id(language: u16) -> UiLanguage {
         0x1F => UiLanguage::Turkish,
         0x2A => UiLanguage::Vietnamese,
         0x10 => UiLanguage::Italian,
+        0x21 => UiLanguage::Indonesian,
         _ => UiLanguage::English,
     }
 }
@@ -1000,7 +1002,16 @@ pub fn long_date() -> String {
     let mut date = [0u16; 96];
     // SAFETY: The buffer lives for the call, which returns the length written
     // including the terminator (0 on failure).
-    let len = unsafe { GetDateFormatEx(None, DATE_LONGDATE, None, None, Some(&mut date), None) };
+    let len = unsafe {
+        GetDateFormatEx(
+            date_locale_name(),
+            DATE_LONGDATE,
+            None,
+            None,
+            Some(&mut date),
+            None,
+        )
+    };
     String::from_utf16_lossy(&date[..(len - 1).max(0) as usize])
 }
 
@@ -1019,6 +1030,34 @@ pub fn clock_time(seconds: bool) -> String {
     // including the terminator (0 on failure).
     let len = unsafe { GetTimeFormatEx(None, flags, None, None, Some(&mut time)) };
     String::from_utf16_lossy(&time[..(len - 1).max(0) as usize])
+}
+
+/// Whether dates are written in Indonesian, whatever Windows' regional format
+/// is: Muelle's language asks for it (#497).
+static INDONESIAN_DATES: AtomicBool = AtomicBool::new(false);
+
+pub fn set_indonesian_dates(indonesian: bool) {
+    INDONESIAN_DATES.store(indonesian, Ordering::Relaxed);
+}
+
+/// The locale dates are written in, null for the user's regional format.
+fn date_locale_name() -> windows::core::PCWSTR {
+    if INDONESIAN_DATES.load(Ordering::Relaxed) {
+        w!("id-ID")
+    } else {
+        windows::core::PCWSTR::null()
+    }
+}
+
+/// The locale name dates are written in: Indonesian when Muelle is, otherwise
+/// the user's regional format.
+#[must_use]
+pub fn date_locale() -> Option<String> {
+    if INDONESIAN_DATES.load(Ordering::Relaxed) {
+        Some("id-ID".to_owned())
+    } else {
+        user_locale()
+    }
 }
 
 /// The user's Windows regional format locale name (e.g. "zh-CN", "en-US", "es-ES").
@@ -1046,7 +1085,7 @@ fn now_text(picture: windows::core::PCWSTR) -> (String, String) {
     let (date_len, time_len) = unsafe {
         (
             GetDateFormatEx(
-                None,
+                date_locale_name(),
                 Default::default(),
                 None,
                 picture,
@@ -1118,6 +1157,7 @@ mod language_tests {
             (0x042A, UiLanguage::Vietnamese),
             (0x0410, UiLanguage::Italian),
             (0x0810, UiLanguage::Italian),
+            (0x0421, UiLanguage::Indonesian),
             (0x0407, UiLanguage::German),
             (0x0807, UiLanguage::German),
             (0x0C07, UiLanguage::German),

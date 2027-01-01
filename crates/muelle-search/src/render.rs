@@ -37,7 +37,7 @@ use launch::LIFT_ROOM;
 
 use crate::dictionary::{Definition, part_name};
 use crate::icons::Icon;
-use crate::launchpad::{Hidden, ICON, Slot};
+use crate::launchpad::{BOTTOM, Hidden, ICON, Popup, Slot};
 use crate::search::{Kind, Row};
 use crate::state::Launch;
 use crate::state::{DROP_MS, HOLD_MS, Held};
@@ -162,6 +162,11 @@ impl Layout {
             .iter()
             .position(|&(top, height)| y >= top && y < top + height)
     }
+
+    /// The top and height of a row, where its menu can be anchored.
+    pub fn row_area(&self, index: usize) -> Option<(f32, f32)> {
+        self.rows.get(index).copied()
+    }
 }
 
 /// How tall the window would be with these rows, apart from any definition.
@@ -192,6 +197,10 @@ pub struct View<'a> {
     pub look: Look,
     /// Set when the window is the full-screen launcher.
     pub launch: Option<&'a Launch>,
+    /// The item menu, over the launcher or over Spotlight's results.
+    pub popup: Option<&'a Popup>,
+    /// The menu item waiting for a second click.
+    pub confirming: Option<usize>,
     /// Height of the full definition row, and how far it is scrolled.
     pub panel_height: f32,
     pub panel_scroll: f32,
@@ -946,7 +955,16 @@ impl Painter<'_> {
             self.target.surface.Clear(Some(&self.palette.background));
         }
         self.draw_rim();
-        self.draw_contents(view, chip_areas)
+        self.draw_contents(view, chip_areas)?;
+        // The menu the window grew to fit, over the results.
+        let layout = Layout::new(
+            view.rows,
+            view.panel_height,
+            !view.chips.is_empty(),
+            &self.look,
+        );
+        self.draw_popup(view, self.look.width, layout.height + BOTTOM);
+        Ok(())
     }
 
     /// The search field and its results.

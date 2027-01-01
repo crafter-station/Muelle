@@ -449,6 +449,15 @@ impl MediaPopup {
         Ok(Some(brush))
     }
 
+    /// The covers the next draw shows again.
+    fn cached_covers(&self) -> Vec<CompositionSurfaceBrush> {
+        let playing = self.popup_cover.iter().map(|(_, brush)| brush);
+        playing
+            .chain(self.library_covers.1.iter().flatten())
+            .cloned()
+            .collect()
+    }
+
     fn rebuild(&mut self, gfx: &Gfx) -> Result<()> {
         let layout = self.compute_layout();
         let width = (layout.bounds.right - layout.bounds.left) as f32;
@@ -543,7 +552,7 @@ impl MediaPopup {
             .and_then(|v| v.cast::<windows::UI::Composition::ContainerVisual>().ok());
         self.target.SetRoot(&root)?;
         if let Some(prev) = previous {
-            crate::weather::close_tree(&prev);
+            crate::weather::close_tree_keeping(&prev, &self.cached_covers());
         }
         self.place(layout.bounds)?;
         self.sync_progress_timer();

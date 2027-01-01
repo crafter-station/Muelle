@@ -40,6 +40,8 @@ export function Row({ label, hint, icon, stacked, children }: RowProps) {
 interface SubRowProps extends Omit<RowProps, "icon"> {
   /** Whether the option it depends on is on; the row folds away while it is off. */
   open: boolean;
+  /** In a card whose rows depend on nothing above, one that does. */
+  nested?: boolean;
 }
 
 /**
@@ -47,9 +49,14 @@ interface SubRowProps extends Omit<RowProps, "icon"> {
  * mounted so it can fold open and shut, and is `inert` while folded so the
  * keyboard and screen readers skip it.
  */
-export function SubRow({ open, ...row }: SubRowProps) {
+export function SubRow({ open, nested, ...row }: SubRowProps) {
   return (
-    <div className="row-sub" data-open={open} inert={!open}>
+    <div
+      className="row-sub"
+      data-open={open}
+      data-nested={nested || undefined}
+      inert={!open}
+    >
       <div className="row-sub-clip">
         <Row {...row} />
       </div>

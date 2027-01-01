@@ -32,8 +32,8 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::Ime::ISC_SHOWUICOMPOSITIONWINDOW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_LBUTTON, VK_NEXT, VK_OEM_COMMA,
-    VK_PRIOR, VK_RETURN, VK_SHIFT, VK_TAB, VK_UP,
+    SetFocus, VIRTUAL_KEY, VK_APPS, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F10, VK_LBUTTON, VK_NEXT,
+    VK_OEM_COMMA, VK_PRIOR, VK_RETURN, VK_SHIFT, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow,
@@ -46,7 +46,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_DPICHANGED, WM_ERASEBKGND, WM_HOTKEY, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
     WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
     WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_RBUTTONUP, WM_SYSCHAR, WM_SYSCOMMAND,
-    WM_TIMER, WNDCLASSW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    WM_SYSKEYDOWN, WM_TIMER, WNDCLASSW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 use windows::core::{BOOL, Error, Result, w};
 
@@ -58,7 +59,7 @@ use crate::icons::{self, Loaded};
 use crate::ime;
 use crate::index;
 use crate::input::{self, Edit, Typing, key_down};
-use crate::launchpad::{Hidden, Pins, Slot};
+use crate::launchpad::{BOTTOM, Hidden, Pins, Popup, Slot};
 use crate::mirror::Mirror;
 use crate::render::{self, Layout, Look, Renderer, View};
 use crate::search::{
@@ -199,6 +200,10 @@ struct App {
     only: Option<Kind>,
     /// Set while the window is the full-screen launcher.
     launch: Option<Launch>,
+    /// The item menu, over the launcher or over Spotlight's results.
+    popup: Option<Popup>,
+    /// The menu item waiting for a second click.
+    confirming: Option<usize>,
     /// Set while the launcher is fading out.
     leaving: bool,
     /// How many more times to put the dock above the launcher.
@@ -416,6 +421,8 @@ fn install(window: HWND, config: Config, config_path: PathBuf, dock: u32) -> Res
         selected: 0,
         only: None,
         launch: None,
+        popup: None,
+        confirming: None,
         leaving: false,
         raises: 0,
         press: None,
@@ -993,6 +1000,8 @@ impl App {
         }
         self.only = None;
         self.launch = None;
+        self.popup = None;
+        self.confirming = None;
         if self.config.keep_query && !launcher {
             self.field.select_all();
         } else {
@@ -1110,6 +1119,14 @@ impl App {
             );
         }
         let height = self.layout().height;
+        // The window grows so an open menu is not clipped by its edge.
+        let height = match &self.popup {
+            Some(popup) => {
+                let area = popup.area(self.look.width, height + BOTTOM);
+                height.max(area.top + popup.height() + 8.0)
+            }
+            None => height,
+        };
         (
             (self.look.width * self.scale).round() as i32,
             (height * self.scale).round() as i32,
@@ -1117,7 +1134,12 @@ impl App {
     }
 
     fn paint(&mut self) {
-        if self.launch.as_mut().is_some_and(|l| l.let_go(false)) {
+        let menu_open = self.popup.is_some();
+        if self
+            .launch
+            .as_mut()
+            .is_some_and(|l| l.let_go(false, menu_open))
+        {
             self.time_drop();
         }
         let panel_height = self.panel_height();
@@ -1137,6 +1159,8 @@ impl App {
             indexing: self.indexing,
             look: self.look,
             launch: self.launch.as_ref(),
+            popup: self.popup.as_ref(),
+            confirming: self.confirming,
         };
         self.renderer.paint(self.window, self.scale, &view);
     }
@@ -1210,9 +1234,7 @@ impl App {
     /// Called after any change to the text. Marks search dirty and lets Windows
     /// coalesce queued typing/backspace bursts before running one search + paint.
     fn edited(&mut self) -> Action {
-        if let Some(launch) = &mut self.launch {
-            launch.popup = None;
-        }
+        self.popup = None;
         self.search_dirty = true;
         Action::Redraw
     }
@@ -1230,6 +1252,9 @@ impl App {
                     None => Action::None,
                 },
             };
+        }
+        if key == VK_APPS {
+            return self.selected_menu();
         }
         if let Some(action) = self.grid_key(key) {
             return action;
@@ -1318,7 +1343,7 @@ impl App {
             return Action::None;
         }
         self.last_mouse = (cursor.x, cursor.y);
-        if self.on_grid() || self.launch.as_ref().is_some_and(|l| l.popup.is_some()) {
+        if self.on_grid() || self.popup.is_some() {
             let (x, y) = self.point(lparam);
             return self.grid_moved(x, y);
         }
@@ -1938,6 +1963,10 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             }
         }
         WM_KEYUP if wparam.0 == usize::from(VK_CONTROL.0) => Action::Redraw,
+        // Shift+F10 asks for the selected result's menu, as the Menu key does.
+        WM_SYSKEYDOWN if VIRTUAL_KEY(wparam.0 as u16) == VK_F10 && key_down(VK_SHIFT) => {
+            with_app(|app| app.selected_menu())?
+        }
         WM_CHAR => with_app(|app| app.character(wparam.0 as u16))?,
         // Input methods (Vietnamese Telex, Japanese): the field shows what is
         // being composed, so Windows' floating composition window stays away.
@@ -1976,7 +2005,12 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                 .is_some_and(|(px, py)| (x - px).abs().max((y - py).abs()) > HOLD_SLACK)
             {
                 app.press = None;
-                if app.launch.as_mut().is_some_and(|l| l.let_go(true)) {
+                let menu_open = app.popup.is_some();
+                if app
+                    .launch
+                    .as_mut()
+                    .is_some_and(|l| l.let_go(true, menu_open))
+                {
                     app.time_drop();
                     redraw(window);
                 }
@@ -1986,7 +2020,7 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
         WM_LBUTTONDOWN => {
             let timed = with_app(|app| {
                 app.held = false;
-                let menu_open = app.launch.as_ref().is_some_and(|l| l.popup.is_some());
+                let menu_open = app.popup.is_some();
                 app.press = (app.launch.is_some() && !menu_open).then(|| app.point(lparam));
                 // An app under the button starts to sink.
                 let on_grid = app.on_grid();
@@ -2030,7 +2064,7 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             with_app(|app| match app.press.take() {
                 Some((x, y)) if down => {
                     let action = app.item_menu(x, y);
-                    app.held = app.launch.as_ref().is_some_and(|l| l.popup.is_some());
+                    app.held = app.popup.is_some();
                     action
                 }
                 _ => Action::None,
@@ -2043,7 +2077,12 @@ fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             }
             with_app(|app| {
                 app.press = None;
-                if app.launch.as_mut().is_some_and(|l| l.let_go(true)) {
+                let menu_open = app.popup.is_some();
+                if app
+                    .launch
+                    .as_mut()
+                    .is_some_and(|l| l.let_go(true, menu_open))
+                {
                     app.time_drop();
                     redraw(window);
                 }

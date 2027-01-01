@@ -1,5 +1,6 @@
 import type { Config } from "./config";
 import spotlightVentura from "./assets/spotlight-ventura.webp";
+import spotlightWallpapers from "./assets/spotlight-wallpapers.webp";
 import {
   FEATURE_CATALOG,
   type FeatureAnnouncementMeta,
@@ -22,6 +23,7 @@ const ADOPTION_CHECKS: Readonly<Record<string, (config: Config) => boolean>> = {
 };
 
 const BACKDROPS: Readonly<Record<string, string>> = {
+  "live-wallpapers-0.1.61": spotlightWallpapers,
   "custom-mascots-0.1.55": spotlightVentura,
 };
 

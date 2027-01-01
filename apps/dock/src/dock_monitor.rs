@@ -122,6 +122,7 @@ fn uses_decimal_comma(language: Language) -> bool {
             | Language::Ru
             | Language::Tr
             | Language::It
+            | Language::Id
     )
 }
 

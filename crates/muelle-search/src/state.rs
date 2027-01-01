@@ -1,7 +1,7 @@
 //! What the launcher shows while it is open.
 
 use crate::categories::Category;
-use crate::launchpad::{self, Apps, Popup, SEARCH_TOP, Screen, Slot};
+use crate::launchpad::{self, Apps, SEARCH_TOP, Screen, Slot};
 use crate::search::Entry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,9 +36,6 @@ pub struct Launch {
     pub searching: bool,
     pub page: usize,
     pub selected: Option<Slot>,
-    pub popup: Option<Popup>,
-    /// The menu item waiting for a second click.
-    pub confirming: Option<usize>,
     pub user: String,
     /// Hidden apps are listed, to bring them back.
     pub show_hidden: bool,
@@ -136,11 +133,11 @@ impl Launch {
 
     /// Lets go of the icon whose menu has closed, or which was `released`
     /// before one opened. `true` if it now has to settle back.
-    pub fn let_go(&mut self, released: bool) -> bool {
+    pub fn let_go(&mut self, released: bool, menu_open: bool) -> bool {
         let Some((slot, held)) = self.hold else {
             return false;
         };
-        let closed = held == Held::Open && self.popup.is_none();
+        let closed = held == Held::Open && !menu_open;
         if !closed && !(released && held == Held::Pressed) {
             return false;
         }
@@ -176,8 +173,6 @@ mod tests {
             searching: false,
             page: 0,
             selected: None,
-            popup: None,
-            confirming: None,
             user: "Muelle".into(),
             show_hidden: false,
             show_pinned,

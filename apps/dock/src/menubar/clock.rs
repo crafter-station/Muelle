@@ -61,7 +61,7 @@ pub(super) fn text(format: ClockFormat, seconds: bool) -> String {
             time
         };
     }
-    let locale = system::user_locale();
+    let locale = system::date_locale();
     let is_vi = matches!(crate::strings::language(), muelle_config::Language::Vi);
     let date = if is_vi {
         // SAFETY: `GetLocalTime` returns the current local system time by value.
@@ -93,12 +93,12 @@ pub(super) fn text(format: ClockFormat, seconds: bool) -> String {
 
 /// Weekday, day and month in words, for under a clock that shows only the time.
 pub(super) fn long_date() -> String {
-    local_date_text(system::user_locale().as_deref(), LONG_TEMPLATE).unwrap_or_default()
+    local_date_text(system::date_locale().as_deref(), LONG_TEMPLATE).unwrap_or_default()
 }
 
 /// The day and month of a date, abbreviated, as on a postmark.
 pub(crate) fn short_date(date: (i32, u32, u32)) -> String {
-    date_text(system::user_locale().as_deref(), SHORT_TEMPLATE, date).unwrap_or_default()
+    date_text(system::date_locale().as_deref(), SHORT_TEMPLATE, date).unwrap_or_default()
 }
 
 fn local_date_text(locale: Option<&str>, template: &'static str) -> Option<String> {
@@ -214,6 +214,13 @@ mod tests {
             days_from_civil(2025, 3, 1) - days_from_civil(2025, 2, 28),
             1
         );
+    }
+
+    #[test]
+    fn indonesian_dates_are_in_indonesian() -> Result<()> {
+        let date = format_for("id-ID", 2026, 12, 31)?;
+        assert!(date.contains("Kam") && date.contains("31 Des"), "{date}");
+        Ok(())
     }
 
     #[test]

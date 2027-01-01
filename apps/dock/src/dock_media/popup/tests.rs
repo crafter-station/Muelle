@@ -129,3 +129,38 @@ fn side_dock_popup_stays_inside_screen_on_left_and_right_edges() {
     );
     assert!(right.bounds.right - right.player_top as i32 <= right_anchor.left);
 }
+
+/// Issue #498: each redraw closes the tree it replaces, and a cover closed with
+/// it could not be drawn again, which left the song list without its hit areas.
+#[test]
+#[ignore = "Offscreen composition only; no windows, focus or audio"]
+fn a_cached_cover_outlives_the_tree_it_was_drawn_in() -> anyhow::Result<()> {
+    use crate::weather::{close_tree, close_tree_keeping};
+    use windows::Win32::System::WinRT::{
+        CreateDispatcherQueueController, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT,
+        DispatcherQueueOptions,
+    };
+    let _queue = unsafe {
+        CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_STA,
+        })?
+    };
+    let gfx = crate::gfx::Gfx::new()?;
+    let cover = gfx.gradient_cover_brush("Song", "Artist", 34, 17.0)?;
+    let draw = || -> anyhow::Result<_> {
+        let root = gfx.compositor.CreateContainerVisual()?;
+        let sprite = gfx.compositor.CreateSpriteVisual()?;
+        sprite.SetBrush(&cover)?;
+        root.Children()?.InsertAtTop(&sprite)?;
+        Ok(root)
+    };
+    for _ in 0..3 {
+        close_tree_keeping(&draw()?, std::slice::from_ref(&cover));
+        assert!(cover.Surface().is_ok());
+    }
+    close_tree(&draw()?);
+    assert!(draw().is_err(), "an unkept cover is closed with its tree");
+    Ok(())
+}

@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use muelle_config::Language;
-use muelle_shell::system::{UiLanguage, ui_language};
+use muelle_shell::system::{self, UiLanguage, ui_language};
 
 mod ar;
 mod bn;
@@ -15,6 +15,7 @@ mod es;
 mod fa;
 mod fr;
 mod hi;
+mod id;
 mod it;
 mod ko;
 mod pt;
@@ -206,7 +207,9 @@ pub fn set_language(language: Language) {
         Language::Tr => UiLanguage::Turkish,
         Language::Vi => UiLanguage::Vietnamese,
         Language::It => UiLanguage::Italian,
+        Language::Id => UiLanguage::Indonesian,
     };
+    system::set_indonesian_dates(chosen == UiLanguage::Indonesian);
     let stored = match chosen {
         UiLanguage::Spanish => 1,
         UiLanguage::English => 2,
@@ -224,6 +227,7 @@ pub fn set_language(language: Language) {
         UiLanguage::German => 12,
         UiLanguage::Vietnamese => 16,
         UiLanguage::Italian => 15,
+        UiLanguage::Indonesian => 17,
     };
     LANGUAGE.store(stored, Ordering::Relaxed);
 }
@@ -255,6 +259,7 @@ pub fn text() -> &'static Strings {
         12 => &de::TEXT,
         16 => &vi::TEXT,
         15 => &it::TEXT,
+        17 => &id::TEXT,
         _ => &en::TEXT,
     }
 }
@@ -278,6 +283,7 @@ pub fn language() -> Language {
         12 => Language::De,
         16 => Language::Vi,
         15 => Language::It,
+        17 => Language::Id,
         _ => Language::En,
     }
 }

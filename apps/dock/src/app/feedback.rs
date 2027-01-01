@@ -164,9 +164,8 @@ pub(super) fn power_act(
     }
 }
 
-/// Checks the recycle bin on a background thread by scanning each drive
-/// (measured at 50–75 ms), so the UI is not blocked. The result arrives via
-/// `BIN_STATE`.
+/// Checks the recycle bin on a background thread, so the UI is not blocked.
+/// The result arrives via `BIN_STATE`.
 pub(super) fn query_bin_in_background() {
     if !BIN_QUERY.request() {
         return;

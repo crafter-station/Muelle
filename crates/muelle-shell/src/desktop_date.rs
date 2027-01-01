@@ -29,7 +29,7 @@ pub struct Words {
 /// Today and now, in the language of the user's Windows region.
 #[must_use]
 pub fn words(settings: &DesktopDate) -> Words {
-    let locale = system::user_locale().unwrap_or_default();
+    let locale = system::date_locale().unwrap_or_default();
     let case = |text: String| {
         if settings.uppercase {
             uppercase(&text, &locale)

@@ -34,6 +34,7 @@ pub enum Language {
     Tr,
     Vi,
     It,
+    Id,
     /// Follow the Windows display language. Also what a language added by a
     /// newer version reads as, so the file stays valid for older versions
     /// (serde requires this fallback to be the last variant).
@@ -204,9 +205,6 @@ pub struct Config {
     /// With the bar on every display, the bars of the displays other than
     /// the one of the focused window dim, as on macOS. Off by default.
     pub menu_bar_dim_inactive: bool,
-    /// An always visible bar takes the colour of the maximized window under
-    /// it, keeping the blur. Off by default.
-    pub menu_bar_window_tint: bool,
     /// The island with music and AI usage in the menu bar. On by default.
     pub menu_bar_island: bool,
     /// Where the island sits along the bar.
@@ -769,7 +767,6 @@ impl Default for Config {
             menu_bar_system_monitor: false,
             menu_bar_all_displays: true,
             menu_bar_dim_inactive: false,
-            menu_bar_window_tint: false,
             menu_bar_island: true,
             menu_bar_island_position: IslandPosition::Auto,
             menu_bar_usage_separate: false,

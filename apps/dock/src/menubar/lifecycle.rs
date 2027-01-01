@@ -168,8 +168,6 @@ impl MenuBar {
             dimmed: false,
             appbar: AppBar::register(hwnd, APPBAR_CALLBACK),
             app_name: String::new(),
-            window_source: 0,
-            window_color: None,
             look: None,
             zones: Vec::new(),
             visible: true,
@@ -359,35 +357,6 @@ impl MenuBar {
             return Ok(());
         }
         name.clone_into(&mut self.app_name);
-        self.refresh(gfx)
-    }
-
-    /// The window the bar's colour was last read from; 0 for none.
-    pub fn window_source(&self) -> isize {
-        self.window_source
-    }
-
-    /// The row of screen pixels just below the bar, where a maximized window
-    /// starts. `None` while a popup of the bar covers it.
-    pub fn tint_row(&self, screen: RECT, scale: f32) -> Option<i32> {
-        self.panel
-            .is_none()
-            .then(|| screen.top + Self::strip_height(scale) + 2)
-    }
-
-    /// Takes `color`, read from the window `source`; `None` returns the bar
-    /// to its theme.
-    pub fn set_window_color(
-        &mut self,
-        gfx: &Gfx,
-        source: isize,
-        color: Option<[u8; 3]>,
-    ) -> Result<()> {
-        self.window_source = source;
-        if self.window_color == color {
-            return Ok(());
-        }
-        self.window_color = color;
         self.refresh(gfx)
     }
 
@@ -670,7 +639,6 @@ impl MenuBar {
         look.screen = monitor.screen;
         look.scale = monitor.scale;
         // The window under the primary bar says nothing about this display.
-        look.tint = None;
         look.light = crate::appearance::menu_bar().light;
         self.keep_own(&mut look);
         look.picture = self.picture.as_ref().map(|(file, _)| file.clone());

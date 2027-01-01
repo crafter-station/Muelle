@@ -2,12 +2,14 @@ use std::mem::size_of;
 
 use windows::Win32::{
     Foundation::HWND,
+    System::Com::CoTaskMemFree,
     UI::Shell::{
-        Common::ITEMIDLIST, FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, SHCNE_CREATE, SHCNE_DELETE,
-        SHCNE_EXTENDED_EVENT, SHCNE_FREESPACE, SHCNE_ID, SHCNE_RENAMEITEM, SHCNE_UPDATEDIR,
-        SHCNE_UPDATEIMAGE, SHCNE_UPDATEITEM, SHCNRF_InterruptLevel, SHCNRF_ShellLevel,
-        SHChangeNotifyDeregister, SHChangeNotifyEntry, SHChangeNotifyRegister, SHEmptyRecycleBinW,
-        SHGetKnownFolderIDList, SHQUERYRBINFO, SHQueryRecycleBinW,
+        Common::ITEMIDLIST, FOLDERID_RecycleBinFolder, IShellFolder, KF_FLAG_DEFAULT,
+        SHBindToObject, SHCNE_CREATE, SHCNE_DELETE, SHCNE_EXTENDED_EVENT, SHCNE_FREESPACE,
+        SHCNE_ID, SHCNE_RENAMEITEM, SHCNE_UPDATEDIR, SHCNE_UPDATEIMAGE, SHCNE_UPDATEITEM,
+        SHCNRF_InterruptLevel, SHCNRF_ShellLevel, SHCONTF_FOLDERS, SHCONTF_INCLUDEHIDDEN,
+        SHCONTF_NONFOLDERS, SHChangeNotifyDeregister, SHChangeNotifyEntry, SHChangeNotifyRegister,
+        SHEmptyRecycleBinW, SHGetKnownFolderIDList, SHQUERYRBINFO, SHQueryRecycleBinW,
     },
 };
 
@@ -109,8 +111,42 @@ fn parse_icon_location(text: &str) -> Option<(String, i32)> {
     (!path.is_empty()).then(|| (path.to_owned(), index))
 }
 
+/// Whether anything is in the bin. Stops at the first item: Windows' own
+/// query adds up every one of them, which takes seconds of processor time
+/// with tens of thousands. Requires COM on the calling thread.
 #[must_use]
 pub fn has_items() -> bool {
+    first_item().unwrap_or_else(|_| counts_items())
+}
+
+fn first_item() -> windows::core::Result<bool> {
+    // SAFETY: Each ID list is freed once, after its last use.
+    unsafe {
+        let bin =
+            SHGetKnownFolderIDList(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT.0 as u32, None)?;
+        let folder = SHBindToObject::<_, _, IShellFolder>(None, bin, None);
+        CoTaskMemFree(Some(bin.cast()));
+        let mut items = None;
+        folder?
+            .EnumObjects(
+                HWND::default(),
+                (SHCONTF_FOLDERS.0 | SHCONTF_NONFOLDERS.0 | SHCONTF_INCLUDEHIDDEN.0) as u32,
+                &mut items,
+            )
+            .ok()?;
+        // No enumerator: Windows' way of saying there is nothing to list.
+        let Some(items) = items else {
+            return Ok(false);
+        };
+        let mut item = [std::ptr::null_mut::<ITEMIDLIST>()];
+        let mut fetched = 0;
+        items.Next(&mut item, Some(&mut fetched)).ok()?;
+        CoTaskMemFree(Some(item[0].cast()));
+        Ok(fetched > 0)
+    }
+}
+
+fn counts_items() -> bool {
     let mut info = SHQUERYRBINFO {
         cbSize: size_of::<SHQUERYRBINFO>() as u32,
         ..Default::default()
@@ -168,7 +204,7 @@ impl BinWatch {
                 1,
                 &entry,
             );
-            windows::Win32::System::Com::CoTaskMemFree(Some(pidl.cast()));
+            CoTaskMemFree(Some(pidl.cast()));
             (id != 0).then_some(Self(id))
         }
     }
@@ -202,6 +238,22 @@ mod tests {
             Some((r"C:\Icons\bin.ico".to_owned(), 0))
         );
         assert_eq!(parse_icon_location(" , 3"), None);
+    }
+
+    /// Both ways of asking must agree on this PC's bin.
+    #[test]
+    #[ignore = "reads this PC's Recycle Bin, and counting a full one takes seconds"]
+    fn the_first_item_says_what_the_count_says() -> windows::core::Result<()> {
+        use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+        // SAFETY: COM for this test's own thread.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
+        let start = std::time::Instant::now();
+        let first = first_item()?;
+        let quick = start.elapsed();
+        let start = std::time::Instant::now();
+        assert_eq!(first, counts_items());
+        println!("first item {quick:?}, count {:?}", start.elapsed());
+        Ok(())
     }
 
     /// Reads this PC's two bin icons: they must exist and differ.

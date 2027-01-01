@@ -249,7 +249,7 @@ export function initMascots() {
       if (prioritizePopular && popular?.mascots) {
         for (const value of popular.mascots) {
           const mascot = readMascot<Mascot>(value);
-          if (!mascot || (mascot.likes ?? 0) <= 3 || shown.has(mascot.id)) continue;
+          if (!mascot || (mascot.likes ?? 0) < 5 || shown.has(mascot.id)) continue;
           shown.add(mascot.id);
           arrived.push(mascot);
           list.append(card(mascot));

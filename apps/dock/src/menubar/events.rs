@@ -542,9 +542,7 @@ impl MenuBar {
             Some(Action::Search) => crate::search_worker::open(),
             Some(Action::TaskView) => launcher::open_task_view(),
             Some(Action::Widgets) => launcher::open_widgets(),
-            Some(Action::Bluetooth) => {
-                let _ = launcher::open_from("ms-settings:bluetooth", origin);
-            }
+            Some(Action::Bluetooth) => launcher::open_bluetooth_from(origin),
             Some(Action::SystemMonitor) => {
                 let _ = launcher::open_from("taskmgr.exe", origin);
             }
@@ -800,7 +798,6 @@ impl MenuBar {
         }
         let appearance = appearance::menu_bar();
         let input = system::input_language();
-        let tint = self.window_color.filter(|_| self.widgets.window_tint);
         let shown = self.visible && (!self.auto_hide || self.revealed);
         self.sync_input_timer(shown, input.is_some());
         let look = Look {
@@ -817,9 +814,8 @@ impl MenuBar {
             screen: monitor.screen,
             scale: monitor.scale,
             material: appearance.material,
-            light: tint.map_or(appearance.light, muelle_shell::sample::is_light),
+            light: appearance.light,
             glass: appearance.glass,
-            tint,
             app_name: self.app_name.clone(),
             dim_app: !self.mirrors.is_empty()
                 && self
@@ -970,6 +966,7 @@ impl MenuBar {
                 | Language::Ru
                 | Language::Tr
                 | Language::It
+                | Language::Id
         );
         let share = |label: &str, value: Option<u8>| {
             value.map_or_else(|| format!("{label} —"), |value| format!("{label} {value}%"))

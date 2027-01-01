@@ -105,7 +105,7 @@ impl Painter<'_> {
         unsafe { self.target.surface.Clear(Some(&shade)) };
         if !view.field.is_empty() {
             self.draw_results(view, launch, chip_areas)?;
-            self.draw_popup(view, launch);
+            self.draw_popup(view, launch.width, launch.height);
             return Ok(());
         }
 
@@ -191,7 +191,7 @@ impl Painter<'_> {
                 _ => {}
             }
         }
-        self.draw_popup(view, launch);
+        self.draw_popup(view, launch.width, launch.height);
         Ok(())
     }
 
@@ -463,11 +463,10 @@ impl Painter<'_> {
         drawn
     }
 
-    fn draw_popup(&self, view: &View, launch: &Launch) {
-        let Some(popup) = &launch.popup else {
+    pub(super) fn draw_popup(&self, view: &View, width: f32, height: f32) {
+        let Some(popup) = view.popup else {
             return;
         };
-        let (width, height) = (launch.width, launch.height);
         let area = of(popup.area(width, height));
         let mut behind = self.palette.background;
         behind.a = 0.97;
@@ -491,11 +490,11 @@ impl Painter<'_> {
             };
             let text = match choice {
                 // Asked by name, so the wrong thing is not removed.
-                Choice::Uninstall(removal) if launch.confirming == Some(index) => {
+                Choice::Uninstall(removal) if view.confirming == Some(index) => {
                     let verb = view.strings.uninstall.trim_end_matches('…');
                     format!("{verb} {}?", removal.name().unwrap_or_default())
                 }
-                _ if launch.confirming == Some(index) => view.strings.confirm.to_string(),
+                _ if view.confirming == Some(index) => view.strings.confirm.to_string(),
                 _ => label(choice, view.strings).to_string(),
             };
             let left = row.left + 8.0;
@@ -578,8 +577,6 @@ mod tests {
             searching: false,
             page: 0,
             selected: Some(Slot::Preview(0, 1)),
-            popup: None,
-            confirming: None,
             user: "Muelle".into(),
             show_hidden: false,
             show_pinned: true,
@@ -672,8 +669,8 @@ mod tests {
                 let items = vec![Choice::AccountSettings, Choice::Lock, Choice::SignOut];
                 (Slot::User, items, USER_MENU_WIDTH)
             };
-            launch.confirming = (index == 4).then_some(2);
-            launch.popup = launch
+            let confirming = (index == 4).then_some(2);
+            let mut popup = launch
                 .screen()
                 .area(button)
                 .filter(|_| index == 2 || index == 4)
@@ -692,7 +689,7 @@ mod tests {
                     Choice::Uninstall(crate::uninstall::Removal::Settings),
                 ]);
                 let at = launch.screen().area(Slot::Pinned(2));
-                launch.popup = at.map(|area| Popup {
+                popup = at.map(|area| Popup {
                     hovered: (index == 6).then_some(4),
                     ..Popup::new(items, (area.left + 70.0, area.top + 40.0))
                 });
@@ -718,6 +715,8 @@ mod tests {
                 indexing: false,
                 look,
                 launch: Some(&launch),
+                popup: popup.as_ref(),
+                confirming,
                 panel_height: 0.0,
                 panel_scroll: 0.0,
             };

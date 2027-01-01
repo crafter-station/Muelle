@@ -44,9 +44,18 @@ pub fn glyph(condition: Condition, is_day: Option<bool>) -> WeatherGlyph {
     }
 }
 
-/// Only for weather-owned trees: no brushes from the Dock/asset cache enter them.
-/// Detach first, then explicitly release surfaces on the shared compositor.
+/// Only for trees that own their brushes: none from the Dock/asset cache enter
+/// them. Detach first, then explicitly release surfaces on the shared compositor.
 pub(crate) fn close_tree(root: &windows::UI::Composition::ContainerVisual) {
+    close_tree_keeping(root, &[]);
+}
+
+/// The same for a tree that shows brushes its owner draws again in the next
+/// one: those in `kept` are detached, not closed (#498).
+pub(crate) fn close_tree_keeping(
+    root: &windows::UI::Composition::ContainerVisual,
+    kept: &[windows::UI::Composition::CompositionSurfaceBrush],
+) {
     use windows::{
         UI::Composition::{
             CompositionDrawingSurface, CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
@@ -54,31 +63,37 @@ pub(crate) fn close_tree(root: &windows::UI::Composition::ContainerVisual) {
         },
         core::Interface,
     };
-    fn close(visual: &Visual) {
+    fn close(visual: &Visual, kept: &[CompositionSurfaceBrush]) {
         if let Ok(container) = visual.cast::<ContainerVisual>()
             && let Ok(collection) = container.Children()
         {
             let children: Vec<_> = (&collection).into_iter().collect();
             let _ = collection.RemoveAll();
             for child in children {
-                close(&child);
+                close(&child, kept);
             }
         }
         if let Ok(sprite) = visual.cast::<SpriteVisual>()
             && let Ok(brush) = sprite.Brush()
         {
             let _ = sprite.SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
-            if let Ok(surface_brush) = brush.cast::<CompositionSurfaceBrush>()
-                && let Ok(surface) = surface_brush.Surface()
-                && let Ok(drawing) = surface.cast::<CompositionDrawingSurface>()
+            let surface_brush = brush.cast::<CompositionSurfaceBrush>().ok();
+            if !surface_brush
+                .as_ref()
+                .is_some_and(|brush| kept.contains(brush))
             {
-                let _ = drawing.Close();
+                if let Some(surface_brush) = surface_brush
+                    && let Ok(surface) = surface_brush.Surface()
+                    && let Ok(drawing) = surface.cast::<CompositionDrawingSurface>()
+                {
+                    let _ = drawing.Close();
+                }
+                let _ = brush.Close();
             }
-            let _ = brush.Close();
         }
         let _ = visual.Close();
     }
     if let Ok(visual) = root.cast::<Visual>() {
-        close(&visual);
+        close(&visual, kept);
     }
 }

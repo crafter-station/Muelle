@@ -49,14 +49,14 @@ export const homeFaqs: FaqItem[] = [
   {
     question: "What macOS features are included besides the Dock?",
     answer:
-      "Beyond the glass Dock and Genie minimize effect, Muelle includes an optional macOS-style top menu bar, a Dynamic Island with music playback controls and a real-time audio visualizer, Spotlight-style search via Win+S (replacing Windows Search while Spotlight is active), pinned folder stacks, Liquid Glass themes, live Dock cards for weather, music, AI usage, system status and files, and AI usage tracking for Claude Code, Codex, Gemini CLI, OpenCode Go, and Antigravity.",
+      "Beyond the glass Dock and Genie minimize effect, Muelle includes an optional macOS-style top menu bar, a Dynamic Island with music playback controls and a real-time audio visualizer, Spotlight-style search via Win+S (replacing Windows Search while Spotlight is active), pinned folder stacks, Liquid Glass themes, searchable video wallpapers, live Dock cards for weather, music, AI usage, system status and files, and AI usage tracking for Claude Code, Codex, Gemini CLI, OpenCode Go, and Antigravity.",
     link: { label: "See the complete feature list", href: "/features" },
   },
   smartScreenFaq,
   {
     question: "Does Muelle collect telemetry or send personal data?",
     answer:
-      "No. Muelle has no user accounts, analytics, or telemetry servers. Optional network features such as GitHub update checks, Open-Meteo weather forecasts, wallpaper downloads, and direct AI provider quota checks go straight from your PC to each service and can be turned off in Settings.",
+      "No. Muelle has no user accounts, analytics, or telemetry servers. Optional network features such as GitHub update checks, Open-Meteo weather forecasts, wallpaper downloads (images from GitHub, videos from motionbgs.com), and direct AI provider quota checks go straight from your PC to each service and can be turned off in Settings.",
     link: { label: "Read the privacy policy", href: "/privacy" },
   },
 ];

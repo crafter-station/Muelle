@@ -365,7 +365,7 @@ export function WeatherSettings({
       </SubRow>
       <SubRow
         label={t.weatherCity}
-        hint={config.weatherCity?.label ?? t.weatherCityHint}
+        hint={config.weatherCity?.label}
         open={used && mode === "city"}
         stacked
       >

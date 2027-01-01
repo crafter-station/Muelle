@@ -79,7 +79,6 @@ import {
 } from "./controls";
 import {
   AccessoriesTilePreview,
-  DisplaysTilePreview,
   DockCardIcon,
   DockCardsPreview,
   DockDensityPreview,
@@ -110,6 +109,7 @@ import { FeatureSpotlight } from "./FeatureSpotlight";
 import { type SectionId, SectionIcon } from "./icons";
 import { SearchSection } from "./SearchSection";
 import { UpdateBanner } from "./UpdateBanner";
+import { LiveWallpapers } from "./LiveWallpapers";
 import { WallpaperGallery } from "./WallpaperGallery";
 import { MascotMaker } from "./MascotMaker";
 import { ShelfAutoRows } from "./ShelfAutoRows";
@@ -118,7 +118,6 @@ import { WeatherSettings } from "./WeatherSettings";
 import {
   type FeatureAnnouncement,
   type SpotlightTarget,
-  SPOTLIGHT_ROTATE_MS,
   loadDismissedAnnouncements,
   pendingAnnouncements,
   saveDismissedAnnouncements,
@@ -178,8 +177,6 @@ export function App() {
   const [dismissedAnnouncements, setDismissedAnnouncements] = useState<
     string[]
   >(() => loadDismissedAnnouncements());
-  const [announcementIndex, setAnnouncementIndex] = useState(0);
-  const [spotlightPaused, setSpotlightPaused] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [version, setVersion] = useState("");
   const [updateState, setUpdateState] = useState<UpdateState>({
@@ -493,21 +490,6 @@ export function App() {
   const activeAnnouncements = config
     ? pendingAnnouncements(config, dismissedAnnouncements)
     : [];
-
-  useEffect(() => {
-    if (activeAnnouncements.length <= 1 || spotlightPaused || !animations) {
-      return;
-    }
-    const id = window.setTimeout(() => {
-      setAnnouncementIndex((current) => current + 1);
-    }, SPOTLIGHT_ROTATE_MS);
-    return () => window.clearTimeout(id);
-  }, [
-    activeAnnouncements.length,
-    announcementIndex,
-    spotlightPaused,
-    animations,
-  ]);
 
   const configLoaded = config !== null;
   useEffect(() => {
@@ -937,11 +919,8 @@ export function App() {
           <FeatureSpotlight
             t={t}
             items={activeAnnouncements}
-            index={announcementIndex}
             onSelect={openAnnouncement}
             onDismiss={dismissAnnouncement}
-            onJump={setAnnouncementIndex}
-            onPauseChange={setSpotlightPaused}
           />
           <button type="button" className="project-link" onClick={showProject}>
             <SettingIcon name="star" size={20} />
@@ -996,7 +975,6 @@ export function App() {
                   {ownMenuBarTheme ? t.themeDockHint : t.themeHint}
                 </p>
                 <Row
-                  icon={<SettingIcon name="menu" />}
                   label={t.menuBarThemeSame}
                   hint={t.menuBarThemeSameHint}
                 >
@@ -1028,24 +1006,18 @@ export function App() {
                     }
                   />
                 </SubRow>
-                {config.menuBar ? (
-                  <Row
-                    icon={<SettingIcon name="tint" />}
-                    label={t.menuBarWindowTint}
-                    hint={t.menuBarWindowTintHint}
-                  >
-                    <Toggle
-                      label={t.menuBarWindowTint}
-                      checked={config.menuBarWindowTint ?? false}
-                      onChange={(menuBarWindowTint) =>
-                        update({ menuBarWindowTint })
-                      }
-                    />
-                  </Row>
-                ) : null}
               </Card>
+              <LiveWallpapers
+                texts={t}
+                wallpaper={wallpaper}
+                onApplied={(image) => {
+                  wallpaperRevision.current += 1;
+                  setWallpaper(image);
+                }}
+              />
               <WallpaperGallery
                 texts={t}
+                wallpaper={wallpaper}
                 onApplied={(image) => {
                   wallpaperRevision.current += 1;
                   setWallpaper(image);
@@ -1097,7 +1069,6 @@ export function App() {
                 />
                 <SubRow
                   label={t.dockPositionByDisplay}
-                  hint={t.dockPositionByDisplayHint}
                   stacked
                   open={Boolean(config.dockAllDisplays && displays.length > 1)}
                 >
@@ -1180,10 +1151,7 @@ export function App() {
                   </Row>
                 )}
                 {(displays.length > 1 || config.startOnPointerDisplay) && (
-                  <Row
-                    label={t.startOnPointerDisplay}
-                    hint={t.startOnPointerDisplayHint}
-                  >
+                  <Row label={t.startOnPointerDisplay}>
                     <Toggle
                       label={t.startOnPointerDisplay}
                       checked={config.startOnPointerDisplay ?? false}
@@ -1369,7 +1337,6 @@ export function App() {
                   onChange={(startIcon) => update({ startIcon })}
                 />
                 <Row
-                  icon={<SettingIcon name="magnification" />}
                   label={t.magnification}
                   hint={t.magnificationHint}
                 >
@@ -1735,7 +1702,6 @@ export function App() {
                 <Row
                   icon={<SettingIcon name="divider" />}
                   label={t.separatePinned}
-                  hint={t.separatePinnedHint}
                 >
                   <Toggle
                     label={t.separatePinned}
@@ -2198,7 +2164,6 @@ export function App() {
             <>
               <Card>
                 <Row
-                  icon={<SettingIcon name="menu" />}
                   label={t.menuBarShow}
                   hint={t.menuBarHint}
                 >
@@ -2325,17 +2290,16 @@ export function App() {
                         update({ menuBarNotifications })
                       }
                     />
-                    <FeatureTile
-                      key="displays"
-                      label={t.menuBarAllDisplays}
-                      hint={t.menuBarAllDisplaysHint}
-                      preview={<DisplaysTilePreview />}
-                      checked={config.menuBarAllDisplays ?? true}
-                      onChange={(menuBarAllDisplays) =>
-                        update({ menuBarAllDisplays })
-                      }
-                    />
                   </FeatureTiles>
+                </SubRow>
+                <SubRow label={t.menuBarAllDisplays} open={config.menuBar}>
+                  <Toggle
+                    label={t.menuBarAllDisplays}
+                    checked={config.menuBarAllDisplays ?? true}
+                    onChange={(menuBarAllDisplays) =>
+                      update({ menuBarAllDisplays })
+                    }
+                  />
                 </SubRow>
                 <SubRow
                   label={t.menuBarDimInactive}
@@ -2628,7 +2592,7 @@ export function App() {
                     }
                   />
                 </SubRow>
-                <SubRow label={t.menuBarIslandAiNoticesSound} hint={t.menuBarIslandAiNoticesSoundHint} open={config.menuBar && (config.menuBarIslandAiNotices ?? true)}>
+                <SubRow nested label={t.menuBarIslandAiNoticesSound} hint={t.menuBarIslandAiNoticesSoundHint} open={config.menuBar && (config.menuBarIslandAiNotices ?? true)}>
                   <Toggle
                     label={t.menuBarIslandAiNoticesSound}
                     checked={config.menuBarIslandAiNoticesSound ?? false}
@@ -2667,7 +2631,11 @@ export function App() {
                     }
                   />
                 </SubRow>
-                <SubRow label={t.menuBarUsagePosition} open={usageSeparate}>
+                <SubRow
+                  nested
+                  label={t.menuBarUsagePosition}
+                  open={usageSeparate}
+                >
                   <Segmented<IslandPosition>
                     label={t.menuBarUsagePosition}
                     value={usagePosition}
@@ -2683,7 +2651,6 @@ export function App() {
                 </SubRow>
                 <SubRow
                   label={t.islandHoverExpand}
-                  hint={t.islandHoverExpandHint}
                   open={islandShown || usageSeparate}
                 >
                   <Toggle
@@ -2696,7 +2663,6 @@ export function App() {
                 </SubRow>
                 <SubRow
                   label={t.musicVisualizer}
-                  hint={t.musicVisualizerHint}
                   open={playerShown}
                 >
                   <div className="toggle-with-preview">
@@ -2859,8 +2825,8 @@ export function App() {
                     />
                   </SubRow>
                   <SubRow
+                    nested
                     label={t.menuBarUsageWeekly}
-                    hint={t.menuBarUsageWeeklyHint}
                     open={usageShown && (config.menuBarUsagePercent ?? true)}
                   >
                     <Toggle
@@ -2894,6 +2860,7 @@ export function App() {
                     />
                   </SubRow>
                   <SubRow
+                    nested
                     label={t.menuBarUsageSpacing}
                     open={usageShown && usageManualSpacing}
                   >
@@ -2908,6 +2875,7 @@ export function App() {
                     />
                   </SubRow>
                   <SubRow
+                    nested
                     label={t.menuBarUsageInnerSpacing}
                     hint={t.menuBarUsageInnerSpacingHint}
                     open={usageShown && usageManualSpacing}

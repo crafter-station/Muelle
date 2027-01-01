@@ -258,3 +258,30 @@ fn a_visible_flyout_is_adopted_when_the_held_one_is_stale() {
     assert_eq!(flyout_adoption(false, true), FlyoutAdoption::Adopt);
     assert_eq!(flyout_adoption(false, false), FlyoutAdoption::None);
 }
+
+#[test]
+fn overflow_layout_clears_bottom_dock_when_anchored_in_lower_half() {
+    let screen = RECT {
+        left: 0,
+        top: 0,
+        right: 2560,
+        bottom: 1440,
+    };
+    let flyout = RECT {
+        left: 2200,
+        top: 1200,
+        right: 2430,
+        bottom: 1390,
+    };
+    // 125% DPI (120 DPI): shadow inset is 15 px; visible bottom (top + height - inset)
+    // should rest on anchor.1 (1326), placing top at 1326 + 15 - 190 = 1151.
+    let anchor = (2100, 1326);
+    assert_eq!(
+        overflow_layout(flyout, 120, None, screen, 1.25, anchor, true),
+        Some(OverflowPlacement {
+            left: 2100 - 230 / 2,
+            top: 1326 + 15 - 190,
+            size: None,
+        })
+    );
+}

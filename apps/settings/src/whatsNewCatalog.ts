@@ -1,7 +1,7 @@
 import type { SectionId } from "./icons";
 import type { Texts } from "./i18n";
 
-export type SpotlightTarget = "mascot-maker";
+export type SpotlightTarget = "mascot-maker" | "live-wallpapers";
 
 export interface FeatureAnnouncementMeta {
   /** Stable unique identifier stored once the user opens or dismisses it. */
@@ -30,6 +30,16 @@ export const SPOTLIGHT_ROTATE_MS = 5500;
  * Keep entries ordered newest-first.
  */
 export const FEATURE_CATALOG: readonly FeatureAnnouncementMeta[] = [
+  {
+    id: "live-wallpapers-0.1.61",
+    since: "0.1.61",
+    section: "appearance",
+    target: "live-wallpapers",
+    titleKey: "liveWallpaperTitle",
+    bodyKey: "whatsNewLiveWallpapersBody",
+    heroTitle: "Live video wallpapers",
+    href: "/features",
+  },
   {
     id: "custom-mascots-0.1.55",
     since: "0.1.55",

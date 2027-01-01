@@ -159,9 +159,6 @@ const PATHS = {
       <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
     </>
   ),
-  tint: (
-    <path d="M12 3c3.5 4.200 6 7.300 6 10.6a6 6 0 0 1-12 0C6 10.300 8.5 7.200 12 3z" />
-  ),
   click: (
     <>
       <path d="m9 9 11 4-5 2-2 5z" />
@@ -983,24 +980,6 @@ export function NotificationsTilePreview() {
         <i />
       </span>
     </BarStrip>
-  );
-}
-
-/** Two displays, each with its bar. */
-export function DisplaysTilePreview() {
-  const screen = (wide: boolean) => (
-    <span className="mini-display" data-wide={wide ? "" : undefined}>
-      <span className="mini-display-bar">
-        <i />
-        <i />
-      </span>
-    </span>
-  );
-  return (
-    <span className="mini-displays">
-      {screen(false)}
-      {screen(true)}
-    </span>
   );
 }
 

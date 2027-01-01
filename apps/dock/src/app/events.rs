@@ -1181,6 +1181,10 @@ pub(super) unsafe extern "system" fn wndproc(
             // FindWindow can return either dock HWND. Both must accept Settings'
             // notification; broadcast duplicates share one queued brush update.
             queue_backdrop_refresh(main_window());
+            with_app("fondo de video", |app| {
+                app.schedule_video();
+                Ok(())
+            });
         }
         WM_DWMCOLORIZATIONCOLORCHANGED | WM_THEMECHANGED => {
             BACKDROP_HOST_REBUILD.store(true, Ordering::Relaxed);
@@ -1337,12 +1341,12 @@ pub(super) unsafe extern "system" fn wndproc(
             }
             with_app("genio", App::ready_stand_in);
         }
-        WM_TIMER if w.0 == super::tint::TIMER => {
+        WM_TIMER if w.0 == super::video::TIMER => {
             // SAFETY: `hwnd` is this live window on its owning UI thread.
             unsafe {
-                let _ = KillTimer(Some(hwnd), super::tint::TIMER);
+                let _ = KillTimer(Some(hwnd), super::video::TIMER);
             }
-            with_app("color de la barra superior", App::update_bar_tint);
+            with_app("fondo de video", App::update_video);
         }
         WM_TIMER if w.0 == SPRING_TIMER => {
             with_app_then("arrastre sobre una app", App::spring_open);
@@ -1416,6 +1420,7 @@ pub(super) unsafe extern "system" fn wndproc(
         WM_WTSSESSION_CHANGE if w.0 == WTS_SESSION_LOCK as usize => {
             with_app("pausar mascota", |app| {
                 app.companion_locked(true);
+                app.schedule_video();
                 app.weather_locked(true);
                 app.pause_local_music();
                 Ok(())
@@ -1427,6 +1432,7 @@ pub(super) unsafe extern "system" fn wndproc(
                 // Explorer has not finished showing/hiding the taskbar yet.
                 app.invalidate_appbars();
                 app.companion_locked(false);
+                app.schedule_video();
                 app.weather_locked(false);
                 app.weather_resumed()?;
                 app.arm_welcome();
@@ -1482,6 +1488,7 @@ pub(super) unsafe extern "system" fn wndproc(
             }
             match w.0 {
                 REFRESH_TIMER => with_app("recomposición del dock", |app| {
+                    app.schedule_video();
                     app.apply_edge_settings();
                     app.sync_menu_bar_displays();
                     let displays_changed = DISPLAYS_CHANGED.swap(false, Ordering::Relaxed);
@@ -1595,6 +1602,7 @@ pub(super) unsafe extern "system" fn wndproc(
                     // Its tray is another one, with every icon added again.
                     bar.tray_changed(&app.gfx, true)?;
                 }
+                app.restart_video();
                 Ok(())
             });
             // SAFETY: `hwnd` is this live window on its owning UI thread.
@@ -1647,15 +1655,7 @@ pub(super) unsafe extern "system" fn wndproc(
             // Terminals and browsers retitle their windows many times a minute.
             // The dock shows no titles, so only a window it does not list yet
             // (an app that declares its identity late) needs a new look.
-            // A new title in front may be another tab, with another colour.
-            HSHELL_REDRAW if is_tracked(l.0) => {
-                if l.0 == tracker::foreground_window() {
-                    with_app("color de la barra superior", |app| {
-                        app.schedule_bar_tint();
-                        Ok(())
-                    });
-                }
-            }
+            HSHELL_REDRAW if is_tracked(l.0) => {}
             // The input language indicator of the menu bar and Dock status card.
             HSHELL_LANGUAGE => {
                 menu_bar_refresh();

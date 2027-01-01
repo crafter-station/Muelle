@@ -96,6 +96,29 @@ pub(crate) fn is_left_aligned() -> bool {
     read.is_ok() && value == 0
 }
 
+/// Whether the Windows taskbar lies along the top of `primary`, its display.
+/// Hidden, it slides past that edge but keeps to it.
+pub(crate) fn is_at_top(primary: RECT) -> bool {
+    let mut bar = RECT::default();
+    crate::tray_feed::taskbar()
+        // SAFETY: Reads the rect of a window that may be gone, into a local.
+        .is_some_and(|hwnd| unsafe { GetWindowRect(hwnd, &mut bar) }.is_ok())
+        && lies_along_top(bar, primary)
+}
+
+fn lies_along_top(bar: RECT, screen: RECT) -> bool {
+    let (width, height) = (bar.right - bar.left, bar.bottom - bar.top);
+    height > 0
+        && width > height
+        && !in_lower_half(
+            screen,
+            POINT {
+                x: bar.left + width / 2,
+                y: bar.top + height / 2,
+            },
+        )
+}
+
 /// Hides the taskbar on all monitors.
 ///
 /// Idempotent; can be called again after Explorer restarts or Windows redraws
@@ -542,6 +565,24 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_file(&self.0);
         }
+    }
+
+    #[test]
+    fn a_taskbar_at_the_top_is_told_apart_shown_or_hidden() {
+        let bar = |left, top, right, bottom| RECT {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let screen = bar(0, 0, 1920, 1080);
+        assert!(lies_along_top(bar(0, 0, 1920, 48), screen));
+        assert!(lies_along_top(bar(0, -46, 1920, 2), screen));
+        assert!(!lies_along_top(bar(0, 1032, 1920, 1080), screen));
+        assert!(!lies_along_top(bar(0, 1078, 1920, 1138), screen));
+        // Along a side, and not laid out yet.
+        assert!(!lies_along_top(bar(0, 0, 80, 1080), screen));
+        assert!(!lies_along_top(bar(0, 0, 0, 0), screen));
     }
 
     #[test]

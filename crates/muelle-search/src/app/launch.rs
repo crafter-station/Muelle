@@ -21,7 +21,7 @@ use windows::core::{BOOL, PWSTR};
 
 use super::{Action, App};
 use crate::categories::{self, Category};
-use crate::launchpad::{self, Choice, POWER_WIDTH, Popup, Shift, Slot, USER_MENU_WIDTH};
+use crate::launchpad::{self, BOTTOM, Choice, POWER_WIDTH, Popup, Shift, Slot, USER_MENU_WIDTH};
 use crate::render::BAR_HEIGHT;
 use crate::search::{Entry, Kind};
 use crate::state::{Held, Launch};
@@ -238,8 +238,6 @@ impl App {
             searching: false,
             page: 0,
             selected: None,
-            popup: None,
-            confirming: None,
             user: user_name(),
             show_hidden: false,
             show_pinned,
@@ -438,7 +436,7 @@ impl App {
             return Action::None;
         }
         let page = launch.page;
-        launch.popup = None;
+        self.popup = None;
         launch.turn(if self.wheel > 0 { 1 } else { -1 });
         self.wheel = 0;
         if launch.page == page {
@@ -452,11 +450,13 @@ impl App {
     /// field.
     pub(super) fn grid_key(&mut self, key: VIRTUAL_KEY) -> Option<Action> {
         // Escape closes a menu first, over the grid or over results.
-        if key == VK_ESCAPE
-            && let Some(launch) = &mut self.launch
-            && launch.popup.take().is_some()
-        {
-            return Some(Action::Redraw);
+        if key == VK_ESCAPE && self.popup.take().is_some() {
+            // Spotlight's window shrinks back once its menu is gone.
+            return Some(if self.launch.is_some() {
+                Action::Redraw
+            } else {
+                Action::Refresh
+            });
         }
         if !self.on_grid() {
             return None;
@@ -519,17 +519,18 @@ impl App {
     }
 
     pub(super) fn grid_moved(&mut self, x: f32, y: f32) -> Action {
-        let Some(launch) = &mut self.launch else {
-            return Action::None;
-        };
-        if let Some(popup) = &mut launch.popup {
-            let hovered = popup.item_at(x, y, launch.width, launch.height);
+        let (width, height) = self.menu_bounds();
+        if let Some(popup) = &mut self.popup {
+            let hovered = popup.item_at(x, y, width, height);
             if popup.hovered == hovered {
                 return Action::None;
             }
             popup.hovered = hovered;
             return Action::Redraw;
         }
+        let Some(launch) = &mut self.launch else {
+            return Action::None;
+        };
         let over = launch.screen().at(x, y).filter(|&slot| {
             matches!(slot, Slot::More(_) | Slot::Card(_) | Slot::Back)
                 || launch.entry(slot).is_some()
@@ -575,7 +576,7 @@ impl App {
             }
             Some(Slot::User) => self.item_menu(x, y),
             Some(Slot::Power) => {
-                launch.confirming = None;
+                self.confirming = None;
                 launch.hold = None;
                 // Start's, in its order; signing out is in the user's menu.
                 let mut items = vec![Choice::Lock, Choice::Sleep];
@@ -583,7 +584,7 @@ impl App {
                     items.push(Choice::Hibernate);
                 }
                 items.extend([Choice::ShutDown, Choice::Restart]);
-                launch.popup = launch
+                self.popup = launch
                     .screen()
                     .area(Slot::Power)
                     .map(|button| Popup::above(items, button, POWER_WIDTH, true));
@@ -602,19 +603,35 @@ impl App {
     /// A click while a menu is open: on one of its items, or away from it.
     /// `None` when there is no menu.
     pub(super) fn popup_clicked(&mut self, x: f32, y: f32) -> Option<Action> {
-        let launch = self.launch.as_mut()?;
-        let popup = launch.popup.as_ref()?;
-        let Some(index) = popup.item_at(x, y, launch.width, launch.height) else {
-            launch.popup = None;
-            return Some(Action::Redraw);
+        let (width, height) = self.menu_bounds();
+        let popup = self.popup.as_ref()?;
+        let Some(index) = popup.item_at(x, y, width, height) else {
+            self.popup = None;
+            // Spotlight's window shrinks back once its menu is gone.
+            return Some(if self.launch.is_some() {
+                Action::Redraw
+            } else {
+                Action::Refresh
+            });
         };
         let choice = popup.items[index].clone();
-        if choice.confirms() && launch.confirming != Some(index) {
-            launch.confirming = Some(index);
+        if choice.confirms() && self.confirming != Some(index) {
+            self.confirming = Some(index);
             return Some(Action::Redraw);
         }
-        launch.popup = None;
+        self.popup = None;
         Some(self.choose(choice))
+    }
+
+    /// The size a menu is kept inside: the screen under the launcher, the
+    /// results panel (and the room below it the window grows into) under
+    /// Spotlight. `BOTTOM` is the reserve `Popup::area` leaves for the dock,
+    /// which Spotlight's panel does not need.
+    fn menu_bounds(&self) -> (f32, f32) {
+        match &self.launch {
+            Some(launch) => (launch.width, launch.height),
+            None => (self.look.width, self.layout().height + BOTTOM),
+        }
     }
 
     /// The options for whatever is under the pointer: an app or file on the
@@ -622,34 +639,55 @@ impl App {
     pub(super) fn item_menu(&mut self, x: f32, y: f32) -> Action {
         // The results may still be those of one keystroke ago.
         self.ensure_search_current();
-        if self.launch.is_none() {
-            return Action::None;
-        }
         let found = if self.on_grid() {
             self.grid_item(x, y)
         } else {
             self.result_item(x, y)
         };
-        let Some(launch) = &mut self.launch else {
-            return Action::None;
-        };
-        launch.confirming = None;
+        self.confirming = None;
         // The app the menu is for stays lifted while it is open.
-        let on_app = launch
-            .screen()
-            .at(x, y)
-            .filter(|slot| matches!(slot, Slot::Pinned(_) | Slot::App(_)));
-        launch.hold = on_app
-            .filter(|_| found.is_some() && self.field.is_empty())
-            .map(|slot| (slot, Held::Open));
-        let user = launch.screen().area(Slot::User);
-        launch.popup = found.map(|items| match user {
+        if let Some(launch) = &mut self.launch {
+            let on_app = launch
+                .screen()
+                .at(x, y)
+                .filter(|slot| matches!(slot, Slot::Pinned(_) | Slot::App(_)));
+            launch.hold = on_app
+                .filter(|_| found.is_some() && self.field.is_empty())
+                .map(|slot| (slot, Held::Open));
+        }
+        let user = self
+            .launch
+            .as_ref()
+            .and_then(|launch| launch.screen().area(Slot::User));
+        self.popup = found.map(|items| match user {
             Some(button) if self.field.is_empty() && button.contains(x, y) => {
                 Popup::above(items, button, USER_MENU_WIDTH, false)
             }
             _ => Popup::new(items, (x, y)),
         });
-        Action::Redraw
+        // Spotlight's window grows so the menu is not clipped by its edge.
+        if self.launch.is_none() {
+            Action::Refresh
+        } else {
+            Action::Redraw
+        }
+    }
+
+    /// The selected result's menu, asked for from the keyboard (the Menu
+    /// key), anchored under its row.
+    pub(super) fn selected_menu(&mut self) -> Action {
+        self.ensure_search_current();
+        if self.on_grid() {
+            return Action::None;
+        }
+        let Some((top, height)) = self.layout().row_area(self.selected) else {
+            return Action::None;
+        };
+        let (left, panel_top) = match &self.launch {
+            Some(launch) => launch.panel_origin(self.look.width),
+            None => (0.0, 0.0),
+        };
+        self.item_menu(left + 24.0, panel_top + top + height)
     }
 
     fn grid_item(&self, x: f32, y: f32) -> Option<Vec<Choice>> {
@@ -682,7 +720,10 @@ impl App {
     }
 
     fn result_item(&mut self, x: f32, y: f32) -> Option<Vec<Choice>> {
-        let (left, top) = self.launch.as_ref()?.panel_origin(self.look.width);
+        let (left, top) = match &self.launch {
+            Some(launch) => launch.panel_origin(self.look.width),
+            None => (0.0, 0.0),
+        };
         let (x, y) = (x - left, y - top);
         if x < 0.0 || x >= self.look.width {
             return None;
@@ -710,10 +751,7 @@ impl App {
             items.push(Choice::CopyPath(target.to_string()));
             return items;
         }
-        let pinned = self
-            .launch
-            .as_ref()
-            .is_some_and(|launch| launch.pinned.iter().any(|e| e.target == target));
+        let pinned = self.shown_pins().iter().any(|e| e.target == target);
         let mut items = vec![if pinned {
             Choice::Unpin(target.to_string())
         } else {
@@ -740,6 +778,19 @@ impl App {
         items
     }
 
+    /// The pinned apps as the launcher shows them, read the same way when
+    /// Spotlight's menu asks without the launcher open.
+    fn shown_pins(&self) -> Vec<Entry> {
+        match &self.launch {
+            Some(launch) => launch.pinned.clone(),
+            None => {
+                let mut apps = launchpad::all_apps(&self.apps);
+                apps.retain(|app| !self.hidden.contains(&app.target));
+                self.pinned_entries(&apps)
+            }
+        }
+    }
+
     /// Lists the apps again after what is hidden has changed.
     fn relist(&mut self) -> Action {
         if let Some(launch) = &mut self.launch {
@@ -763,9 +814,10 @@ impl App {
             Choice::Restart => session::restart,
             Choice::ShutDown => session::shut_down,
             Choice::Pin(target) | Choice::Unpin(target) => {
+                let shown = self.shown_pins();
+                let pinned = shown.iter().any(|e| e.target == target);
+                self.pins.set(&shown, &target, !pinned);
                 if let Some(launch) = &mut self.launch {
-                    let pinned = launch.pinned.iter().any(|e| e.target == target);
-                    self.pins.set(&launch.pinned, &target, !pinned);
                     launch.selected = None;
                 }
                 self.list_apps();

@@ -292,7 +292,8 @@ impl App {
             || config.search != self.config.search;
         let follow_changed = config.menu_bar_dim_inactive != self.config.menu_bar_dim_inactive;
         let date_changed = config.desktop_date != self.config.desktop_date
-            || config.desktop_date_place != self.config.desktop_date_place;
+            || config.desktop_date_place != self.config.desktop_date_place
+            || config.language != self.config.language;
         let moved = config.dock_position != self.config.dock_position
             || config.dock_position_by_display != self.config.dock_position_by_display
             || config.dock_monitor != self.config.dock_monitor
@@ -405,7 +406,6 @@ impl App {
             circle: self.config.menu_bar_circle,
             circle_menu: self.config.menu_bar_circle_menu,
             icon: self.config.menu_bar_icon,
-            window_tint: self.config.menu_bar_window_tint,
             island: self.config.menu_bar_island,
             island_position: self.config.menu_bar_island_position,
             usage_separate: self.config.menu_bar_usage_separate,

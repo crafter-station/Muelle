@@ -344,7 +344,7 @@ export type KindId = keyof typeof KINDS;
 export function KindIcon({ kind }: { kind: KindId }) {
   const [colors, glyph] = KINDS[kind];
   return (
-    <Tile id={`kind-${kind}`} colors={colors} size={22}>
+    <Tile id={`kind-${kind}`} colors={colors} size={20}>
       {glyph}
     </Tile>
   );

@@ -461,6 +461,11 @@ impl App {
         }
     }
 
+    /// Whether Windows is locked, as last told.
+    pub(super) fn session_locked(&self) -> bool {
+        self.companion.locked
+    }
+
     pub(super) fn companion_locked(&mut self, locked: bool) {
         self.companion.locked = locked;
         self.suspend_companion();

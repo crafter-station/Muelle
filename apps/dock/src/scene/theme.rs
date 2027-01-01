@@ -215,16 +215,6 @@ impl Theme {
         }
     }
 
-    /// The bar in exactly the colour of the window under it: opaque and
-    /// without coating, so the wallpaper cannot shade it unevenly.
-    pub(crate) fn tinted(self, [r, g, b]: [u8; 3]) -> Self {
-        Self {
-            tint: rgba(r, g, b, 255),
-            lens: false,
-            ..self
-        }
-    }
-
     /// Deep dark obsidian surface matching the Dynamic Island pill, for the
     /// media and AI usage popups when `menu_bar_island_dark_popups` is enabled.
     pub(crate) fn for_island_dark(glass: Glass) -> Self {

@@ -50,7 +50,7 @@ mod recent_dedup;
 mod rendering;
 mod status_menus;
 mod system_menu;
-mod tint;
+mod video;
 mod visibility;
 mod weather;
 mod window_overview_hotkey;
@@ -319,7 +319,7 @@ const WEATHER_TIMER: usize = 21;
 /// The Dock's clock, on the next minute.
 const CLOCK_TIMER: usize = 23;
 const BACKDROP_STARTUP_TIMER: usize = 22;
-const TINT_TIMER: usize = 24;
+const VIDEO_TIMER: usize = 24;
 const EDGE_TIMER: usize = 15;
 /// The charger act at most this often, however many times it is plugged.
 const CHARGING_AGAIN: std::time::Duration = std::time::Duration::from_secs(10 * 60);
@@ -1141,6 +1141,8 @@ pub(crate) struct App {
     /// The crab, while it is out (see `perform`).
     mascot: Option<mascot::Mascot>,
     companion: companion::State,
+    /// The video background, while the wallpaper is one of ours.
+    video: Option<crate::video_wallpaper::Player>,
     weather: weather::State,
     clock: clock::State,
     dock_media: dock_media::State,

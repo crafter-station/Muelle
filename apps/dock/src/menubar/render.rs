@@ -184,10 +184,7 @@ impl MenuBar {
             light: look.light,
             glass: look.glass,
         });
-        let fills = look
-            .tint
-            .map_or(theme, |color| theme.tinted(color))
-            .fills(gfx)?;
+        let fills = theme.fills(gfx)?;
         for brush in &fills {
             let fill = c.CreateSpriteVisual()?;
             fill.SetSize(Vector2 {

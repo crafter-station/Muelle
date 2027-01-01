@@ -61,6 +61,7 @@ Unlike legacy docks or closed-source paid tools, Muelle is written from scratch 
 - Pin any folder to the Dock and open it as a fan/grid/list stack with drag-and-drop support.
 - Eight optional live Dock cards, with or without the menu bar: clock, weather (Open-Meteo with MET Norway fallback), media player, AI usage, system monitor, system status, file shelf, and your own phrases. Drag to reorder them.
 - Optional event-driven pixel-art desktop mascots (Santa, Crab, Cat, Fox, Capybara, Mochi, Girl) that react to power events and AI quota resets.
+- Video wallpapers: a searchable gallery of live wallpapers from motionbgs.com in Settings; only the chosen one is downloaded, and it pauses while windows cover the desktop or on energy saver. It plays in a separate process that exists only while a video is the background.
 - Daily postcard: once a day the mascot brings one from a trip, kept in an album.
 - Focus sessions of 25 or 50 minutes, with a break after them.
 - Settings UI available in 15 languages.

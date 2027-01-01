@@ -145,12 +145,16 @@ textarea:focus-visible {
   height: 100%;
   object-fit: cover;
   object-position: center;
-  opacity: 0.9;
+  opacity: 0;
   pointer-events: none;
   transform: scale(1.01);
   transition:
     transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms ease;
+    opacity 420ms ease;
+}
+
+.spotlight-bg[data-active="true"] {
+  opacity: 0.9;
 }
 
 .spotlight-card:hover .spotlight-bg {
@@ -235,7 +239,7 @@ textarea:focus-visible {
 }
 
 .spotlight-eyebrow {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.92);
@@ -243,7 +247,7 @@ textarea:focus-visible {
 }
 
 .spotlight-title {
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 650;
   line-height: 1.12;
   letter-spacing: -0.025em;
@@ -254,7 +258,7 @@ textarea:focus-visible {
 .spotlight-sub {
   margin-top: 2px;
   max-width: 150px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 450;
   line-height: 1.28;
   color: rgba(255, 255, 255, 0.92);
@@ -272,24 +276,19 @@ textarea:focus-visible {
   transform: translateX(-50%);
 }
 
-.spotlight-dot-btn {
+.spotlight-dot {
   width: 4px;
   height: 4px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.45);
-  cursor: pointer;
   transition:
     width 220ms cubic-bezier(0.22, 1, 0.36, 1),
     background 180ms ease;
 }
 
-.spotlight-dot-btn[data-active="true"] {
+.spotlight-dot[data-active="true"] {
   width: 12px;
   background: rgba(255, 255, 255, 0.96);
-}
-
-.spotlight-dot-btn:hover {
-  background: rgba(255, 255, 255, 0.85);
 }
 
 @keyframes spotlight-in {
@@ -318,7 +317,7 @@ textarea:focus-visible {
   .spotlight-card,
   .spotlight-bg,
   .spotlight-copy,
-  .spotlight-dot-btn {
+  .spotlight-dot {
     animation: none;
     transition: none;
   }
@@ -358,7 +357,7 @@ textarea:focus-visible {
 .project-link span span {
   display: block;
   margin-top: 3px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
@@ -474,7 +473,8 @@ textarea:focus-visible {
 }
 
 .card-title {
-  margin: 0 0 6px 4px;
+  margin: 0;
+  padding: 0 15px 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-dim);
@@ -507,6 +507,8 @@ textarea:focus-visible {
   padding: 4px var(--gutter) 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
 }
 
 /* Software update card, above every section while an update waits. */
@@ -520,6 +522,17 @@ textarea:focus-visible {
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+
+/* With nothing to add to its title, the buttons share its line. */
+.update:not(:has(.update-detail)) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.update:not(:has(.update-detail)) .update-actions {
+  grid-column: 3;
+  margin-top: 0;
 }
 
 .update-icon {
@@ -643,6 +656,11 @@ textarea:focus-visible {
   color: var(--text-dim);
 }
 
+/* A coloured tile is wider than a line icon; the text after both lines up. */
+.row-icon > svg[width="20"] {
+  margin-inline-end: -2px;
+}
+
 .row:has(> .row-icon) {
   column-gap: 10px;
 }
@@ -681,8 +699,8 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 14px 6px 28px;
-  padding-inline: 28px 14px;
+  padding: 6px 14px 6px 42px;
+  padding-inline: 42px 14px;
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
@@ -763,25 +781,25 @@ textarea:focus-visible {
 
 .row-sub .row {
   position: relative;
-  padding-inline-start: 56px;
+  padding-inline-start: 42px;
 }
 
 .row-sub .row::before {
   position: absolute;
   top: 0;
   inset-inline-end: 0;
-  inset-inline-start: 56px;
+  inset-inline-start: 42px;
   height: 1px;
   content: "";
   background: var(--line);
 }
 
 /* Nothing above to depend on: a card of these rows alone is a plain list. */
-.card:not(:has(> .row)) > .row-sub .row {
+.card:not(:has(> .row)) > .row-sub:not([data-nested]) .row {
   padding-inline-start: 14px;
 }
 
-.card:not(:has(> .row)) > .row-sub .row::before {
+.card:not(:has(> .row)) > .row-sub:not([data-nested]) .row::before {
   inset-inline-start: 0;
 }
 
@@ -794,7 +812,7 @@ textarea:focus-visible {
 
 .row-hint {
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
   /* A folder path has no spaces to wrap at. */
   overflow-wrap: anywhere;
@@ -1033,9 +1051,7 @@ textarea:focus-visible {
 .visual-legend {
   float: left;
   width: 100%;
-  padding: 0 0 12px;
-  font-weight: 600;
-  font-size: 12px;
+  padding: 0 0 10px;
 }
 
 .visual-choices {
@@ -2216,7 +2232,7 @@ textarea:focus-visible {
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #fff;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   text-shadow: 0 1px 2px #0008;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.62));
@@ -2231,6 +2247,154 @@ textarea:focus-visible {
 .wallpaper-choice:focus-visible .wallpaper-name {
   opacity: 1;
   transform: none;
+}
+
+.live-wallpapers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+
+.live-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text-dim);
+  background: var(--hover);
+  transition: border-color 0.15s ease;
+}
+
+.live-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.live-search svg {
+  flex: none;
+}
+
+.live-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px 7px 0;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  background: none;
+  font: inherit;
+}
+
+.live-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.live-lists button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--hover);
+  font: inherit;
+  font-size: 12px;
+  transition: background 0.15s ease;
+}
+
+.live-lists button:not([aria-pressed="true"]):hover {
+  background: var(--track);
+}
+
+.live-lists button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent);
+}
+
+.live-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.live-grid .wallpaper-image {
+  border-radius: 10px;
+}
+
+.wallpaper-image video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.live-waiting {
+  animation: live-wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes live-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.wallpaper-image video {
+  animation: live-in 0.25s ease;
+}
+
+@keyframes live-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.live-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.live-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-name b {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.live-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 26px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.live-foot .push {
+  color: var(--text);
+}
+
+/* A video already on the disk is set before this shows. */
+.live-download {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: live-in 0.2s ease 0.5s backwards;
+}
+
+.live-foot progress {
+  width: 160px;
+  accent-color: var(--accent);
 }
 
 .wallpaper-check {
@@ -2303,6 +2467,11 @@ textarea:focus-visible {
   .wallpaper-image img,
   .wallpaper-name {
     transition: none;
+  }
+
+  .live-waiting,
+  .wallpaper-image video {
+    animation: none;
   }
 
   .wallpaper-choice:hover .wallpaper-image img {
@@ -2544,59 +2713,6 @@ textarea:focus-visible {
   box-shadow: 0 0 0 1.5px #1f2a2f;
 }
 
-/* Two displays, each with its own bar. */
-.mini-displays {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 40px;
-}
-
-.mini-display {
-  position: relative;
-  display: block;
-  width: 40px;
-  height: 27px;
-  border: 2px solid #3a4650;
-  border-radius: 4px;
-  background: linear-gradient(155deg, #8ec5f0, #5a8fc7);
-  overflow: hidden;
-}
-
-.mini-display[data-wide] {
-  width: 52px;
-  height: 32px;
-}
-
-.mini-display::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  width: 12px;
-  height: 6px;
-  transform: translateX(-50%);
-}
-
-.mini-display-bar {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 3px;
-  background: #1f2a2f;
-}
-
-.mini-display-bar i {
-  width: 7px;
-  height: 1.5px;
-  border-radius: 1px;
-  background: #fff;
-  opacity: 0.8;
-}
-
 /* How the bar or the dock hides. */
 .preview-hiding {
   height: 96px;
@@ -2808,7 +2924,7 @@ textarea:focus-visible {
 .preview-clock {
   width: auto;
   height: 96px;
-  margin: 12px 12px 0;
+  margin: 14px 14px 0;
   border-radius: 8px;
 }
 

@@ -221,6 +221,19 @@ pub fn open_sound_from(origin: Origin) {
     }
 }
 
+/// Opens the Windows 11 Bluetooth quick settings flyout anchored to `origin`,
+/// falling back to the Bluetooth settings page on Windows 10 or older builds.
+pub fn open_bluetooth_from(origin: Origin) {
+    if crate::system::is_windows_11() {
+        panels::arm(origin);
+        if open_from("ms-controlcenter:bluetooth", origin).is_ok() {
+            return;
+        }
+        panels::cancel();
+    }
+    let _ = open_from("ms-settings:bluetooth", origin);
+}
+
 /// Opens the notification center and calendar: Win+N on Windows 11. Windows
 /// 10 keeps notifications in the Action Center, which is Win+A there.
 pub fn open_notifications() {

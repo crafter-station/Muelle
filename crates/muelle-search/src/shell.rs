@@ -156,9 +156,40 @@ pub fn file_behind(target: &str) -> Option<String> {
     // SAFETY: A shell item and one of its strings, which is freed here.
     let path = unsafe {
         let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(target), None).ok()?;
-        take_string(item.GetString(&PKEY_Link_TargetParsingPath).ok()?)
+        item.GetString(&PKEY_Link_TargetParsingPath)
+            .ok()
+            .map(|raw| take_string(raw))
     };
-    std::path::Path::new(&path).is_file().then_some(path)
+    if let Some(path) = path
+        && std::path::Path::new(&path).is_file()
+    {
+        return Some(path);
+    }
+    // Some desktop entries, such as Command Prompt and Windows PowerShell,
+    // carry no link target; their AppsFolder id is a known folder's GUID
+    // followed by the program's path under it (issue #481).
+    let (folder, relative) = known_folder_relative(target)?;
+    let path = known_folder(&folder)?.join(relative);
+    path.is_file().then(|| path.to_string_lossy().into_owned())
+}
+
+/// Splits an AppsFolder id of the form `{known-folder-guid}\relative\path`
+/// into the folder and the path under it. `None` for any other id, such as a
+/// Store app's, and for a relative part that would leave the folder.
+fn known_folder_relative(target: &str) -> Option<(GUID, PathBuf)> {
+    let id = target.strip_prefix(r"shell:AppsFolder\")?;
+    let (guid, relative) = id.split_once('\\')?;
+    let guid = guid.strip_prefix('{')?.strip_suffix('}')?;
+    let hex: String = guid.chars().filter(|c| *c != '-').collect();
+    if guid.len() != 36 || hex.len() != 32 {
+        return None;
+    }
+    let folder = GUID::from_u128(u128::from_str_radix(&hex, 16).ok()?);
+    let relative = PathBuf::from(relative);
+    let inside = relative
+        .components()
+        .all(|part| matches!(part, std::path::Component::Normal(_)));
+    (inside && relative.file_name().is_some()).then_some((folder, relative))
 }
 
 /// Starts a program as administrator; Windows asks the user first.
@@ -267,7 +298,44 @@ pub fn clipboard_text(owner: HWND) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::matches_app_target;
+    use super::{known_folder_relative, matches_app_target};
+    use std::path::PathBuf;
+    use windows::core::GUID;
+
+    #[test]
+    fn known_folder_relative_reads_system_programs() {
+        // Command Prompt and Windows PowerShell as Windows lists them.
+        let system = GUID::from_u128(0x1ac14e77_02e7_4e5d_b744_2eb1ae5198b7);
+        assert_eq!(
+            known_folder_relative(
+                r"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\cmd.exe"
+            ),
+            Some((system, PathBuf::from("cmd.exe"))),
+        );
+        assert_eq!(
+            known_folder_relative(
+                r"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
+            ),
+            Some((
+                system,
+                PathBuf::from(r"WindowsPowerShell\v1.0\powershell.exe")
+            )),
+        );
+    }
+
+    #[test]
+    fn known_folder_relative_leaves_other_apps_alone() {
+        for target in [
+            r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            r"shell:AppsFolder\Chrome",
+            r"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}",
+            r"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\..\cmd.exe",
+            r"shell:AppsFolder\{not-a-guid-at-all-0000-000000000000}\cmd.exe",
+            r"C:\Windows\System32\cmd.exe",
+        ] {
+            assert_eq!(known_folder_relative(target), None, "{target}");
+        }
+    }
 
     #[test]
     fn matches_packaged_apps_and_pwas_by_aumid_case_insensitively() {

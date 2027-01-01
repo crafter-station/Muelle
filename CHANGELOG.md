@@ -15,6 +15,55 @@ copia la sección de la versión que se publica a la release de GitHub.
   unchanged. Live previews spread out from their original positions and
   return when dismissed. The overview supports keyboard selection and respects Windows'
   animation preference (#499).
+
+### Español
+
+- Un atajo opcional abre una vista de las ventanas de la aplicación activa. Se
+  puede asignar a un gesto del panel táctil en Windows, sin que Muelle cambie
+  esa configuración. Las vistas previas se separan desde su posición original
+  y vuelven al cerrar la vista. Admite el teclado y respeta la preferencia de
+  animaciones de Windows (#499).
+
+## [0.1.62]
+
+### English
+
+- With tens of thousands of files in the Recycle Bin, the Dock no longer spends seconds of
+  processor time at startup and after each change to the bin: it stops at the first item
+  instead of having Windows add them all up.
+- The video wallpaper gallery shows four rows, its button says where it leads, and
+  previews load only when the pointer rests on a video.
+- Going back to a video wallpaper you already used no longer downloads it again: Muelle
+  keeps the last ones, up to 500 MB, and removes the oldest by itself.
+- Settings is tidier: every row starts and ends at the same place, an option that depends on
+  another sits under it, explanations that only repeated their title are gone, and the
+  scroll bar is thin.
+
+### Español
+- Con decenas de miles de archivos en la Papelera, el Dock ya no gasta segundos de
+  procesador al iniciarse ni tras cada cambio en ella: se detiene en el primer elemento en
+  vez de pedir a Windows que los sume todos.
+- La galería de fondos en video muestra cuatro filas, su botón dice adónde lleva y las
+  muestras solo se cargan al detener el puntero sobre un video.
+- Volver a un fondo en video que ya usaste no lo descarga otra vez: Muelle conserva los
+  últimos, hasta 500 MB, y borra los más antiguos por su cuenta.
+- Ajustes queda más ordenado: todas las filas empiezan y terminan en el mismo sitio, las
+  opciones que dependen de otra van debajo de ella, desaparecen las explicaciones que solo
+  repetían el título y la barra de desplazamiento es fina.
+
+## [0.1.61]
+
+### English
+
+- **Video wallpapers**: *Settings → Appearance* now has a searchable gallery of live
+  wallpapers from motionbgs.com, with categories, above the images. Pointing at one plays
+  a preview; only the one you choose is downloaded and set as the background. It plays
+  behind the desktop icons, without sound, and stops by itself while windows cover the
+  desktop, with the PC locked or the display off, and on energy saver. Choosing any other
+  background, in Muelle or in Windows, ends it.
+- The card of new features in Settings changes by itself when there are several, also with
+  Windows' animations off, and waits while the pointer is on it.
+- The option to tint the menu bar with the colour of the window under it is gone.
 - On Windows 10, the menu bar's arrow opens the hidden tray icons at once and under the
   arrow again. Since 0.1.56 they could take seconds, open in the top-left corner, or not
   open at all (#463).
@@ -41,14 +90,30 @@ copia la sección de la versión que se publica a la release de GitHub.
   from them still takes it out of the group (#490).
 - With Start or another window opened in front of a full-screen game, the menu bar shows
   again on that display, as the Dock already did (#482).
+- With the Windows taskbar at the top of the screen, which Windows 11 26H2 allows, Start
+  no longer opens too high, with its top behind the taskbar (#475).
+- **Indonesian**: the Dock, the menu bar, search, Settings, the weather and the postcards
+  are now in Indonesian too, with the day and the date written in it whatever Windows'
+  regional format is (#497).
+- The song list in the Dock's media popup no longer freezes after a click in its search
+  bar, typing, or scrolling past the first songs (#498).
+- Spotlight results now have the same right-click menu as Launchpad — pin, **Run as
+  administrator**, open file location and more — and the Menu key opens it for the
+  selected result. **Run as administrator** also appears for Command Prompt, Windows
+  PowerShell and other system programs whose Start menu entry carries no shortcut
+  target (#481).
 
 ### Español
 
-- Un atajo opcional abre una vista de las ventanas de la aplicación activa. Se
-  puede asignar a un gesto del panel táctil en Windows, sin que Muelle cambie
-  esa configuración. Las vistas previas se separan desde su posición original
-  y vuelven al cerrar la vista. Admite el teclado y respeta la preferencia de
-  animaciones de Windows (#499).
+- **Fondos en video**: *Ajustes → Apariencia* tiene ahora una galería de fondos animados
+  de motionbgs.com con buscador y categorías, encima de las imágenes. Al apuntar a uno se
+  ve una muestra; solo se descarga el que eliges, y queda como fondo. Se reproduce detrás
+  de los iconos del escritorio, sin sonido, y se detiene solo cuando las ventanas tapan el
+  escritorio, con el PC bloqueado o la pantalla apagada, y con el ahorro de energía. Elegir
+  cualquier otro fondo, en Muelle o en Windows, lo termina.
+- La tarjeta de novedades de Ajustes cambia sola cuando hay varias, también con las
+  animaciones de Windows desactivadas, y espera mientras el puntero está encima.
+- Desaparece la opción de teñir la barra superior con el color de la ventana de debajo.
 - En Windows 10, la flecha de la barra superior vuelve a abrir los iconos ocultos de la
   bandeja al instante y debajo de ella. Desde la 0.1.56 podían tardar segundos, abrirse en
   la esquina superior izquierda o no abrirse (#463).
@@ -77,6 +142,18 @@ copia la sección de la versión que se publica a la release de GitHub.
   de ellas, sale del grupo como hasta ahora (#490).
 - Con Inicio u otra ventana abierta delante de un juego a pantalla completa, la barra
   superior vuelve a mostrarse en esa pantalla, como ya hacía el Dock (#482).
+- Con la barra de tareas de Windows arriba, como permite Windows 11 26H2, Inicio ya no se
+  abre demasiado alto, con la parte superior detrás de la barra (#475).
+- **Indonesio**: el Dock, la barra superior, la búsqueda, Ajustes, el clima y las postales
+  están también en indonesio, con el día y la fecha escritos en ese idioma sea cual sea el
+  formato regional de Windows (#497).
+- La lista de canciones del popup multimedia del Dock ya no se congela tras un clic en su
+  buscador, al escribir o al pasar de las primeras canciones (#498).
+- Los resultados de Spotlight ahora tienen el mismo menú contextual que el Launchpad
+  —anclar, **Ejecutar como administrador**, abrir la ubicación del archivo y más— y la
+  tecla Menú lo abre para el resultado seleccionado. **Ejecutar como administrador**
+  también aparece para el Símbolo del sistema, Windows PowerShell y otros programas
+  del sistema cuya entrada del menú Inicio no lleva destino de acceso directo (#481).
 
 ## [0.1.60]
 

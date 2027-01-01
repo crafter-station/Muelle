@@ -163,6 +163,7 @@ impl Fixture {
             win_key: None,
             mascot: None,
             companion: super::super::companion::State::default(),
+            video: None,
             weather: super::super::weather::State::default(),
             clock: super::super::clock::State::default(),
             dock_media: super::super::dock_media::State::default(),

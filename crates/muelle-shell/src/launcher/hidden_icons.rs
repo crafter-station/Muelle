@@ -401,7 +401,11 @@ fn overflow_layout(
         0
     };
     let margin = (HIDDEN_ICONS_MARGIN * target_dpi + 48) / 96;
-    let (left, top) = panels::position(screen, layout_size, (center, anchor_top - inset), margin);
+    let (left, top) = if anchor_top > screen.top + (screen.bottom - screen.top) / 2 {
+        panels::place_above(screen, layout_size, 0, (center, anchor_top + inset), margin)
+    } else {
+        panels::position(screen, layout_size, (center, anchor_top - inset), margin)
+    };
     if (rect.left, rect.top) == (left, top) && resize_to.is_none() {
         return None;
     }

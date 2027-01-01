@@ -325,6 +325,7 @@ fn home_of(host: &Host, id: isize, rect: RECT) -> Option<(i32, i32)> {
             size,
             primary.screen,
             crate::taskbar::is_left_aligned,
+            crate::taskbar::is_at_top(primary.screen),
         ));
     }
     Some(if centre_is_in(rect, primary.screen) {
@@ -341,7 +342,7 @@ fn centre_is_in(rect: RECT, area: RECT) -> bool {
 }
 
 /// The top left corner of a host recorded at `home` that is now `size`: the
-/// same foot, and still centred if it was. Search's host is sized only when
+/// same foot, or the same top if it `hangs` from a taskbar there, and still centred if it was. Search's host is sized only when
 /// first shown, and keeping the old corner put it far from the middle. Until
 /// then it spans the display, which says nothing of its alignment: Start's,
 /// `left_aligned`, decides.
@@ -350,6 +351,7 @@ fn resized_home(
     size: (i32, i32),
     primary: RECT,
     left_aligned: impl Fn() -> bool,
+    hangs: bool,
 ) -> (i32, i32) {
     let (width, height) = (home.right - home.left, home.bottom - home.top);
     if (width, height) == size {
@@ -363,7 +365,12 @@ fn resized_home(
     } else {
         home.left
     };
-    (x, home.bottom - size.1)
+    let y = if hangs {
+        home.top
+    } else {
+        home.bottom - size.1
+    };
+    (x, y)
 }
 
 /// Whether Windows itself placed the window, now `rect`, on the primary
@@ -439,7 +446,11 @@ fn move_host(host: &Host, window: HWND, anchor: StartAnchor) -> windows::core::R
         return Ok(());
     };
     let min_top = (!crate::system::is_windows_11()).then_some(to.work_top);
-    let at = start_position(size, home, primary.screen, to.screen, anchor, min_top);
+    let at = if crate::taskbar::is_at_top(primary.screen) {
+        hanging_start_position(size.0, home, primary.screen, to.screen)
+    } else {
+        start_position(size, home, primary.screen, to.screen, anchor, min_top)
+    };
     if current == at {
         return Ok(());
     }
@@ -740,8 +751,15 @@ fn place(window: HWND, origin: Origin) -> windows::core::Result<()> {
         opening.hangs |= empty > 0;
         (wanted, ratio, opening.cut, empty)
     }; // Released before SetWindowPos, which can send window messages.
+    let from_bottom_dock = origin.y > area.top + (area.bottom - area.top) / 2;
     let mut at = if core_window {
-        core_window_position(monitor.screen, area, wanted, (origin.x, origin.y), margin)
+        if from_bottom_dock && wanted.1 <= origin.y.saturating_sub(area.top + margin) {
+            place_above(area, wanted, 0, (origin.x, origin.y), margin)
+        } else {
+            core_window_position(monitor.screen, area, wanted, (origin.x, origin.y), margin)
+        }
+    } else if from_bottom_dock {
+        place_above(area, wanted, empty, (origin.x, origin.y), margin)
     } else {
         hang(area, wanted, empty, (origin.x, origin.y), margin)
     };
@@ -754,7 +772,11 @@ fn place(window: HWND, origin: Origin) -> windows::core::Result<()> {
         })
         .is_some_and(|other| (other.scale - monitor.scale).abs() >= 0.01)
     {
-        at = position(area, wanted, (origin.x, origin.y), margin);
+        at = if from_bottom_dock {
+            place_above(area, wanted, 0, (origin.x, origin.y), margin)
+        } else {
+            position(area, wanted, (origin.x, origin.y), margin)
+        };
     }
     if (rect.left, rect.top) != at || size != wanted {
         let mut flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
@@ -840,6 +862,17 @@ fn start_position(
     (x, y)
 }
 
+/// Start's host with the Windows taskbar at the top, as Windows 11 26H2
+/// allows: Start then hangs from there, so its host stays as far below the
+/// display's top as Windows leaves it. Lifted over a bottom dock, its card
+/// went behind the taskbar (#475).
+fn hanging_start_position(width: i32, home: (i32, i32), primary: RECT, to: RECT) -> (i32, i32) {
+    (
+        start_left(width, home.0, primary, to),
+        to.top + (home.1 - primary.top),
+    )
+}
+
 /// The left edge of a host `width` wide on `to`, whose left edge Windows put
 /// at `home_left` on the primary: centred if Windows centres it there, as it
 /// does Start's host, which spans the display; otherwise as far from the
@@ -886,6 +919,35 @@ fn core_window_position(
     let max_y = screen.bottom.saturating_sub(size.1).max(screen.top);
     let ideal_y = area.bottom.saturating_sub(margin).saturating_sub(size.1);
     (normal.0, ideal_y.clamp(screen.top, max_y))
+}
+
+/// Places a panel opened from a bottom Dock so its visible bottom rests on
+/// `anchor.1` (clearing the Dock) instead of hanging down over the Dock.
+pub(super) fn place_above(
+    area: RECT,
+    size: (i32, i32),
+    empty: i32,
+    anchor: (i32, i32),
+    margin: i32,
+) -> (i32, i32) {
+    let visible_h = (size.1 - empty).max(1);
+    let left = area.left.saturating_add(margin);
+    let top = area.top.saturating_add(margin);
+    let right = area
+        .right
+        .saturating_sub(margin)
+        .saturating_sub(size.0)
+        .max(left);
+    let bottom = area
+        .bottom
+        .saturating_sub(margin)
+        .saturating_sub(visible_h)
+        .max(top);
+    let visible_top = anchor.1.saturating_sub(visible_h).clamp(top, bottom);
+    (
+        anchor.0.saturating_sub(size.0 / 2).clamp(left, right),
+        visible_top - empty,
+    )
 }
 
 /// Where a panel goes for its content to hang from the anchor, below the
@@ -1329,7 +1391,7 @@ mod tests {
             right: 2209,
             bottom: 2076,
         };
-        let resized = |home, size, left| resized_home(home, size, primary, || left);
+        let resized = |home, size, left| resized_home(home, size, primary, || left, false);
         assert_eq!(resized(narrow, (578, 1558), false), (1631, 518));
         assert_eq!(resized(narrow, (1502, 1558), false), (1169, 518));
         // Aligned to the left, the left edge stays.
@@ -1439,6 +1501,35 @@ mod tests {
     }
 
     #[test]
+    fn start_under_a_taskbar_at_the_top_is_never_lifted() {
+        let primary = RECT {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        let above = RECT {
+            top: -1440,
+            right: 2560,
+            bottom: 0,
+            ..primary
+        };
+        // The host spans the work area under a 32 px taskbar.
+        let home = (0, 32);
+        assert_eq!(hanging_start_position(1920, home, primary, primary), home);
+        assert_eq!(
+            hanging_start_position(1920, home, primary, above),
+            (320, -1408)
+        );
+        // Search, sized once shown, hangs from the same place.
+        let host = RECT { top: 32, ..primary };
+        assert_eq!(
+            resized_home(host, (800, 700), primary, || false, true),
+            (560, 32)
+        );
+    }
+
+    #[test]
     fn quick_settings_hangs_its_content_from_the_menu_bar() {
         // 2880x1800 at 200%: a window 1704 px tall, its content the last 814.
         let area = RECT {
@@ -1499,5 +1590,24 @@ mod tests {
             position(portrait, (2000, 2000), (-900, -165), 6),
             (-1074, -194)
         );
+    }
+
+    #[test]
+    fn quick_settings_opened_from_bottom_dock_clears_the_dock() {
+        // 2560x1440 at 125%: Quick Settings host 1380 px tall, visible bottom 620 px.
+        let area = RECT {
+            left: 0,
+            top: 0,
+            right: 2560,
+            bottom: 1440,
+        };
+        let empty = 760;
+        let anchor_y = 1326;
+        let at = place_above(area, (480, 1380), empty, (2100, anchor_y), 8);
+        let visible_top = at.1 + empty;
+        let visible_bottom = at.1 + 1380;
+        assert_eq!(visible_bottom, anchor_y);
+        assert_eq!(visible_top, anchor_y - (1380 - empty));
+        assert_eq!(at.0, 1860);
     }
 }

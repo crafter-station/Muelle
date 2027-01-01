@@ -15,6 +15,7 @@ export function ShelfAutoRows({ t, config, update, open }: ShelfAutoRowsProps) {
   return (
     <>
       <SubRow
+        nested
         label={t.shelfAutoScreenshots}
         hint={t.shelfAutoScreenshotsHint}
         open={open}
@@ -26,8 +27,8 @@ export function ShelfAutoRows({ t, config, update, open }: ShelfAutoRowsProps) {
         />
       </SubRow>
       <SubRow
+        nested
         label={t.shelfAutoDownloads}
-        hint={t.shelfAutoDownloadsHint}
         open={open}
       >
         <Toggle

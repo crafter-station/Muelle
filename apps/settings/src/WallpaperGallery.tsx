@@ -43,9 +43,12 @@ interface WallpaperTexts {
 
 export function WallpaperGallery({
   texts,
+  wallpaper,
   onApplied,
 }: {
   texts: WallpaperTexts;
+  /** The desktop's picture: a video background chosen above changes it. */
+  wallpaper?: string | null;
   onApplied: (preview: string) => void;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -100,7 +103,7 @@ export function WallpaperGallery({
       mounted.current = false;
       window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [wallpaper]);
 
   const choose = async (id: number, preview: string) => {
     if (busy.current) return;

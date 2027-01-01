@@ -415,6 +415,7 @@ pub fn run() -> Result<()> {
             win_key: None,
             mascot: None,
             companion: super::companion::State::default(),
+            video: None,
             weather: super::weather::State::default(),
             clock: super::clock::State::default(),
             dock_media: super::dock_media::State::default(),
@@ -558,6 +559,7 @@ pub fn run() -> Result<()> {
         app.schedule_backdrop_recovery();
         app.schedule_update();
         crate::search_worker::launch(app.config.search.enabled);
+        app.schedule_video();
         app.sync_break_timer();
         app.sync_taskband();
         app.sync_desktop_corner();

@@ -15,6 +15,7 @@ import fa from "./i18n/fa.json";
 import tr from "./i18n/tr.json";
 import vi from "./i18n/vi.json";
 import it from "./i18n/it.json";
+import id from "./i18n/id.json";
 
 export type Texts = typeof en;
 export type ResolvedLanguage = Exclude<Language, "auto">;
@@ -35,6 +36,7 @@ const TEXTS: Record<ResolvedLanguage, Texts> = {
   tr,
   vi,
   it,
+  id,
 };
 
 /** Autonyms keep the language picker usable after an accidental selection. */
@@ -58,6 +60,7 @@ export const LANGUAGE_OPTIONS: readonly {
   { value: "tr", label: "Türkçe" },
   { value: "vi", label: "Tiếng Việt" },
   { value: "it", label: "Italiano" },
+  { value: "id", label: "Bahasa Indonesia" },
 ];
 
 export function resolveLanguage(

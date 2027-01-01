@@ -59,7 +59,7 @@
 - Dock and menu bar visibility: always visible, automatic, or intelligent
   (hidden only while the active window reaches under them).
 - Appearance: follow Windows, or pick Light, Dark, Frosted glass, Clear or
-  Liquid Glass; plus a wallpaper gallery with optional automatic changes.
+  Liquid Glass; plus a wallpaper gallery with optional automatic changes and live video backgrounds.
   Previews are bundled; originals download once and Windows handles rotation offline.
 - An optional system monitor in the menu bar: CPU, memory and network speed.
 - An optional Dock card with the battery of your mouse, keyboard and headset.

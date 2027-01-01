@@ -517,7 +517,6 @@ export function SearchSection({
             </Row>
             {toggle("compact", t.searchCompact)}
             {toggle("headers", t.searchHeaders)}
-            <p className="card-note row-hint">{t.searchWindowHint}</p>
           </Card>
           <Card title={t.searchGroupResults}>
             {toggle("showApps", t.searchShowApps, undefined, "apps")}

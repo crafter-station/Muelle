@@ -13,6 +13,7 @@ mod es;
 mod fa;
 mod fr;
 mod hi;
+mod id;
 mod it;
 mod ko;
 mod pt;
@@ -50,6 +51,7 @@ pub fn album() -> &'static str {
         Language::Tr => "Kartpostallar",
         Language::Zh | Language::ZhTw => "明信片",
         Language::Vi => "Bưu thiếp",
+        Language::Id => "Kartu pos",
         Language::En | Language::Auto => "Postcards",
     }
 }
@@ -71,6 +73,7 @@ fn of(language: Language) -> &'static Texts {
         Language::Zh => &zh::TEXT,
         Language::ZhTw => &zh_tw::TEXT,
         Language::Vi => &vi::TEXT,
+        Language::Id => &id::TEXT,
         Language::En | Language::Auto => &en::TEXT,
     }
 }
@@ -89,7 +92,7 @@ pub fn character(character: MascotCharacter) -> usize {
 }
 
 #[cfg(test)]
-pub const LANGUAGES: [Language; 16] = [
+pub const LANGUAGES: [Language; 17] = [
     Language::En,
     Language::Ar,
     Language::Bn,
@@ -106,6 +109,7 @@ pub const LANGUAGES: [Language; 16] = [
     Language::Zh,
     Language::ZhTw,
     Language::Vi,
+    Language::Id,
 ];
 
 #[cfg(test)]

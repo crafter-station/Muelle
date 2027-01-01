@@ -64,6 +64,7 @@ mod thumbnails;
 use muelle_shell::tiles;
 mod tray;
 mod usage;
+mod video_wallpaper;
 mod weather;
 
 use std::env;
@@ -147,6 +148,7 @@ fn main() -> Result<()> {
         [accessories::FLAG, visibility] => accessories::worker_main(Some(visibility)),
         [accessories::USB_FLAG] => accessories::usb_worker_main(),
         [shell_work::FLAG] => shell_work::worker_main(),
+        [video_wallpaper::FLAG, video] => video_wallpaper::worker_main(video),
         [muelle_search::FLAG, dock] => {
             Ok(muelle_search::run(dock.parse().context("pid no válido")?)?)
         }

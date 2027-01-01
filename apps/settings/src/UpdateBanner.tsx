@@ -37,24 +37,37 @@ export function UpdateBanner({
       : t.updateDownloading.replace("{percent}", String(percent))
     : failed
       ? t.updateInstallError
-      : t.updateBannerBody;
+      : null;
 
   return (
     <section className="update" role="status" aria-live="polite">
       <span className="update-icon" aria-hidden="true">
-        ↓
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M8 3v10M3.8 8.8 8 13l4.2-4.2" />
+        </svg>
       </span>
       <div className="update-text">
         <p className="update-title">
           {t.updateBannerTitle.replace("{version}", info.version)}
         </p>
-        <p
-          className={
-            failed ? "update-detail update-detail-error" : "update-detail"
-          }
-        >
-          {detail}
-        </p>
+        {detail ? (
+          <p
+            className={
+              failed ? "update-detail update-detail-error" : "update-detail"
+            }
+          >
+            {detail}
+          </p>
+        ) : null}
         {installing ? (
           <div
             className={
