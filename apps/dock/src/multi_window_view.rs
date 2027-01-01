@@ -56,6 +56,7 @@ const CARD_WIDTH: f32 = 216.0;
 const CARD_HEIGHT: f32 = 152.0;
 const HEADER: f32 = 24.0;
 const CAPTION_HEIGHT: f32 = 30.0;
+const OVERVIEW_CAPTION: f32 = 24.0;
 const CAPTION_INSET: f32 = 8.0;
 const PREVIEW_INSET: f32 = 4.0;
 const CLOSE_BUTTON_GAP: f32 = 4.0;
@@ -220,8 +221,15 @@ fn ease_out(progress: f32) -> f32 {
     1.0 - (1.0 - progress.clamp(0.0, 1.0)).powi(3)
 }
 
+// Accelerate briefly before settling. The compact hover picker retains its
+// original ease-out, which would move a full-screen window too far on frame one.
+fn overview_motion(progress: f32) -> f32 {
+    let t = progress.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t) + 2.0 * t * t * (1.0 - t).powi(2)
+}
+
 fn closing_value(start: f32, progress: f32) -> f32 {
-    start * (1.0 - ease_out(progress))
+    start * (1.0 - overview_motion(progress))
 }
 
 fn next_keyboard_card(cards: &[RECT], current: usize, key: usize) -> usize {
@@ -499,7 +507,7 @@ impl MultiWindowView {
             left_at: None,
             pressed: None,
             pressed_background: false,
-            keyboard_selection: persistent.then_some(0),
+            keyboard_selection: None,
             close_hovered: None,
             close_pressed: None,
             mouse_was_down: false,
@@ -574,7 +582,7 @@ impl MultiWindowView {
                 self.thumbnails.sync(&others);
                 self.thumbnails.sync(shown);
             }
-            let cards = ease_out(self.open_progress());
+            let cards = overview_motion(self.open_progress());
             let shade =
                 ease_out(self.shade_started.elapsed().as_secs_f32() / OVERVIEW_SHADE_SECONDS);
             self.closing = Some((Instant::now(), cards, shade));
@@ -753,7 +761,7 @@ impl MultiWindowView {
             };
             if self.persistent {
                 let slot = RECT {
-                    bottom: (rect.bottom - (CAPTION_HEIGHT * self.scale).round() as i32)
+                    bottom: (rect.bottom - (OVERVIEW_CAPTION * self.scale).round() as i32)
                         .max(rect.top + 1),
                     ..*rect
                 };
@@ -822,7 +830,7 @@ impl MultiWindowView {
                 caption.SetOffset(Vector3::new(
                     ((size.X - label.width) / 2.0).round(),
                     (target.bottom - rect.top) as f32
-                        + ((CAPTION_HEIGHT * self.scale - label.height) / 2.0).round(),
+                        + ((OVERVIEW_CAPTION * self.scale - label.height) / 2.0).round(),
                     0.0,
                 ))?;
                 card.Children()?.InsertAtTop(&caption)?;
@@ -969,7 +977,7 @@ impl MultiWindowView {
         self.cards.iter().position(|card| {
             card.flight.as_ref().is_some_and(|flight| {
                 let mut bounds = flight.target;
-                bounds.bottom += (CAPTION_HEIGHT * self.scale).round() as i32;
+                bounds.bottom += (OVERVIEW_CAPTION * self.scale).round() as i32;
                 contains(bounds, point)
             })
         })
@@ -1000,7 +1008,13 @@ impl MultiWindowView {
     fn update_at(&mut self, cursor: POINT) -> Result<()> {
         let progress = self.open_progress();
         let eased = self.closing.map_or_else(
-            || ease_out(progress),
+            || {
+                if self.persistent {
+                    overview_motion(progress)
+                } else {
+                    ease_out(progress)
+                }
+            },
             |(started, start, _)| {
                 closing_value(
                     start,
@@ -1502,7 +1516,7 @@ mod tests {
             (mid.left, mid.top, mid.right, mid.bottom),
             (445, 145, 1195, 595)
         );
-        let progress = ease_out(0.23);
+        let progress = overview_motion(0.23);
         assert_eq!(
             flight_rect(origin, target, closing_value(progress, 0.0)),
             flight_rect(origin, target, progress)
@@ -1522,7 +1536,9 @@ mod tests {
         assert_eq!(ease_out(0.0), 0.0);
         assert_eq!(ease_out(1.0), 1.0);
         assert!(ease_out(0.5) > 0.5);
-        let mid_open = ease_out(0.35);
+        assert!(overview_motion(0.1) < 0.06);
+        assert!(overview_motion(0.9) > 0.97);
+        let mid_open = overview_motion(0.35);
         assert_eq!(closing_value(mid_open, 0.0), mid_open);
         assert!(closing_value(mid_open, 0.5) < mid_open);
         assert_eq!(closing_value(mid_open, 1.0), 0.0);
