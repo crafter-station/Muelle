@@ -902,6 +902,12 @@ impl MenuBar {
             shelf_dropping: self.shelf_dropping,
             volume_mixer_expanded: self.volume_mixer_expanded && !self.app_sessions.is_empty(),
             status_popover: self.status_worker.snapshot(),
+            wifi_password_ssid: self
+                .wifi_password_target
+                .as_ref()
+                .map(|(ssid, _)| ssid.clone()),
+            wifi_password_masked_len: self.wifi_password.text().chars().count(),
+            wifi_password_error: self.wifi_password_error.clone(),
             app_sessions: self
                 .app_sessions
                 .iter()
@@ -1148,8 +1154,16 @@ impl MenuBar {
             self.release_library_scroll(gfx, None)?;
             self.release_library_search(gfx, None)?;
         }
-        if look.panel != Some(Island::ControlCenter) || moved {
+        if !matches!(look.panel, Some(Island::ControlCenter | Island::Sound)) || moved {
             self.release_cc_slider(gfx, None);
+        }
+        if look.panel != Some(Island::Wifi) {
+            self.wifi_password_target = None;
+            self.wifi_password.clear();
+            self.wifi_password_error = None;
+            look.wifi_password_ssid = None;
+            look.wifi_password_masked_len = 0;
+            look.wifi_password_error = None;
         }
         if look.panel != Some(Island::Music)
             || moved

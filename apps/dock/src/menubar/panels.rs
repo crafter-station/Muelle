@@ -356,6 +356,7 @@ impl MenuBar {
         layers: &VisualCollection,
         geometry: IslandGeometry,
         capsule_height: f32,
+        sound_switcher: bool,
     ) -> Result<()> {
         let empty_library = media::LibrarySnapshot::default();
         let empty_search = muelle_search::textfield::TextField::default();
@@ -379,7 +380,135 @@ impl MenuBar {
             player_height: capsule_height,
             chevron_down: false,
         };
-        canvas.draw_volume_capsule(gfx, layers, geometry)
+        if !sound_switcher {
+            return canvas.draw_volume_capsule(gfx, layers, geometry);
+        }
+        // Compact variant when multiple audio endpoints exist: keeps the exact
+        // 44x180 outer capsule and detached mixer alignment intact.
+        let px = |v: f32| geometry.px(v);
+        let c = &gfx.compositor;
+        let ink = geometry.ink();
+        if let Some(volume) = canvas.volume {
+            let symbol = if volume.muted {
+                glyph::MUTE
+            } else {
+                glyph::VOLUME[volume.level.min(3) as usize]
+            };
+            let percent = canvas.volume_target.unwrap_or(volume.percent);
+            let label =
+                gfx.text_brush_sized(&format!("{percent}%"), geometry.scale, 10.5, false, ink)?;
+            let value = add_visual(
+                c,
+                layers,
+                &label.brush.cast()?,
+                (geometry.width - label.width) / 2.0,
+                px(12.0),
+                label.width,
+                label.height,
+            )?;
+            value.SetOpacity(0.8)?;
+            let left = (geometry.width - px(4.0)) / 2.0;
+            let top = px(32.0);
+            let height = px((capsule_height - 102.0).max(48.0));
+            add_rounded_box(
+                c,
+                layers,
+                left,
+                top,
+                px(4.0),
+                height,
+                px(2.0),
+                geometry.control_fill(),
+                None,
+            )?;
+            let (_, fill) = retained_rounded_box(
+                c,
+                layers,
+                left,
+                top,
+                px(4.0),
+                height,
+                px(2.0),
+                if geometry.light {
+                    rgba(40, 48, 58, 220)
+                } else {
+                    rgba(240, 244, 250, 235)
+                },
+                None,
+            )?;
+            let mut controls = VolumeControls {
+                fill,
+                value: Some(value),
+                geometry,
+                length: height,
+                horizontal: false,
+                center_x: None,
+                position_percent: None,
+                label_percent: percent,
+            };
+            controls.move_to(percent)?;
+            *canvas.volume_controls = Some(controls);
+            canvas.island_hits.push(geometry.hit(
+                (geometry.width - px(28.0)) / 2.0,
+                top - px(8.0),
+                px(28.0),
+                height + px(16.0),
+                IslandAction::Volume(VolumeTrack {
+                    start: geometry.top + top + height,
+                    end: geometry.top + top,
+                    across: geometry.left + geometry.width / 2.0,
+                    horizontal: false,
+                }),
+            ));
+            let mute_y = px(capsule_height - 50.0);
+            let mute_icon = gfx.glyph_brush(&[(symbol, 1.0)], geometry.scale * 0.9, ink)?;
+            add_visual(
+                c,
+                layers,
+                &mute_icon.brush.cast()?,
+                (geometry.width - mute_icon.width) / 2.0,
+                mute_y - mute_icon.height / 2.0,
+                mute_icon.width,
+                mute_icon.height,
+            )?;
+            canvas.island_hits.push(geometry.hit(
+                (geometry.width - px(28.0)) / 2.0,
+                mute_y - px(13.0),
+                px(28.0),
+                px(26.0),
+                IslandAction::Mute,
+            ));
+            add_visual(
+                c,
+                layers,
+                &c.CreateColorBrushWithColor(geometry.border())?.cast()?,
+                px(10.0),
+                px(capsule_height - 34.0),
+                geometry.width - px(20.0),
+                1.0,
+            )?
+            .SetOpacity(0.55)?;
+            let dev_y = px(capsule_height - 19.0);
+            let dev_icon = gfx.glyph_brush(&[('\u{E7F5}', 0.85)], geometry.scale * 0.78, ink)?;
+            add_visual(
+                c,
+                layers,
+                &dev_icon.brush.cast()?,
+                (geometry.width - dev_icon.width) / 2.0,
+                dev_y - dev_icon.height / 2.0,
+                dev_icon.width,
+                dev_icon.height,
+            )?
+            .SetOpacity(0.8)?;
+            canvas.island_hits.push(geometry.hit(
+                (geometry.width - px(28.0)) / 2.0,
+                dev_y - px(13.0),
+                px(28.0),
+                px(26.0),
+                IslandAction::Status(super::status_popovers::StatusCmd::OpenSoundMenu),
+            ));
+        }
+        Ok(())
     }
 }
 

@@ -109,6 +109,26 @@ impl MenuBar {
             && self.panel_span.width() > 0.0
     }
 
+    pub(super) fn wifi_password_shown(&self) -> bool {
+        self.panel == Some(Island::Wifi)
+            && self.wifi_password_target.is_some()
+            && self.visible
+            && (!self.auto_hide || self.revealed)
+            && self.panel_span.width() > 0.0
+    }
+
+    pub(super) fn focus_wifi_password(&mut self) {
+        if self.wifi_password_shown()
+            && !self
+                .keyboard
+                .as_ref()
+                .is_some_and(|keyboard| keyboard.owns_focus() || keyboard.waiting())
+        {
+            self.keyboard = None;
+            self.keyboard = MusicKeyboard::acquire(self.hwnd);
+        }
+    }
+
     pub(super) fn focus_music(&mut self) {
         if self.music_shown()
             && !self
@@ -123,7 +143,7 @@ impl MenuBar {
     }
 
     pub(super) fn release_music_if_hidden(&mut self) {
-        if !self.music_shown() {
+        if !self.music_shown() && !self.wifi_password_shown() {
             self.keyboard = None;
         }
     }
@@ -134,12 +154,43 @@ impl MenuBar {
             .as_ref()
             .is_some_and(|keyboard| !keyboard.waiting() && !keyboard.owns_focus())
         {
-            self.dismiss_island(gfx)?;
+            if self.wifi_password_shown() {
+                self.cancel_wifi_password(gfx)?;
+            } else {
+                self.dismiss_island(gfx)?;
+            }
         }
         Ok(())
     }
 
     pub fn music_key(&mut self, gfx: &Gfx, key: u16, repeated: bool) -> Result<()> {
+        if self.wifi_password_shown() {
+            if !self
+                .keyboard
+                .as_ref()
+                .is_some_and(MusicKeyboard::owns_focus)
+            {
+                return Ok(());
+            }
+            if key == 0x1b {
+                return self.cancel_wifi_password(gfx);
+            }
+            if key == 0x0d {
+                return self.submit_wifi_password(gfx);
+            }
+            if key == 0x20 {
+                // Spaces are valid in Wi-Fi passphrases and arrive via WM_CHAR.
+                return Ok(());
+            }
+            match edit_key(&mut self.wifi_password, VIRTUAL_KEY(key), self.hwnd) {
+                Edit::Changed => {
+                    self.wifi_password_error = None;
+                    return self.refresh(gfx);
+                }
+                Edit::Moved => return Ok(()),
+                Edit::Ignored => return Ok(()),
+            }
+        }
         if !self.music_shown()
             || !self
                 .keyboard
@@ -237,6 +288,26 @@ impl MenuBar {
     }
 
     pub fn music_char(&mut self, gfx: &Gfx, unit: u16) -> Result<()> {
+        if self.wifi_password_shown() {
+            if !self
+                .keyboard
+                .as_ref()
+                .is_some_and(MusicKeyboard::owns_focus)
+            {
+                return Ok(());
+            }
+            let Some(text) = self.wifi_password_typing.unit(unit) else {
+                return Ok(());
+            };
+            if self.wifi_password.text().chars().count() < 63
+                || self.wifi_password.selected_text().is_some()
+            {
+                self.wifi_password.insert(&text);
+                self.wifi_password_error = None;
+                self.refresh(gfx)?;
+            }
+            return Ok(());
+        }
         if !self.music_shown()
             || !self.library_open
             || !self

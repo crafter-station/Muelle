@@ -212,7 +212,7 @@ pub(crate) const PLAYER_CARD_HEIGHT: f32 = 124.0;
 pub(crate) const PLAYER_CARD_WIDTH: f32 = 430.0;
 /// What the music library adds under either player while it is open.
 pub(crate) const LIBRARY_HEIGHT: f32 = 248.0;
-pub(crate) const NOTICE_WIDTH: f32 = 380.0;
+pub(crate) const NOTICE_WIDTH: f32 = 450.0;
 pub(crate) const NOTICE_HEIGHT: f32 = 46.0;
 /// Row the card adds to switch between players, when there are several.
 pub(crate) const PLAYER_SOURCE_HEIGHT: f32 = 28.0;
@@ -461,6 +461,10 @@ struct Look {
     volume_mixer_expanded: bool,
     app_sessions: Vec<volume_mixer::AppSessionView>,
     status_popover: status_popovers::StatusPopoverData,
+    /// Inline Wi-Fi password prompt state kept out of `Look` as plaintext.
+    wifi_password_ssid: Option<String>,
+    wifi_password_masked_len: usize,
+    wifi_password_error: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -599,6 +603,8 @@ pub(crate) enum Island {
     Battery,
     /// macOS-style Notification Center + mini calendar popover.
     Notifications,
+    /// macOS-style Sound Output & Input device switcher popover.
+    Sound,
 }
 
 impl Island {
@@ -612,6 +618,7 @@ impl Island {
                 | Self::Bluetooth
                 | Self::Battery
                 | Self::Notifications
+                | Self::Sound
         )
     }
 
@@ -1275,6 +1282,10 @@ pub struct MenuBar {
     cc_sliders: Vec<status_popovers::CcSliderControl>,
     cc_slider_drag: Option<(status_popovers::CcSliderKind, VolumeTrack)>,
     pending_brightness: Option<u8>,
+    wifi_password_target: Option<(String, muelle_shell::wifi::WifiAuth)>,
+    wifi_password: muelle_search::textfield::TextField,
+    wifi_password_typing: muelle_search::input::Typing,
+    wifi_password_error: Option<String>,
 }
 
 /// What a copy of the bar on another display needs of its own.

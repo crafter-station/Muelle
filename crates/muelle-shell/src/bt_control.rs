@@ -3,16 +3,70 @@
 //! never on the UI thread.
 
 use std::collections::HashMap;
-use std::sync::mpsc;
+use std::sync::{OnceLock, mpsc};
 use std::time::Duration;
 
 use windows::Devices::Bluetooth::{BluetoothConnectionStatus, BluetoothDevice, BluetoothLEDevice};
 use windows::Devices::Enumeration::DeviceInformation;
 use windows::Devices::Radios::{Radio, RadioKind, RadioState};
-use windows::core::RuntimeType;
+use windows::Win32::Foundation::{HANDLE, SYSTEMTIME};
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+};
+use windows::core::{GUID, RuntimeType, s, w};
 use windows_future::{AsyncOperationCompletedHandler, IAsyncOperation};
 
 const ASYNC_TIMEOUT: Duration = Duration::from_secs(4);
+const BLUETOOTH_SERVICE_DISABLE: u32 = 0;
+const BLUETOOTH_SERVICE_ENABLE: u32 = 1;
+// Audio Sink (A2DP) and Hands-Free (HFP) Classic Bluetooth service UUIDs.
+const AUDIO_SINK_UUID: GUID = GUID::from_u128(0x0000110b_0000_1000_8000_00805f9b34fb);
+const HANDS_FREE_UUID: GUID = GUID::from_u128(0x0000111e_0000_1000_8000_00805f9b34fb);
+
+#[repr(C)]
+struct BluetoothDeviceInfo {
+    dw_size: u32,
+    _pad: u32,
+    address: u64,
+    ul_class_of_device: u32,
+    f_connected: i32,
+    f_remembered: i32,
+    f_authenticated: i32,
+    st_last_seen: SYSTEMTIME,
+    st_last_used: SYSTEMTIME,
+    sz_name: [u16; 248],
+}
+
+const _: () = assert!(size_of::<BluetoothDeviceInfo>() == 560);
+
+type SetServiceStateFn =
+    unsafe extern "system" fn(HANDLE, *const BluetoothDeviceInfo, *const GUID, u32) -> u32;
+
+fn set_service_state_fn() -> Option<SetServiceStateFn> {
+    static FN: OnceLock<Option<SetServiceStateFn>> = OnceLock::new();
+    *FN.get_or_init(|| {
+        // SAFETY: Loads bthprops.cpl strictly from System32; module stays loaded.
+        let lib = unsafe {
+            LoadLibraryExW(w!("bthprops.cpl"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?
+        };
+        // SAFETY: Exact ABI signature from bluetoothapis.h.
+        unsafe {
+            let proc = GetProcAddress(lib, s!("BluetoothSetServiceState"))?;
+            Some(std::mem::transmute_copy(&proc))
+        }
+    })
+}
+
+fn parse_bt_mac(id: &str) -> Option<u64> {
+    // Classic WinRT Bluetooth device IDs look like
+    // "Bluetooth#BluetoothAA:BB:CC:DD:EE:FF-11:22:33:44:55:66".
+    let tail = id.rsplit('-').next()?;
+    let hex: String = tail.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.len() != 12 {
+        return None;
+    }
+    u64::from_str_radix(&hex, 16).ok()
+}
 
 fn wait_op<T: RuntimeType>(op: IAsyncOperation<T>) -> Option<T> {
     let (tx, rx) = mpsc::channel();
@@ -46,6 +100,7 @@ pub struct BtDevice {
     pub connected: bool,
     pub kind: BtDeviceKind,
     pub battery: Option<u8>,
+    pub can_toggle_audio: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -122,15 +177,18 @@ fn query_paired_classic() -> Vec<(String, BtDevice)> {
             })
             .unwrap_or((false, None));
         let kind = classify_device(&name, major_class);
+        let id_str = id.to_string_lossy();
+        let can_toggle_audio = kind == BtDeviceKind::Audio && parse_bt_mac(&id_str).is_some();
         let key = name.to_lowercase();
         out.push((
             key,
             BtDevice {
-                id: id.to_string_lossy(),
+                id: id_str,
                 name,
                 connected,
                 kind,
                 battery: None,
+                can_toggle_audio,
             },
         ));
     }
@@ -176,6 +234,7 @@ fn query_paired_le() -> Vec<(String, BtDevice)> {
                 connected,
                 kind,
                 battery: None,
+                can_toggle_audio: false,
             },
         ));
     }
@@ -188,6 +247,10 @@ fn merge_devices(entries: Vec<(String, BtDevice)>) -> Vec<BtDevice> {
         match by_key.get_mut(&key) {
             Some(existing) => {
                 existing.connected |= dev.connected;
+                if dev.can_toggle_audio && !existing.can_toggle_audio {
+                    existing.id = dev.id;
+                    existing.can_toggle_audio = true;
+                }
                 if existing.battery.is_none() {
                     existing.battery = dev.battery;
                 }
@@ -281,6 +344,49 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
     }
 }
 
+/// Connects or disconnects Classic Bluetooth audio profiles (A2DP/HFP) for a
+/// paired audio device using `bthprops.cpl` `BluetoothSetServiceState`.
+pub fn set_audio_connected(id: &str, connect: bool) -> Result<(), String> {
+    let mac =
+        parse_bt_mac(id).ok_or_else(|| "Device does not expose a Bluetooth address".to_owned())?;
+    let func =
+        set_service_state_fn().ok_or_else(|| "Bluetooth service API unavailable".to_owned())?;
+    let info = BluetoothDeviceInfo {
+        dw_size: size_of::<BluetoothDeviceInfo>() as u32,
+        _pad: 0,
+        address: mac,
+        ul_class_of_device: 0,
+        f_connected: 0,
+        f_remembered: 0,
+        f_authenticated: 0,
+        st_last_seen: SYSTEMTIME::default(),
+        st_last_used: SYSTEMTIME::default(),
+        sz_name: [0u16; 248],
+    };
+    let flag = if connect {
+        BLUETOOTH_SERVICE_ENABLE
+    } else {
+        BLUETOOTH_SERVICE_DISABLE
+    };
+    let mut any_ok = false;
+    let mut last_err = 0u32;
+    for uuid in [AUDIO_SINK_UUID, HANDS_FREE_UUID] {
+        // SAFETY: `info` has exact `BLUETOOTH_DEVICE_INFO` layout and `dw_size`.
+        let err = unsafe { func(HANDLE::default(), &raw const info, &raw const uuid, flag) };
+        if err == 0 {
+            any_ok = true;
+        } else {
+            last_err = err;
+        }
+    }
+    if any_ok {
+        Ok(())
+    } else {
+        let verb = if connect { "connect" } else { "disconnect" };
+        Err(format!("Could not {verb} device (code {last_err})"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,16 +402,18 @@ mod tests {
                     connected: false,
                     kind: BtDeviceKind::Audio,
                     battery: None,
+                    can_toggle_audio: false,
                 },
             ),
             (
                 "buds".into(),
                 BtDevice {
-                    id: "2".into(),
+                    id: "Bluetooth#Bluetooth00:11:22:33:44:55-aa:bb:cc:dd:ee:ff".into(),
                     name: "OnePlus Nord Buds 2r".into(),
                     connected: true,
                     kind: BtDeviceKind::Other,
                     battery: Some(80),
+                    can_toggle_audio: true,
                 },
             ),
             (
@@ -316,15 +424,27 @@ mod tests {
                     connected: false,
                     kind: BtDeviceKind::Mouse,
                     battery: Some(65),
+                    can_toggle_audio: false,
                 },
             ),
         ]);
         assert_eq!(merged.len(), 2);
         assert_eq!(merged[0].name, "OnePlus Nord Buds 2r");
         assert!(merged[0].connected);
+        assert!(merged[0].can_toggle_audio);
         assert_eq!(merged[0].battery, Some(80));
         assert_eq!(merged[0].kind, BtDeviceKind::Audio);
         assert_eq!(merged[1].name, "Chimera V2");
+    }
+
+    #[test]
+    fn parses_classic_bt_mac_address() {
+        assert_eq!(
+            parse_bt_mac("Bluetooth#Bluetooth10:20:30:40:50:60-aa:bb:cc:dd:ee:ff"),
+            Some(0xaabb_ccdd_eeff)
+        );
+        assert_eq!(parse_bt_mac("BluetoothLE#not-a-mac"), None);
+        assert_eq!(parse_bt_mac("invalid"), None);
     }
 
     #[test]

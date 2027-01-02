@@ -12,18 +12,27 @@ use std::sync::OnceLock;
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::NetworkManagement::WiFi::{
-    DOT11_BSS_TYPE, DOT11_RADIO_STATE, DOT11_SSID, WLAN_AVAILABLE_NETWORK,
+    DOT11_AUTH_ALGORITHM, DOT11_BSS_TYPE, DOT11_RADIO_STATE, DOT11_SSID, WLAN_AVAILABLE_NETWORK,
     WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE,
     WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_ATTRIBUTES, WLAN_CONNECTION_PARAMETERS,
     WLAN_INTERFACE_INFO_LIST, WLAN_INTF_OPCODE, WLAN_OPCODE_VALUE_TYPE, WLAN_PHY_RADIO_STATE,
-    WLAN_PROFILE_INFO_LIST, WLAN_RADIO_STATE, dot11_BSS_type_any, dot11_radio_state_off,
-    dot11_radio_state_on, wlan_connection_mode_profile, wlan_interface_state_connected,
-    wlan_intf_opcode_current_connection, wlan_intf_opcode_radio_state,
+    WLAN_PROFILE_INFO_LIST, WLAN_PROFILE_USER, WLAN_RADIO_STATE, dot11_BSS_type_any,
+    dot11_radio_state_off, dot11_radio_state_on, wlan_connection_mode_profile,
+    wlan_interface_state_connected, wlan_intf_opcode_current_connection,
+    wlan_intf_opcode_radio_state,
 };
 use windows::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
 use windows::core::{GUID, HSTRING, PCSTR, PCWSTR, s, w};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WifiAuth {
+    Open,
+    Wpa2Psk,
+    Wpa3Sae,
+    Unsupported,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WifiNetwork {
@@ -35,6 +44,7 @@ pub struct WifiNetwork {
     /// Display bars 1..=4.
     pub bars: u8,
     pub secured: bool,
+    pub auth: WifiAuth,
     pub connected: bool,
 }
 
@@ -106,6 +116,16 @@ struct WlanFns {
         *const c_void,
     ) -> u32,
     disconnect: unsafe extern "system" fn(HANDLE, *const GUID, *const c_void) -> u32,
+    set_profile: unsafe extern "system" fn(
+        HANDLE,
+        *const GUID,
+        u32,
+        PCWSTR,
+        PCWSTR,
+        i32,
+        *const c_void,
+        *mut u32,
+    ) -> u32,
 }
 
 unsafe fn load_fn<F>(library: windows::Win32::Foundation::HMODULE, name: PCSTR) -> Option<F> {
@@ -137,6 +157,7 @@ fn api() -> Option<&'static WlanFns> {
                 get_profile_list: load_fn(lib, s!("WlanGetProfileList"))?,
                 connect: load_fn(lib, s!("WlanConnect"))?,
                 disconnect: load_fn(lib, s!("WlanDisconnect"))?,
+                set_profile: load_fn(lib, s!("WlanSetProfile"))?,
             })
         }
     })
@@ -405,12 +426,15 @@ pub fn snapshot() -> WifiSnapshot {
                 let connected = net.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED != 0
                     || connected_ssid.as_deref() == Some(ssid.as_str());
                 let quality = net.wlanSignalQuality.min(100);
+                let secured = net.bSecurityEnabled.as_bool();
+                let auth = classify_auth(secured, net.dot11DefaultAuthAlgorithm);
                 Some(WifiNetwork {
                     ssid,
                     profile,
                     signal: quality as u8,
                     bars: signal_bars(quality),
-                    secured: net.bSecurityEnabled.as_bool(),
+                    secured,
+                    auth,
                     connected,
                 })
             })
@@ -510,6 +534,115 @@ pub fn connect(ssid: &str) -> ConnectOutcome {
     }
 }
 
+fn classify_auth(secured: bool, algo: DOT11_AUTH_ALGORITHM) -> WifiAuth {
+    if !secured {
+        return WifiAuth::Open;
+    }
+    // DOT11_AUTH_ALGO_WPA3_SAE = 9, RSNA_PSK = 7, WPA_PSK = 4
+    match algo.0 {
+        9 => WifiAuth::Wpa3Sae,
+        4 | 7 => WifiAuth::Wpa2Psk,
+        1 | 2 => WifiAuth::Open,
+        _ => WifiAuth::Unsupported,
+    }
+}
+
+fn escape_xml(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn build_profile_xml(ssid: &str, password: Option<&str>, auth: WifiAuth) -> String {
+    let esc_ssid = escape_xml(ssid);
+    let security = match (auth, password) {
+        (WifiAuth::Open, _) => String::from(
+            "<authEncryption><authentication>open</authentication><encryption>none</encryption><useOneX>false</useOneX></authEncryption>",
+        ),
+        (WifiAuth::Wpa3Sae, Some(key)) => format!(
+            "<authEncryption><authentication>WPA3SAE</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{}</keyMaterial></sharedKey>",
+            escape_xml(key)
+        ),
+        (_, Some(key)) => format!(
+            "<authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{}</keyMaterial></sharedKey>",
+            escape_xml(key)
+        ),
+        (_, None) => String::from(
+            "<authEncryption><authentication>open</authentication><encryption>none</encryption><useOneX>false</useOneX></authEncryption>",
+        ),
+    };
+    format!(
+        r#"<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>{esc_ssid}</name><SSIDConfig><SSID><name>{esc_ssid}</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>auto</connectionMode><MSM><security>{security}</security></MSM></WLANProfile>"#
+    )
+}
+
+/// Joins an open network or creates a per-user WPA2-PSK/WPA3-SAE profile and
+/// connects immediately, without opening Windows' Quick Settings flyout.
+/// Passphrases are never logged.
+pub fn connect_with_password(ssid: &str, password: &str, auth: WifiAuth) -> ConnectOutcome {
+    let Some(client) = Client::open() else {
+        return ConnectOutcome::Failed(1);
+    };
+    let Some((guid, _)) = client.first_interface() else {
+        return ConnectOutcome::Failed(2);
+    };
+    let attempts: &[WifiAuth] = match auth {
+        WifiAuth::Open => &[WifiAuth::Open],
+        WifiAuth::Wpa3Sae => &[WifiAuth::Wpa3Sae, WifiAuth::Wpa2Psk],
+        WifiAuth::Wpa2Psk => &[WifiAuth::Wpa2Psk, WifiAuth::Wpa3Sae],
+        WifiAuth::Unsupported => return ConnectOutcome::NeedsCredentials,
+    };
+    let mut last_err = 0u32;
+    for &mode in attempts {
+        let xml = build_profile_xml(ssid, (mode != WifiAuth::Open).then_some(password), mode);
+        let xml_wide = HSTRING::from(xml);
+        let mut reason = 0u32;
+        // SAFETY: `xml_wide` and `reason` stay alive for the synchronous call.
+        let set_err = unsafe {
+            (client.fns.set_profile)(
+                client.handle,
+                &guid,
+                WLAN_PROFILE_USER,
+                PCWSTR(xml_wide.as_ptr()),
+                PCWSTR::null(),
+                1, // overwrite existing user profile
+                std::ptr::null(),
+                &raw mut reason,
+            )
+        };
+        if set_err != 0 {
+            last_err = if reason != 0 { reason } else { set_err };
+            continue;
+        }
+        let profile_wide = HSTRING::from(ssid);
+        let params = WLAN_CONNECTION_PARAMETERS {
+            wlanConnectionMode: wlan_connection_mode_profile,
+            strProfile: PCWSTR(profile_wide.as_ptr()),
+            pDot11Ssid: std::ptr::null_mut(),
+            pDesiredBssidList: std::ptr::null_mut(),
+            dot11BssType: DOT11_BSS_TYPE(dot11_BSS_type_any.0),
+            dwFlags: 0,
+        };
+        let err = unsafe {
+            (client.fns.connect)(client.handle, &guid, &raw const params, std::ptr::null())
+        };
+        if err == 0 {
+            return ConnectOutcome::Connected;
+        }
+        last_err = err;
+    }
+    ConnectOutcome::Failed(last_err)
+}
+
 /// Disconnects from the current Wi-Fi network without disabling the radio.
 pub fn disconnect() -> bool {
     let Some(client) = Client::open() else {
@@ -535,6 +668,7 @@ mod tests {
                 signal: 90,
                 bars: 4,
                 secured: false,
+                auth: WifiAuth::Open,
                 connected: false,
             },
             WifiNetwork {
@@ -543,6 +677,7 @@ mod tests {
                 signal: 50,
                 bars: 2,
                 secured: true,
+                auth: WifiAuth::Wpa2Psk,
                 connected: false,
             },
             WifiNetwork {
@@ -551,6 +686,7 @@ mod tests {
                 signal: 78,
                 bars: 4,
                 secured: true,
+                auth: WifiAuth::Wpa2Psk,
                 connected: false,
             },
             WifiNetwork {
@@ -559,6 +695,7 @@ mod tests {
                 signal: 60,
                 bars: 3,
                 secured: true,
+                auth: WifiAuth::Wpa2Psk,
                 connected: true,
             },
         ]);
@@ -569,6 +706,14 @@ mod tests {
         assert_eq!(nets[1].signal, 78);
         assert_eq!(nets[1].profile.as_deref(), Some("Home"));
         assert_eq!(nets[2].ssid, "Cafe");
+    }
+
+    #[test]
+    fn xml_profile_escapes_special_characters() {
+        let xml = build_profile_xml("A&B <Home>", Some("p@ss<\"&'>"), WifiAuth::Wpa2Psk);
+        assert!(xml.contains("A&amp;B &lt;Home&gt;"));
+        assert!(xml.contains("p@ss&lt;&quot;&amp;&apos;&gt;"));
+        assert!(xml.contains("<authentication>WPA2PSK</authentication>"));
     }
 
     #[test]

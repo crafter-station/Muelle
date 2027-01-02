@@ -58,6 +58,10 @@ fn untold(serial: u64, age: Duration, told: u64) -> bool {
 pub(crate) enum NoticeButton {
     /// Brings Claude Code's window to the front.
     Open,
+    /// Closes this notice immediately without opening its window.
+    Dismiss,
+    /// Clears all queued notices.
+    ClearAll,
 }
 
 impl MenuBar {
@@ -171,14 +175,27 @@ impl MenuBar {
     }
 
     pub(super) fn press_notice(&mut self, button: NoticeButton) {
-        let Some(IslandNotice::Claude(notice)) = &self.notice else {
-            return;
-        };
-        match button {
-            NoticeButton::Open => claude::open(notice),
+        match &self.notice {
+            Some(IslandNotice::Claude(notice)) => {
+                match button {
+                    NoticeButton::Open => claude::open(notice),
+                    NoticeButton::Dismiss => claude::dismiss(notice),
+                    NoticeButton::ClearAll => claude::clear_all(),
+                }
+                // This may be a copy: the primary bar closes it on all of them.
+                claude::recheck();
+            }
+            Some(IslandNotice::Shelf(_)) => {
+                if matches!(button, NoticeButton::Dismiss | NoticeButton::ClearAll) {
+                    self.notice = None;
+                    self.notice_closing = false;
+                    if self.panel == Some(Island::Notice) {
+                        self.panel = None;
+                    }
+                }
+            }
+            None => {}
         }
-        // This may be a copy: the primary bar closes it on all of them.
-        claude::recheck();
     }
 
     /// Draws the notice under the island, or on its own without one.
@@ -376,8 +393,11 @@ fn draw_shelf_notice(
     left += side + px(10.0);
 
     let label = gfx.text_brush_sized(text.shelf_show, scale, 11.5, true, Ink::Light)?;
+    let close_side = px(24.0);
+    let close_x = geometry.width - px(10.0) - close_side;
+    let close_y = middle - close_side / 2.0;
     let (width, height) = (label.width + px(24.0), px(26.0));
-    let (x, y) = (geometry.width - px(12.0) - width, middle - height / 2.0);
+    let (x, y) = (close_x - px(6.0) - width, middle - height / 2.0);
     let room = (x - px(10.0) - left).max(px(1.0));
     let title = gfx.text_brush_fitted(
         match arrival.source {
@@ -435,6 +455,35 @@ fn draw_shelf_notice(
     )?;
     // The same as the capsule: the notice gives way to the shelf.
     hits.push(geometry.hit(x, y, width, height, IslandAction::Toggle(Island::Shelf)));
+    add_rounded_box(
+        c,
+        layers,
+        close_x,
+        close_y,
+        close_side,
+        close_side,
+        close_side / 2.0,
+        geometry.control_fill(),
+        Some(geometry.border()),
+    )?;
+    let xg = gfx.glyph_brush(&[('\u{E711}', 0.72)], scale * 0.62, ink)?;
+    add_visual(
+        c,
+        layers,
+        &xg.brush.cast()?,
+        close_x + (close_side - xg.width) / 2.0,
+        close_y + (close_side - xg.height) / 2.0,
+        xg.width,
+        xg.height,
+    )?
+    .SetOpacity(0.8)?;
+    hits.push(geometry.hit(
+        close_x,
+        close_y,
+        close_side,
+        close_side,
+        IslandAction::Notice(NoticeButton::Dismiss),
+    ));
     Ok(())
 }
 
@@ -493,9 +542,50 @@ pub(crate) fn draw_notice_content(
     )?;
     left += title.width + px(10.0);
 
+    let close_side = px(24.0);
+    let close_x = geometry.width - px(10.0) - close_side;
+    let close_y = middle - close_side / 2.0;
+    let mut right_edge = close_x - px(6.0);
+    let pending = claude::pending_count();
+    if pending > 1 {
+        let clr_label = gfx.text_brush_sized("Clear", scale, 10.5, false, ink)?;
+        let clr_w = clr_label.width + px(14.0);
+        let clr_h = px(24.0);
+        let clr_x = right_edge - clr_w;
+        let clr_y = middle - clr_h / 2.0;
+        add_rounded_box(
+            c,
+            layers,
+            clr_x,
+            clr_y,
+            clr_w,
+            clr_h,
+            clr_h / 2.0,
+            geometry.control_fill(),
+            Some(geometry.border()),
+        )?;
+        add_visual(
+            c,
+            layers,
+            &clr_label.brush.cast()?,
+            clr_x + px(7.0),
+            clr_y + (clr_h - clr_label.height) / 2.0,
+            clr_label.width,
+            clr_label.height,
+        )?;
+        hits.push(geometry.hit(
+            clr_x,
+            clr_y,
+            clr_w,
+            clr_h,
+            IslandAction::Notice(NoticeButton::ClearAll),
+        ));
+        right_edge = clr_x - px(6.0);
+    }
+
     let label = gfx.text_brush_sized(text.notice_open, scale, 11.5, true, Ink::Light)?;
-    let (width, height) = (label.width + px(24.0), px(26.0));
-    let (x, y) = (geometry.width - px(12.0) - width, middle - height / 2.0);
+    let (width, height) = (label.width + px(22.0), px(26.0));
+    let (x, y) = (right_edge - width, middle - height / 2.0);
     if !notice.project.is_empty() {
         let project = gfx.text_brush_fitted(
             &notice.project,
@@ -531,7 +621,7 @@ pub(crate) fn draw_notice_content(
         c,
         layers,
         &label.brush.cast()?,
-        x + px(12.0),
+        x + px(11.0),
         y + (height - label.height) / 2.0,
         label.width,
         label.height,
@@ -542,6 +632,35 @@ pub(crate) fn draw_notice_content(
         width,
         height,
         IslandAction::Notice(NoticeButton::Open),
+    ));
+    add_rounded_box(
+        c,
+        layers,
+        close_x,
+        close_y,
+        close_side,
+        close_side,
+        close_side / 2.0,
+        geometry.control_fill(),
+        Some(geometry.border()),
+    )?;
+    let xg = gfx.glyph_brush(&[('\u{E711}', 0.72)], scale * 0.62, ink)?;
+    add_visual(
+        c,
+        layers,
+        &xg.brush.cast()?,
+        close_x + (close_side - xg.width) / 2.0,
+        close_y + (close_side - xg.height) / 2.0,
+        xg.width,
+        xg.height,
+    )?
+    .SetOpacity(0.8)?;
+    hits.push(geometry.hit(
+        close_x,
+        close_y,
+        close_side,
+        close_side,
+        IslandAction::Notice(NoticeButton::Dismiss),
     ));
     Ok(())
 }

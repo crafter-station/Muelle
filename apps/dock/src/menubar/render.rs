@@ -692,7 +692,13 @@ impl MenuBar {
                 panel_h,
                 layout.master.width() / 2.0,
             )?;
-            self.draw_volume_capsule(gfx, &master_content, master_geometry, 180.0)?;
+            self.draw_volume_capsule(
+                gfx,
+                &master_content,
+                master_geometry,
+                180.0,
+                look.status_popover.has_multiple_sound_devices(),
+            )?;
             let mut bounding_span = layout.master;
 
             let prev_panel = self.look.as_ref().and_then(|prev| prev.panel);
@@ -1179,7 +1185,8 @@ impl MenuBar {
                 | Island::Wifi
                 | Island::Bluetooth
                 | Island::Battery
-                | Island::Notifications => {}
+                | Island::Notifications
+                | Island::Sound => {}
                 Island::Usage => {
                     let anchors = match style {
                         _ if groups.is_some() => draw_groups(
@@ -1221,7 +1228,8 @@ impl MenuBar {
                 | Island::Wifi
                 | Island::Bluetooth
                 | Island::Battery
-                | Island::Notifications => (span.left, span.right),
+                | Island::Notifications
+                | Island::Sound => (span.left, span.right),
             };
             self.island_hits.push(IslandHit {
                 bounds: (left, 0.0, right, bar_height),
@@ -1242,7 +1250,8 @@ impl MenuBar {
                 | Island::Wifi
                 | Island::Bluetooth
                 | Island::Battery
-                | Island::Notifications => {
+                | Island::Notifications
+                | Island::Sound => {
                     ISLAND_EXPANDED_WIDTH
                 }
             });
@@ -1346,6 +1355,7 @@ impl MenuBar {
                                 &volume_content,
                                 volume_geometry,
                                 volume_logical_h,
+                                false,
                             )?;
                             panel_layers.InsertAtTop(&volume_group)?;
                             if system::animations_enabled()
@@ -1379,7 +1389,8 @@ impl MenuBar {
                 | Island::Wifi
                 | Island::Bluetooth
                 | Island::Battery
-                | Island::Notifications => {}
+                | Island::Notifications
+                | Island::Sound => {}
                 }
                 layers.InsertAtTop(&panel_group)?;
                 self.animate_merged(gfx, look, &group, &clip, closed)?;
@@ -1469,7 +1480,13 @@ impl MenuBar {
                             volume_height,
                             span.width() / 2.0,
                         )?;
-                        self.draw_volume_capsule(gfx, &volume_content, volume_geometry, 180.0)?;
+                        self.draw_volume_capsule(
+                            gfx,
+                            &volume_content,
+                            volume_geometry,
+                            180.0,
+                            false,
+                        )?;
                         // Keep the small bridge between surfaces interactive,
                         // so moving towards the volume does not dismiss it.
                         self.panel_span.left = self.panel_span.left.min(span.left);
@@ -1486,7 +1503,8 @@ impl MenuBar {
                 | Island::Wifi
                 | Island::Bluetooth
                 | Island::Battery
-                | Island::Notifications => {}
+                | Island::Notifications
+                | Island::Sound => {}
             }
             layers.InsertAtTop(&panel_group)?;
             let prev_panel = self.look.as_ref().and_then(|prev| prev.panel);

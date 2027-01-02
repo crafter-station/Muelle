@@ -115,7 +115,8 @@ pub(super) fn available_panel(
         | Island::Wifi
         | Island::Bluetooth
         | Island::Battery
-        | Island::Notifications => true,
+        | Island::Notifications
+        | Island::Sound => true,
     })
 }
 

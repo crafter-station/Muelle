@@ -194,8 +194,10 @@ fn plan_friendly_name(guid: &GUID) -> Option<String> {
         return None;
     }
     let units: Vec<u16> = buf[..(size as usize).min(buf.len())]
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| u16::from_le_bytes(pair))
         .take_while(|&c| c != 0)
         .collect();
     let name = String::from_utf16_lossy(&units).trim().to_owned();

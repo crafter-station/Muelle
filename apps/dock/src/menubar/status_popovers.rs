@@ -15,6 +15,7 @@ use std::thread::{self, JoinHandle};
 use anyhow::Result;
 use chrono::{Datelike, Local, NaiveDate};
 use muelle_shell::{
+    audio_devices::{self, Device as AudioDevice, Flow as AudioFlow},
     brightness,
     bt_control::{self, BtDeviceKind, BtSnapshot},
     notifications::{self, AccessState, NotificationSnapshot},
@@ -22,7 +23,7 @@ use muelle_shell::{
     power_mode::{self, PowerMode, PowerSummary},
     quiet,
     status::Network,
-    wifi::{self, ConnectOutcome, WifiSnapshot},
+    wifi::{self, ConnectOutcome, WifiAuth, WifiSnapshot},
 };
 use windows::{
     UI::{
@@ -58,6 +59,7 @@ pub(crate) const WIFI_WIDTH: f32 = 304.0;
 pub(crate) const BT_WIDTH: f32 = 304.0;
 pub(crate) const BATTERY_WIDTH: f32 = 296.0;
 pub(crate) const NOTIF_WIDTH: f32 = 336.0;
+pub(crate) const SOUND_WIDTH: f32 = 304.0;
 const MAX_VISIBLE_ROWS: usize = 6;
 const LIST_ROW_H: f32 = 40.0;
 const NOTIF_ROW_H: f32 = 62.0;
@@ -69,14 +71,23 @@ pub(crate) struct StatusPopoverData {
     pub(crate) power: PowerSummary,
     pub(crate) brightness: Option<u8>,
     pub(crate) notifications: NotificationSnapshot,
+    pub(crate) outputs: Vec<AudioDevice>,
+    pub(crate) inputs: Vec<AudioDevice>,
     pub(crate) wifi_loaded: bool,
     pub(crate) bt_loaded: bool,
     pub(crate) power_loaded: bool,
     pub(crate) brightness_loaded: bool,
     pub(crate) notifications_loaded: bool,
+    pub(crate) sound_loaded: bool,
     pub(crate) scanning_wifi: bool,
     pub(crate) status_hint: Option<String>,
     pub(crate) calendar_month_offset: i32,
+}
+
+impl StatusPopoverData {
+    pub(crate) fn has_multiple_sound_devices(&self) -> bool {
+        self.outputs.len() > 1 || self.inputs.len() > 1
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +97,7 @@ pub(crate) enum PopoverKind {
     Bluetooth,
     Battery,
     Notifications,
+    Sound,
 }
 
 impl PopoverKind {
@@ -96,6 +108,7 @@ impl PopoverKind {
             Self::Bluetooth => BT_WIDTH,
             Self::Battery => BATTERY_WIDTH,
             Self::Notifications => NOTIF_WIDTH,
+            Self::Sound => SOUND_WIDTH,
         }
     }
 
@@ -106,6 +119,7 @@ impl PopoverKind {
             Self::Bluetooth => Action::Bluetooth,
             Self::Battery => Action::Power,
             Self::Notifications => Action::Notifications,
+            Self::Sound => Action::Sound,
         }
     }
 
@@ -116,6 +130,7 @@ impl PopoverKind {
             Island::Bluetooth => Some(Self::Bluetooth),
             Island::Battery => Some(Self::Battery),
             Island::Notifications => Some(Self::Notifications),
+            Island::Sound => Some(Self::Sound),
             _ => None,
         }
     }
@@ -129,8 +144,12 @@ pub(crate) enum StatusCmd {
     ScanWifi,
     ConnectWifi(usize),
     DisconnectWifi,
+    FocusWifiPassword,
+    SubmitWifiPassword,
+    CancelWifiPassword,
     ToggleBluetooth,
     RefreshBluetooth,
+    ToggleBtDevice(usize),
     SelectPowerPlan(usize),
     SelectPowerMode(PowerMode),
     ToggleDnd,
@@ -142,16 +161,30 @@ pub(crate) enum StatusCmd {
     ToggleMuteInCc,
     Media(MediaControl),
     OpenSoundMenu,
+    SetOutputDevice(usize),
+    SetInputDevice(usize),
 }
 
 enum WorkerMsg {
     RefreshControlCenter,
-    RefreshWifi { scan: bool },
+    RefreshWifi {
+        scan: bool,
+    },
     SetWifi(bool),
     ConnectWifi(String),
+    ConnectOpenWifi(String),
+    ConnectWifiWithPassword {
+        ssid: String,
+        password: String,
+        auth: WifiAuth,
+    },
     DisconnectWifi,
     RefreshBt,
     SetBt(bool),
+    ToggleBtDevice {
+        id: String,
+        connect: bool,
+    },
     RefreshPower,
     SetPowerPlan(GUID),
     SetPowerMode(PowerMode),
@@ -160,11 +193,13 @@ enum WorkerMsg {
     DismissNotification(u32),
     ClearNotifications,
     RequestNotificationAccess,
+    RefreshSound,
+    SetAudioDevice(String),
 }
 
 struct WorkerState {
     data: StatusPopoverData,
-    needs_available_networks_uri: bool,
+    pending_wifi_password: Option<(String, WifiAuth)>,
 }
 
 pub(crate) struct StatusPopoverWorker {
@@ -180,7 +215,7 @@ impl StatusPopoverWorker {
             hwnd: hwnd.0 as isize,
             shared: Arc::new(Mutex::new(WorkerState {
                 data: StatusPopoverData::default(),
-                needs_available_networks_uri: false,
+                pending_wifi_password: None,
             })),
             tx: None,
             _thread: None,
@@ -213,7 +248,41 @@ impl StatusPopoverWorker {
             PopoverKind::Bluetooth => self.send(WorkerMsg::RefreshBt),
             PopoverKind::Battery => self.send(WorkerMsg::RefreshPower),
             PopoverKind::Notifications => self.send(WorkerMsg::RefreshNotifications),
+            PopoverKind::Sound => self.send(WorkerMsg::RefreshSound),
         }
+    }
+
+    pub(crate) fn refresh_sound(&mut self) {
+        self.send(WorkerMsg::RefreshSound);
+    }
+
+    pub(crate) fn set_audio_device(&mut self, id: String) {
+        self.send(WorkerMsg::SetAudioDevice(id));
+    }
+
+    pub(crate) fn connect_open_wifi(&mut self, ssid: String) {
+        self.send(WorkerMsg::ConnectOpenWifi(ssid));
+    }
+
+    pub(crate) fn connect_wifi_with_password(
+        &mut self,
+        ssid: String,
+        password: String,
+        auth: WifiAuth,
+    ) {
+        self.send(WorkerMsg::ConnectWifiWithPassword {
+            ssid,
+            password,
+            auth,
+        });
+    }
+
+    pub(crate) fn toggle_bt_device(&mut self, id: String, connect: bool) {
+        self.send(WorkerMsg::ToggleBtDevice { id, connect });
+    }
+
+    pub(crate) fn set_status_hint(&mut self, hint: Option<String>) {
+        update_shared(&self.shared, |s| s.data.status_hint = hint);
     }
 
     pub(crate) fn set_wifi(&mut self, on: bool) {
@@ -283,12 +352,11 @@ impl StatusPopoverWorker {
             .map_or_else(|_| StatusPopoverData::default(), |s| s.data.clone())
     }
 
-    pub(crate) fn take_needs_network_prompt(&self) -> bool {
-        self.shared.lock().is_ok_and(|mut s| {
-            let v = s.needs_available_networks_uri;
-            s.needs_available_networks_uri = false;
-            v
-        })
+    pub(crate) fn take_pending_wifi_password(&self) -> Option<(String, WifiAuth)> {
+        self.shared
+            .lock()
+            .ok()
+            .and_then(|mut s| s.pending_wifi_password.take())
     }
 }
 
@@ -384,18 +452,34 @@ fn worker_loop(hwnd: isize, rx: Receiver<WorkerMsg>, shared: Arc<Mutex<WorkerSta
             }
             WorkerMsg::ConnectWifi(ssid) => {
                 let outcome = wifi::connect(&ssid);
-                let mut open_prompt = false;
+                let mut ask_password = None;
                 let hint = match outcome {
                     ConnectOutcome::Connected => None,
                     ConnectOutcome::NeedsCredentials => {
-                        open_prompt = true;
-                        Some(format!("Enter password for \"{ssid}\" in Windows"))
+                        let snap_auth = shared
+                            .lock()
+                            .ok()
+                            .and_then(|s| {
+                                s.data
+                                    .wifi
+                                    .networks
+                                    .iter()
+                                    .find(|n| n.ssid.eq_ignore_ascii_case(&ssid))
+                                    .map(|n| n.auth)
+                            })
+                            .unwrap_or(WifiAuth::Wpa2Psk);
+                        if snap_auth == WifiAuth::Unsupported {
+                            Some("Enterprise Wi-Fi requires Windows Settings".into())
+                        } else {
+                            ask_password = Some((ssid.clone(), snap_auth));
+                            None
+                        }
                     }
                     ConnectOutcome::Failed(code) => {
                         Some(format!("Connection failed (code {code})"))
                     }
                 };
-                if !open_prompt {
+                if ask_password.is_none() {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
                 let snap = wifi::snapshot();
@@ -403,9 +487,58 @@ fn worker_loop(hwnd: isize, rx: Receiver<WorkerMsg>, shared: Arc<Mutex<WorkerSta
                     s.data.wifi = snap;
                     s.data.wifi_loaded = true;
                     s.data.status_hint = hint;
-                    if open_prompt {
-                        s.needs_available_networks_uri = true;
+                    if let Some(target) = ask_password {
+                        s.pending_wifi_password = Some(target);
                     }
+                });
+                post_update(hwnd);
+            }
+            WorkerMsg::ConnectOpenWifi(ssid) => {
+                let outcome = wifi::connect_with_password(&ssid, "", WifiAuth::Open);
+                let hint = match outcome {
+                    ConnectOutcome::Connected => None,
+                    ConnectOutcome::NeedsCredentials => {
+                        Some("Network requires Windows Settings".into())
+                    }
+                    ConnectOutcome::Failed(code) => {
+                        Some(format!("Connection failed (code {code})"))
+                    }
+                };
+                if matches!(outcome, ConnectOutcome::Connected) {
+                    std::thread::sleep(std::time::Duration::from_millis(800));
+                }
+                let snap = wifi::snapshot();
+                update_shared(&shared, |s| {
+                    s.data.wifi = snap;
+                    s.data.wifi_loaded = true;
+                    s.data.status_hint = hint;
+                });
+                post_update(hwnd);
+            }
+            WorkerMsg::ConnectWifiWithPassword {
+                ssid,
+                password,
+                auth,
+            } => {
+                let outcome = wifi::connect_with_password(&ssid, &password, auth);
+                drop(password);
+                let hint = match outcome {
+                    ConnectOutcome::Connected => None,
+                    ConnectOutcome::NeedsCredentials => {
+                        Some("Enterprise Wi-Fi requires Windows Settings".into())
+                    }
+                    ConnectOutcome::Failed(code) => {
+                        Some(format!("Could not connect (check password, code {code})"))
+                    }
+                };
+                if matches!(outcome, ConnectOutcome::Connected) {
+                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                }
+                let snap = wifi::snapshot();
+                update_shared(&shared, |s| {
+                    s.data.wifi = snap;
+                    s.data.wifi_loaded = true;
+                    s.data.status_hint = hint;
                 });
                 post_update(hwnd);
             }
@@ -432,6 +565,17 @@ fn worker_loop(hwnd: isize, rx: Receiver<WorkerMsg>, shared: Arc<Mutex<WorkerSta
             WorkerMsg::SetBt(on) => {
                 let hint = bt_control::set_enabled(on).err();
                 std::thread::sleep(std::time::Duration::from_millis(350));
+                let snap = bt_control::snapshot();
+                update_shared(&shared, |s| {
+                    s.data.bt = snap;
+                    s.data.bt_loaded = true;
+                    s.data.status_hint = hint;
+                });
+                post_update(hwnd);
+            }
+            WorkerMsg::ToggleBtDevice { id, connect } => {
+                let hint = bt_control::set_audio_connected(&id, connect).err();
+                std::thread::sleep(std::time::Duration::from_millis(600));
                 let snap = bt_control::snapshot();
                 update_shared(&shared, |s| {
                     s.data.bt = snap;
@@ -513,6 +657,30 @@ fn worker_loop(hwnd: isize, rx: Receiver<WorkerMsg>, shared: Arc<Mutex<WorkerSta
                 update_shared(&shared, |s| {
                     s.data.notifications = snap;
                     s.data.notifications_loaded = true;
+                });
+                post_update(hwnd);
+            }
+            WorkerMsg::RefreshSound => {
+                let outputs = audio_devices::devices(AudioFlow::Output);
+                let inputs = audio_devices::devices(AudioFlow::Input);
+                update_shared(&shared, |s| {
+                    s.data.outputs = outputs;
+                    s.data.inputs = inputs;
+                    s.data.sound_loaded = true;
+                });
+                post_update(hwnd);
+            }
+            WorkerMsg::SetAudioDevice(id) => {
+                let hint = audio_devices::set_default(&id)
+                    .err()
+                    .map(|e| format!("Could not switch audio device ({e})"));
+                let outputs = audio_devices::devices(AudioFlow::Output);
+                let inputs = audio_devices::devices(AudioFlow::Input);
+                update_shared(&shared, |s| {
+                    s.data.outputs = outputs;
+                    s.data.inputs = inputs;
+                    s.data.sound_loaded = true;
+                    s.data.status_hint = hint;
                 });
                 post_update(hwnd);
             }
@@ -637,6 +805,11 @@ pub(super) fn status_popover_height(kind: PopoverKind, look: &Look) -> f32 {
                     .min(MAX_VISIBLE_ROWS);
                 let header = 46.0;
                 let connected_h = if connected > 0 { 60.0 } else { 0.0 };
+                let pwd_h = if look.wifi_password_ssid.is_some() {
+                    118.0
+                } else {
+                    0.0
+                };
                 let list_h = 26.0 + (others.max(1) as f32) * LIST_ROW_H;
                 let hint_h = if data.status_hint.is_some() {
                     24.0
@@ -644,7 +817,7 @@ pub(super) fn status_popover_height(kind: PopoverKind, look: &Look) -> f32 {
                     0.0
                 };
                 let footer = 42.0;
-                header + connected_h + list_h + hint_h + footer
+                header + pwd_h + connected_h + list_h + hint_h + footer
             }
         }
         PopoverKind::Bluetooth => {
@@ -689,6 +862,26 @@ pub(super) fn status_popover_height(kind: PopoverKind, look: &Look) -> f32 {
                 (rows as f32) * (NOTIF_ROW_H + 6.0) + 8.0
             };
             header + calendar + 10.0 + list_h + 40.0
+        }
+        PopoverKind::Sound => {
+            let header = 46.0;
+            let slider = 68.0;
+            let out_h = if data.outputs.len() > 1 {
+                26.0 + (data.outputs.len().min(MAX_VISIBLE_ROWS) as f32) * 34.0 + 8.0
+            } else {
+                0.0
+            };
+            let in_h = if data.inputs.len() > 1 {
+                26.0 + (data.inputs.len().min(MAX_VISIBLE_ROWS) as f32) * 34.0 + 8.0
+            } else {
+                0.0
+            };
+            let hint_h = if data.status_hint.is_some() {
+                24.0
+            } else {
+                0.0
+            };
+            header + slider + out_h + in_h + hint_h + 42.0
         }
     }
 }
@@ -962,6 +1155,7 @@ impl MenuBar {
             PopoverKind::Notifications => {
                 self.draw_notifications_popover(gfx, layers, g, height, look)
             }
+            PopoverKind::Sound => self.draw_sound_popover(gfx, layers, g, height, look),
         }
     }
 
@@ -1734,6 +1928,207 @@ impl MenuBar {
             return Ok(());
         }
 
+        if let Some(target_ssid) = &look.wifi_password_ssid {
+            let card_h = px(108.0);
+            let card_w = g.width - 2.0 * pad;
+            let blue = accent_blue(g.light);
+            add_rounded_box(
+                c,
+                layers,
+                pad,
+                y,
+                card_w,
+                card_h,
+                px(12.0),
+                card_fill(g.light),
+                Some(blue),
+            )?;
+            let title = gfx.text_brush_fitted(
+                &format!("Join \"{target_ssid}\""),
+                g.scale,
+                12.5,
+                true,
+                g.ink(),
+                card_w - px(24.0),
+            )?;
+            add_visual(
+                c,
+                layers,
+                &title.brush.cast()?,
+                pad + px(12.0),
+                y + px(9.0),
+                title.width,
+                title.height,
+            )?;
+            let sub_text = look
+                .wifi_password_error
+                .as_deref()
+                .unwrap_or("Enter the password for this network");
+            let sub_color = if look.wifi_password_error.is_some() {
+                rgba(255, 69, 58, 255)
+            } else if g.light {
+                rgba(0, 0, 0, 155)
+            } else {
+                rgba(255, 255, 255, 160)
+            };
+            let sub_b = gfx.text_brush_fitted(
+                sub_text,
+                g.scale,
+                10.5,
+                false,
+                g.ink(),
+                card_w - px(24.0),
+            )?;
+            let sub_mask = c.CreateMaskBrush()?;
+            sub_mask.SetMask(&sub_b.brush)?;
+            sub_mask.SetSource(&c.CreateColorBrushWithColor(sub_color)?)?;
+            add_visual(
+                c,
+                layers,
+                &sub_mask.cast()?,
+                pad + px(12.0),
+                y + px(26.0),
+                sub_b.width,
+                sub_b.height,
+            )?;
+
+            let box_x = pad + px(12.0);
+            let box_y = y + px(44.0);
+            let box_w = card_w - px(24.0);
+            let box_h = px(26.0);
+            add_rounded_box(
+                c,
+                layers,
+                box_x,
+                box_y,
+                box_w,
+                box_h,
+                px(7.0),
+                if g.light {
+                    rgba(255, 255, 255, 210)
+                } else {
+                    rgba(0, 0, 0, 95)
+                },
+                Some(blue),
+            )?;
+            let text_max = (box_w - px(16.0)).max(px(20.0));
+            let caret_x = if look.wifi_password_masked_len == 0 {
+                let ph = gfx.text_brush_sized("Password", g.scale, 11.5, false, g.ink())?;
+                add_visual(
+                    c,
+                    layers,
+                    &ph.brush.cast()?,
+                    box_x + px(8.0),
+                    box_y + (box_h - ph.height) / 2.0,
+                    ph.width,
+                    ph.height,
+                )?
+                .SetOpacity(0.42)?;
+                box_x + px(8.0)
+            } else {
+                let masked = "•".repeat(look.wifi_password_masked_len);
+                let mb = gfx.text_brush_fitted(&masked, g.scale, 12.5, false, g.ink(), text_max)?;
+                add_visual(
+                    c,
+                    layers,
+                    &mb.brush.cast()?,
+                    box_x + px(8.0),
+                    box_y + (box_h - mb.height) / 2.0,
+                    mb.width,
+                    mb.height,
+                )?;
+                (box_x + px(9.0) + mb.width).min(box_x + box_w - px(6.0))
+            };
+            add_visual(
+                c,
+                layers,
+                &c.CreateColorBrushWithColor(blue)?.cast()?,
+                caret_x,
+                box_y + px(5.0),
+                px(1.5).max(1.5),
+                box_h - px(10.0),
+            )?;
+            self.island_hits.push(g.hit(
+                box_x,
+                box_y,
+                box_w,
+                box_h,
+                IslandAction::Status(StatusCmd::FocusWifiPassword),
+            ));
+
+            let btn_h = px(22.0);
+            let btn_y = y + px(78.0);
+            let join_w = px(56.0);
+            let join_x = pad + card_w - px(12.0) - join_w;
+            let cancel_w = px(60.0);
+            let cancel_x = join_x - px(6.0) - cancel_w;
+            let ready = look.wifi_password_masked_len >= 8;
+            add_rounded_box(
+                c,
+                layers,
+                cancel_x,
+                btn_y,
+                cancel_w,
+                btn_h,
+                px(11.0),
+                subtle_fill(g.light),
+                None,
+            )?;
+            let cl = gfx.text_brush_sized("Cancel", g.scale, 10.5, false, g.ink())?;
+            add_visual(
+                c,
+                layers,
+                &cl.brush.cast()?,
+                cancel_x + (cancel_w - cl.width) / 2.0,
+                btn_y + (btn_h - cl.height) / 2.0,
+                cl.width,
+                cl.height,
+            )?;
+            self.island_hits.push(g.hit(
+                cancel_x,
+                btn_y,
+                cancel_w,
+                btn_h,
+                IslandAction::Status(StatusCmd::CancelWifiPassword),
+            ));
+            add_rounded_box(
+                c,
+                layers,
+                join_x,
+                btn_y,
+                join_w,
+                btn_h,
+                px(11.0),
+                if ready { blue } else { subtle_fill(g.light) },
+                None,
+            )?;
+            let jl = gfx.text_brush_sized(
+                "Join",
+                g.scale,
+                10.5,
+                true,
+                if ready { Ink::Light } else { g.ink() },
+            )?;
+            add_visual(
+                c,
+                layers,
+                &jl.brush.cast()?,
+                join_x + (join_w - jl.width) / 2.0,
+                btn_y + (btn_h - jl.height) / 2.0,
+                jl.width,
+                jl.height,
+            )?
+            .SetOpacity(if ready { 1.0 } else { 0.65 })?;
+            self.island_hits.push(g.hit(
+                join_x,
+                btn_y,
+                join_w,
+                btn_h,
+                IslandAction::Status(StatusCmd::SubmitWifiPassword),
+            ));
+            y += card_h + px(10.0);
+        }
+
         if let Some(ssid) = &data.wifi.connected_ssid {
             let card_h = px(50.0);
             add_rounded_box(
@@ -2148,15 +2543,16 @@ impl MenuBar {
                 0.5,
             )?;
         } else {
-            for (idx, dev) in data
+            for (row_idx, (orig_idx, dev)) in data
                 .bt
                 .devices
                 .iter()
+                .enumerate()
                 .skip(self.status_scroll)
                 .take(MAX_VISIBLE_ROWS)
                 .enumerate()
             {
-                let ry = y + (idx as f32) * px(LIST_ROW_H);
+                let ry = y + (row_idx as f32) * px(LIST_ROW_H);
                 let sym = match dev.kind {
                     BtDeviceKind::Audio => glyph::HEADSET,
                     BtDeviceKind::Mouse => glyph::MOUSE,
@@ -2179,8 +2575,14 @@ impl MenuBar {
                     g.scale * 0.9,
                     if dev.connected { Ink::Light } else { g.ink() },
                 )?;
-                let bat_reserve = if dev.battery.is_some() { px(42.0) } else { 0.0 };
-                let t_max = (g.width - 2.0 * pad - px(42.0) - bat_reserve).max(px(40.0));
+                let action_reserve = if dev.can_toggle_audio {
+                    px(78.0)
+                } else if dev.battery.is_some() {
+                    px(42.0)
+                } else {
+                    0.0
+                };
+                let t_max = (g.width - 2.0 * pad - px(42.0) - action_reserve).max(px(40.0));
                 let t =
                     gfx.text_brush_fitted(&dev.name, g.scale, 12.0, dev.connected, g.ink(), t_max)?;
                 add_visual(
@@ -2209,7 +2611,56 @@ impl MenuBar {
                     g.ink(),
                     if dev.connected { 0.78 } else { 0.48 },
                 )?;
-                if let Some(pct) = dev.battery {
+                if dev.can_toggle_audio {
+                    let pill_label = if dev.connected {
+                        "Disconnect"
+                    } else {
+                        "Connect"
+                    };
+                    let pill_w = if dev.connected { px(68.0) } else { px(58.0) };
+                    let pill_h = px(22.0);
+                    let pill_x = g.width - pad - pill_w;
+                    let pill_y = ry + (px(LIST_ROW_H) - pill_h) / 2.0;
+                    add_rounded_box(
+                        c,
+                        layers,
+                        pill_x,
+                        pill_y,
+                        pill_w,
+                        pill_h,
+                        px(11.0),
+                        if dev.connected {
+                            subtle_fill(g.light)
+                        } else {
+                            blue
+                        },
+                        None,
+                    )?;
+                    let pl = gfx.text_brush_sized(
+                        pill_label,
+                        g.scale,
+                        10.0,
+                        !dev.connected,
+                        if dev.connected { g.ink() } else { Ink::Light },
+                    )?;
+                    add_visual(
+                        c,
+                        layers,
+                        &pl.brush.cast()?,
+                        pill_x + (pill_w - pl.width) / 2.0,
+                        pill_y + (pill_h - pl.height) / 2.0,
+                        pl.width,
+                        pl.height,
+                    )?;
+                    // Push before the row hit so clicking the pill toggles audio directly.
+                    self.island_hits.push(g.hit(
+                        pill_x,
+                        pill_y,
+                        pill_w,
+                        pill_h,
+                        IslandAction::Status(StatusCmd::ToggleBtDevice(orig_idx)),
+                    ));
+                } else if let Some(pct) = dev.battery {
                     add_panel_text_right(
                         gfx,
                         layers,
@@ -2981,6 +3432,187 @@ impl MenuBar {
         Ok(())
     }
 
+    fn draw_sound_popover(
+        &mut self,
+        gfx: &Gfx,
+        layers: &VisualCollection,
+        g: IslandGeometry,
+        height: f32,
+        look: &Look,
+    ) -> Result<()> {
+        let c = &gfx.compositor;
+        let px = |v: f32| g.px(v);
+        let pad = px(14.0);
+        let inner_w = g.width - 2.0 * pad;
+        let data = &look.status_popover;
+        let blue = accent_blue(g.light);
+
+        let mut title_x = pad;
+        if self.status_back_to_cc {
+            title_x += draw_back_button(gfx, layers, g, pad, px(11.0), &mut self.island_hits)?;
+        }
+        add_panel_text(
+            gfx,
+            layers,
+            "Sound",
+            title_x,
+            px(13.0),
+            g.scale,
+            13.5,
+            true,
+            g.ink(),
+            0.96,
+        )?;
+
+        let mut y = px(46.0);
+        let vol_val = look.status.volume.map(|v| v.percent);
+        let muted = look.status.volume.is_some_and(|v| v.muted);
+        let snd_glyph = if muted {
+            glyph::MUTE
+        } else {
+            glyph::VOLUME[usize::from(look.status.volume.map_or(2, |v| v.level.min(3)))]
+        };
+        self.draw_cc_slider_card(
+            gfx,
+            layers,
+            g,
+            pad,
+            y,
+            inner_w,
+            px(58.0),
+            "Volume",
+            snd_glyph,
+            vol_val,
+            CcSliderKind::Volume,
+            false,
+        )?;
+        y += px(68.0);
+
+        // Only show Output / Input lists when multiple devices are detected,
+        // keeping single-device PCs clutter-free for upstream users too.
+        for (title, devices, icon, is_output) in [
+            ("Output", &data.outputs, '\u{E7F5}', true),
+            ("Input", &data.inputs, glyph::MICROPHONE, false),
+        ] {
+            if devices.len() <= 1 {
+                continue;
+            }
+            add_panel_text(
+                gfx,
+                layers,
+                title,
+                pad,
+                y,
+                g.scale,
+                11.0,
+                true,
+                g.ink(),
+                0.56,
+            )?;
+            y += px(20.0);
+            for (idx, dev) in devices.iter().take(MAX_VISIBLE_ROWS).enumerate() {
+                let rh = px(32.0);
+                if dev.default {
+                    add_rounded_box(
+                        c,
+                        layers,
+                        pad,
+                        y,
+                        inner_w,
+                        rh,
+                        px(9.0),
+                        card_fill(g.light),
+                        Some(card_border(g.light)),
+                    )?;
+                }
+                let ic = gfx.glyph_brush(&[(icon, 0.8)], g.scale * 0.72, g.ink())?;
+                add_visual(
+                    c,
+                    layers,
+                    &ic.brush.cast()?,
+                    pad + px(10.0),
+                    y + (rh - ic.height) / 2.0,
+                    ic.width,
+                    ic.height,
+                )?
+                .SetOpacity(if dev.default { 0.96 } else { 0.62 })?;
+                let t = gfx.text_brush_fitted(
+                    &dev.name,
+                    g.scale,
+                    11.5,
+                    dev.default,
+                    g.ink(),
+                    inner_w - px(62.0),
+                )?;
+                add_visual(
+                    c,
+                    layers,
+                    &t.brush.cast()?,
+                    pad + px(32.0),
+                    y + (rh - t.height) / 2.0,
+                    t.width,
+                    t.height,
+                )?;
+                if dev.default {
+                    let chk = gfx.glyph_brush(&[('\u{E73E}', 0.85)], g.scale * 0.7, Ink::Light)?;
+                    add_rounded_box(
+                        c,
+                        layers,
+                        pad + inner_w - px(26.0),
+                        y + px(7.0),
+                        px(18.0),
+                        px(18.0),
+                        px(9.0),
+                        blue,
+                        None,
+                    )?;
+                    add_visual(
+                        c,
+                        layers,
+                        &chk.brush.cast()?,
+                        pad + inner_w - px(26.0) + (px(18.0) - chk.width) / 2.0,
+                        y + px(7.0) + (px(18.0) - chk.height) / 2.0,
+                        chk.width,
+                        chk.height,
+                    )?;
+                }
+                let cmd = if is_output {
+                    StatusCmd::SetOutputDevice(idx)
+                } else {
+                    StatusCmd::SetInputDevice(idx)
+                };
+                self.island_hits
+                    .push(g.hit(pad, y, inner_w, rh, IslandAction::Status(cmd)));
+                y += px(34.0);
+            }
+            y += px(10.0);
+        }
+
+        if let Some(hint) = &data.status_hint {
+            let hb = gfx.text_brush_fitted(hint, g.scale, 10.5, false, g.ink(), inner_w)?;
+            add_visual(
+                c,
+                layers,
+                &hb.brush.cast()?,
+                pad,
+                height - px(62.0),
+                hb.width,
+                hb.height,
+            )?
+            .SetOpacity(0.75)?;
+        }
+        draw_footer_button(
+            gfx,
+            layers,
+            g,
+            height - px(40.0),
+            "Sound Settings…",
+            "ms-settings:sound",
+            &mut self.island_hits,
+        )?;
+        Ok(())
+    }
+
     /* ------------------------------------------------- Sliders & Scrolling */
 
     pub fn press_cc_slider(&mut self, gfx: &Gfx, x: f32, y: f32) -> Result<bool> {
@@ -3098,13 +3730,46 @@ impl MenuBar {
     }
 
     pub fn status_popover_updated(&mut self, gfx: &Gfx) -> Result<()> {
-        if self.status_worker.take_needs_network_prompt() {
-            let _ = muelle_shell::launcher::open("ms-availablenetworks:");
+        if let Some((ssid, auth)) = self.status_worker.take_pending_wifi_password() {
+            self.wifi_password_target = Some((ssid, auth));
+            self.wifi_password.clear();
+            self.wifi_password_error = None;
+            self.focus_wifi_password();
         }
-        if self.panel.and_then(PopoverKind::from_island).is_some() {
+        if self.panel.and_then(PopoverKind::from_island).is_some()
+            || self.panel == Some(Island::Volume)
+        {
             self.refresh(gfx)?;
         }
         Ok(())
+    }
+
+    pub(super) fn cancel_wifi_password(&mut self, gfx: &Gfx) -> Result<()> {
+        self.wifi_password_target = None;
+        self.wifi_password.clear();
+        self.wifi_password_error = None;
+        self.keyboard = None;
+        self.refresh(gfx)
+    }
+
+    pub(super) fn submit_wifi_password(&mut self, gfx: &Gfx) -> Result<()> {
+        let Some((ssid, auth)) = self.wifi_password_target.clone() else {
+            return Ok(());
+        };
+        let password = self.wifi_password.text();
+        if auth != WifiAuth::Open && password.len() < 8 {
+            self.wifi_password_error = Some("Password must be at least 8 characters".into());
+            return self.refresh(gfx);
+        }
+        self.wifi_password_target = None;
+        self.wifi_password.clear();
+        self.wifi_password_error = None;
+        self.keyboard = None;
+        self.status_worker
+            .set_status_hint(Some(format!("Connecting to \"{ssid}\"…")));
+        self.status_worker
+            .connect_wifi_with_password(ssid, password, auth);
+        self.refresh(gfx)
     }
 
     pub(super) fn open_status_popover(
@@ -3138,16 +3803,62 @@ impl MenuBar {
             }
             StatusCmd::ScanWifi => self.status_worker.scan_wifi(),
             StatusCmd::ConnectWifi(idx) => {
-                if let Some(net) = self.status_worker.snapshot().wifi.networks.get(idx) {
-                    self.status_worker.connect_wifi(net.ssid.clone());
+                if let Some(net) = self.status_worker.snapshot().wifi.networks.get(idx).cloned() {
+                    if net.profile.is_some() {
+                        self.wifi_password_target = None;
+                        self.wifi_password.clear();
+                        self.wifi_password_error = None;
+                        self.keyboard = None;
+                        self.status_worker.connect_wifi(net.ssid);
+                    } else if !net.secured || net.auth == WifiAuth::Open {
+                        self.wifi_password_target = None;
+                        self.wifi_password.clear();
+                        self.wifi_password_error = None;
+                        self.keyboard = None;
+                        self.status_worker
+                            .set_status_hint(Some(format!("Connecting to \"{}\"…", net.ssid)));
+                        self.status_worker.connect_open_wifi(net.ssid);
+                        self.refresh(gfx)?;
+                    } else if net.auth == WifiAuth::Unsupported {
+                        self.status_worker.set_status_hint(Some(
+                            "Enterprise Wi-Fi requires Windows Settings".into(),
+                        ));
+                        self.refresh(gfx)?;
+                    } else {
+                        self.wifi_password_target = Some((net.ssid, net.auth));
+                        self.wifi_password.clear();
+                        self.wifi_password_error = None;
+                        self.status_worker.set_status_hint(None);
+                        self.refresh(gfx)?;
+                        self.focus_wifi_password();
+                    }
                 }
             }
             StatusCmd::DisconnectWifi => self.status_worker.disconnect_wifi(),
+            StatusCmd::FocusWifiPassword => self.focus_wifi_password(),
+            StatusCmd::SubmitWifiPassword => return self.submit_wifi_password(gfx),
+            StatusCmd::CancelWifiPassword => return self.cancel_wifi_password(gfx),
             StatusCmd::ToggleBluetooth => {
                 let on = !self.status_worker.snapshot().bt.enabled;
                 self.status_worker.set_bt(on);
             }
             StatusCmd::RefreshBluetooth => self.status_worker.refresh_bt(),
+            StatusCmd::ToggleBtDevice(idx) => {
+                if let Some(dev) = self.status_worker.snapshot().bt.devices.get(idx).cloned()
+                    && dev.can_toggle_audio
+                {
+                    let verb = if dev.connected {
+                        "Disconnecting"
+                    } else {
+                        "Connecting"
+                    };
+                    self.status_worker
+                        .set_status_hint(Some(format!("{verb} {}…", dev.name)));
+                    self.status_worker
+                        .toggle_bt_device(dev.id, !dev.connected);
+                    self.refresh(gfx)?;
+                }
+            }
             StatusCmd::SelectPowerPlan(idx) => {
                 if let Some(plan) = self.status_worker.snapshot().power.plans.get(idx) {
                     self.status_worker.set_power_plan(plan.guid);
@@ -3187,8 +3898,23 @@ impl MenuBar {
                 }
             }
             StatusCmd::OpenSoundMenu => {
-                self.dismiss_island(gfx)?;
-                let _ = muelle_shell::launcher::open("ms-settings:sound");
+                let from_cc = self.panel == Some(Island::ControlCenter);
+                if from_cc {
+                    self.status_anchor_action = Some(Action::QuickSettings);
+                } else {
+                    self.status_anchor_action = Some(Action::Sound);
+                }
+                return self.open_status_popover(gfx, Island::Sound, from_cc);
+            }
+            StatusCmd::SetOutputDevice(idx) => {
+                if let Some(dev) = self.status_worker.snapshot().outputs.get(idx).cloned() {
+                    self.status_worker.set_audio_device(dev.id);
+                }
+            }
+            StatusCmd::SetInputDevice(idx) => {
+                if let Some(dev) = self.status_worker.snapshot().inputs.get(idx).cloned() {
+                    self.status_worker.set_audio_device(dev.id);
+                }
             }
         }
         Ok(())

@@ -39,9 +39,9 @@ pub const FLAG: &str = "--claude-hook";
 pub const REMOVE_FLAG: &str = "--remove-claude-hooks";
 
 /// How long a request for the user stays.
-const ASK_SHOWN: Duration = Duration::from_secs(10);
-/// How long a finished notice stays.
-const DONE_SHOWN: Duration = Duration::from_secs(4);
+const ASK_SHOWN: Duration = Duration::from_secs(25);
+/// How long a finished notice stays (enough time to click Open or Dismiss).
+const DONE_SHOWN: Duration = Duration::from_secs(12);
 /// How long a notice waits for a full-screen app to leave.
 const HELD: Duration = Duration::from_secs(10 * 60);
 const INPUT_LIMIT: u64 = 4 * 1024 * 1024;
@@ -212,6 +212,28 @@ pub fn open(notice: &Notice) {
 /// Closes a notice.
 pub fn dismiss(notice: &Notice) {
     if let Some(dir) = directory() {
+        remove(&dir, &notice.key);
+    }
+}
+
+/// Number of live (non-expired) queued notices, for showing "Clear All".
+pub fn pending_count() -> usize {
+    let Some(dir) = directory() else {
+        return 0;
+    };
+    let now = now_ms();
+    read_notices(&dir)
+        .into_iter()
+        .filter(|n| n.expires_ms > now)
+        .count()
+}
+
+/// Dismisses every queued Claude Code notice immediately.
+pub fn clear_all() {
+    let Some(dir) = directory() else {
+        return;
+    };
+    for notice in read_notices(&dir) {
         remove(&dir, &notice.key);
     }
 }

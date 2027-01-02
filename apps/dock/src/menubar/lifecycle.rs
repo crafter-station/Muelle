@@ -340,6 +340,10 @@ impl MenuBar {
             cc_sliders: Vec::new(),
             cc_slider_drag: None,
             pending_brightness: None,
+            wifi_password_target: None,
+            wifi_password: muelle_search::textfield::TextField::default(),
+            wifi_password_typing: muelle_search::input::Typing::default(),
+            wifi_password_error: None,
         };
         // A copy draws once the primary bar gives it something to draw.
         if primary {
@@ -632,6 +636,12 @@ impl MenuBar {
             .map(super::volume_mixer::AppSessionView::from)
             .collect();
         look.status_popover = self.status_worker.snapshot();
+        look.wifi_password_ssid = self
+            .wifi_password_target
+            .as_ref()
+            .map(|(ssid, _)| ssid.clone());
+        look.wifi_password_masked_len = self.wifi_password.text().chars().count();
+        look.wifi_password_error = self.wifi_password_error.clone();
     }
 
     /// Draws the primary bar's `look` on this copy's display.
@@ -956,6 +966,7 @@ impl MenuBar {
         self.volume_mixer_expanded = false;
         self.app_sessions.clear();
         self.request_app_sessions_refresh();
+        self.status_worker.refresh_sound();
         self.open_icon_panel(gfx, Island::Volume)
     }
 

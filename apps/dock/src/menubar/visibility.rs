@@ -780,6 +780,9 @@ impl MenuBar {
         self.release_cc_slider(gfx, None);
         self.release_library_scroll(gfx, None)?;
         self.release_library_search(gfx, None)?;
+        self.wifi_password_target = None;
+        self.wifi_password.clear();
+        self.wifi_password_error = None;
         if self.panel.is_none() || self.holds_notice() {
             return Ok(());
         }
