@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Pilih satu, lalu video diputar di belakang ikon Anda.",
   "whatsNewCustomMascotTitle": "Buat maskot Anda",
   "whatsNewCustomMascotBody": "Rancang hewan piksel AI Anda sendiri untuk Dock.",
-  "whatsNewCustomMascotCta": "Coba"
+  "whatsNewCustomMascotCta": "Coba",
+  "presetsTitle": "Preset cepat",
+  "presetsHint": "Menerapkan tampilan dan bilah tanpa mengubah aplikasi atau folder yang disematkan.",
+  "presetClassic": "macOS klasik",
+  "presetClassicHint": "Liquid Glass, notch musik, dan Dock cerdas.",
+  "presetMinimal": "Minimalis",
+  "presetMinimalHint": "Kaca bening, Dock sembunyi otomatis, tanggal desktop.",
+  "presetWorkspace": "Dev & AI",
+  "presetWorkspaceHint": "Kaca buram, kuota AI, rak file, dan monitor sistem."
 }

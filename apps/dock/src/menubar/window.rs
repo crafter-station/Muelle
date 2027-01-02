@@ -48,6 +48,8 @@ pub(super) struct HitZones {
     pub(super) speaker: (i32, i32),
     /// The shelf's capsule beside the island, else empty.
     pub(super) shelf: (i32, i32),
+    /// Active download/task progress capsule beside the island, else empty.
+    pub(super) progress: (i32, i32),
 }
 
 impl HitZones {
@@ -60,7 +62,8 @@ impl HitZones {
             && (within(self.triggers)
                 || within(self.usage)
                 || within(self.speaker)
-                || within(self.shelf)))
+                || within(self.shelf)
+                || within(self.progress)))
             || (in_panel && within(self.panel))
     }
 

@@ -412,6 +412,12 @@ impl Fit {
     }
 }
 
+fn hold_pending() -> bool {
+    STATE
+        .lock()
+        .is_ok_and(|state| state.running && matches!(state.before, Some(Notes::Seen(_))))
+}
+
 fn run_steps() {
     let _com = Mta::enter();
     loop {
@@ -427,6 +433,13 @@ fn run_steps() {
             drop(fit);
             // In short steps: a change meanwhile brings the next one forward.
             thread::sleep(wait.min(FIT_DELAY));
+            continue;
+        }
+        // Let a live work-area change finish restoring custom positions before
+        // `step_aside` moves individual icons around on a manual desktop (#524).
+        if step == Step::LayOut && hold_pending() {
+            drop(fit);
+            thread::sleep(FIT_DELAY);
             continue;
         }
         fit.due = None;
@@ -915,7 +928,7 @@ impl Desktop {
 
     fn settle(&self, notes: &Notes) -> Outcome {
         match notes {
-            Notes::Seen(before) => self.put_back(before),
+            Notes::Seen(before) => self.put_back(before, true),
             Notes::Remembered => {
                 let displays = displays();
                 // With one display there is nowhere else to be.
@@ -927,30 +940,53 @@ impl Desktop {
                     .map(|memory| memory.wanted(&screens(&displays)))
                     .unwrap_or_default();
                 let now = self.icons();
-                self.put_back(&remembered(&now, &named(&now), &wanted))
+                self.put_back(&remembered(&now, &named(&now), &wanted), false)
             }
         }
     }
 
-    fn put_back(&self, before: &[Icon]) -> Outcome {
+    fn put_back(&self, before: &[Icon], preserve_same_display: bool) -> Outcome {
         let Some((spacing, flags)) = self.grid() else {
             return Outcome::Unknown;
         };
         if flags & FWF_AUTOARRANGE.0 as u32 != 0 {
             return Outcome::Arranged;
         }
+        let _turn = LAYOUT.lock();
+        let strips = if preserve_same_display {
+            FIT.lock().map(|fit| fit.strips.clone()).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let displays = displays();
         let now = self.icons();
         let snaps = flags & FWF_SNAPTOGRID.0 as u32 != 0;
-        let moves = plan(before, &now, &displays, spacing, snaps);
+        let moves = plan_with_strips(
+            before,
+            &now,
+            &displays,
+            &strips,
+            spacing,
+            snaps,
+            preserve_same_display,
+        );
         if moves.is_empty() {
             return Outcome::InPlace;
+        }
+        // When restoring a custom layout under an Intelligent bar or Dock
+        // (#524), align Explorer's desktop grid to the clear work area first
+        // so snap-to-grid does not pull the top row back under the bar.
+        if preserve_same_display && !strips.is_empty() && snaps {
+            lay_out(&strips);
         }
         if let Err(error) = self.place(&now, &moves) {
             crate::log::line(&format!(
                 "no se pudieron devolver los iconos del escritorio: {error}"
             ));
             return Outcome::Unknown;
+        }
+        if preserve_same_display && let Ok(mut fit) = FIT.lock() {
+            fit.moved.clear();
         }
         crate::log::line(&format!(
             "iconos del escritorio devueltos a su pantalla: {}",
@@ -1125,12 +1161,29 @@ struct Display {
 /// not snap to the grid and the spot is free; else to the free grid cell
 /// nearest to it. An icon whose display has no free cell left stays where
 /// Explorer put it. `spacing` is the main display's.
+#[cfg(test)]
 fn plan(
     before: &[Icon],
     now: &[Icon],
     displays: &[Display],
     spacing: POINT,
     snaps: bool,
+) -> Vec<(usize, POINT)> {
+    plan_with_strips(before, now, displays, &[], spacing, snaps, false)
+}
+
+/// Like [`plan`], and when `preserve_same_display` is true (a live work-area
+/// transition such as switching Menu bar Always visible / Intelligent, #524),
+/// also restores icons that Explorer moved or scrambled on the same display
+/// whenever their `before` spot still fits cleanly inside the clear work area.
+fn plan_with_strips(
+    before: &[Icon],
+    now: &[Icon],
+    displays: &[Display],
+    strips: &[RECT],
+    spacing: POINT,
+    snaps: bool,
+    preserve_same_display: bool,
 ) -> Vec<(usize, POINT)> {
     let display_of = |at: POINT| {
         let middle = POINT {
@@ -1141,8 +1194,78 @@ fn plan(
             .iter()
             .position(|display| inside(display.screen, middle))
     };
+    let fits_clear = |at: POINT, clear: RECT, cell: POINT| {
+        at.x >= clear.left
+            && at.y >= clear.top
+            && at.x + cell.x <= clear.right
+            && at.y + cell.y <= clear.bottom
+            && !strips.iter().any(|strip| under(at, cell, *strip))
+    };
     let mut taken: Vec<POINT> = now.iter().map(|icon| icon.at).collect();
     let mut moves = Vec::new();
+    let mut same_display = Vec::new();
+
+    if preserve_same_display {
+        for (index, icon) in now.iter().enumerate() {
+            let Some(old) = before.iter().find(|old| old.id == icon.id) else {
+                continue;
+            };
+            if old.at == icon.at {
+                continue;
+            }
+            let (Some(home), Some(here)) = (display_of(old.at), display_of(icon.at)) else {
+                continue;
+            };
+            if home != here {
+                continue;
+            }
+            let clear = without(displays[home], strips);
+            if fits_clear(old.at, clear, spacing) {
+                same_display.push((index, home, old.at, clear));
+            }
+        }
+        // Release the current spots of all icons being restored together so a
+        // swap or shift by Explorer does not block an icon from reclaiming its
+        // own exact spot.
+        let mut fixed: Vec<Option<POINT>> = taken.iter().copied().map(Some).collect();
+        for &(index, _, _, _) in &same_display {
+            fixed[index] = None;
+        }
+        for (index, home, old_at, clear) in same_display {
+            let cell = if snaps {
+                let on_home: Vec<POINT> = before
+                    .iter()
+                    .map(|other| other.at)
+                    .filter(|&at| display_of(at) == Some(home))
+                    .collect();
+                pitch(&on_home, spacing)
+            } else {
+                spacing
+            };
+            let is_free = |spot: &POINT| {
+                fixed.iter().enumerate().all(|(other, at)| {
+                    other == index
+                        || at.is_none_or(|at| {
+                            (at.x - spot.x).abs() >= cell.x / 2
+                                || (at.y - spot.y).abs() >= cell.y / 2
+                        })
+                })
+            };
+            let target = is_free(&old_at).then_some(old_at).or_else(|| {
+                cells(old_at, clear, cell)
+                    .filter(is_free)
+                    .min_by_key(|spot| distance(*spot, old_at))
+            });
+            if let Some(spot) = target {
+                fixed[index] = Some(spot);
+                taken[index] = spot;
+                moves.push((index, spot));
+            } else {
+                fixed[index] = Some(now[index].at);
+            }
+        }
+    }
+
     for (index, icon) in now.iter().enumerate() {
         let Some(old) = before.iter().find(|old| old.id == icon.id) else {
             continue;
@@ -1174,7 +1297,7 @@ fn plan(
         } else {
             spacing
         };
-        let work = displays[home].work;
+        let work = without(displays[home], strips);
         let free = |spot: &POINT| free(&taken, index, *spot, cell);
         let same = (!snaps)
             .then(|| POINT {

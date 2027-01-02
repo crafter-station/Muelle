@@ -483,12 +483,12 @@ fn dock_geometry_preferences_preserve_defaults_and_accept_small_icons()
     )?;
     let config = config.sanitized();
     assert_eq!(config.icon_size, 24);
-    assert_eq!((config.dock_edge_gap, config.dock_window_gap), (32, 32));
+    assert_eq!((config.dock_edge_gap, config.dock_window_gap), (64, 32));
     let touching: Config = serde_json::from_str(r#"{"dockWindowGap":0}"#)?;
     assert_eq!(touching.sanitized().dock_window_gap, 0);
     let saved: Config = serde_json::from_str(&serde_json::to_string(&config)?)?;
     assert_eq!(saved.dock_monitor.as_deref(), Some("device-b"));
-    assert_eq!((saved.icon_size, saved.dock_edge_gap), (24, 32));
+    assert_eq!((saved.icon_size, saved.dock_edge_gap), (24, 64));
     let empty = Config {
         dock_monitor: Some(" \n".into()),
         ..Config::default()

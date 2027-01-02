@@ -32,11 +32,14 @@ mod render;
 pub(crate) mod shelf_panel;
 mod status_menu;
 pub(crate) mod status_tip;
+mod task_progress;
 mod tray_drag;
 mod usage_capsules;
 mod visibility;
 pub(crate) mod volume_mixer;
 mod window;
+
+pub use task_progress::{TaskProgress, select as select_task_progress};
 
 #[cfg(test)]
 mod island_tests;
@@ -457,6 +460,8 @@ struct Look {
     /// The island's shelf, and whether files are being dragged over it.
     shelf: crate::shelf::Snapshot,
     shelf_dropping: bool,
+    /// Active browser download / Explorer copy / installer progress pill.
+    task_progress: Option<TaskProgress>,
     volume_mixer_expanded: bool,
     app_sessions: Vec<volume_mixer::AppSessionView>,
 }
@@ -676,6 +681,8 @@ pub(crate) enum IslandAction {
     ShelfItem(u64),
     ShelfRemove(u64),
     ShelfClear,
+    /// Focuses the window currently reporting taskbar progress.
+    FocusWindow(isize),
 }
 
 /// Identifies a cached cover brush (either real embedded/SMTC artwork or one
@@ -1156,6 +1163,9 @@ pub struct MenuBar {
     usage_span: Span,
     /// The shelf's capsule beside the island; empty while it holds nothing.
     shelf_span: Span,
+    /// Active download/task progress capsule beside the island; empty while idle.
+    progress_span: Span,
+    task_progress: Option<TaskProgress>,
     /// The file of the shelf the button went down on, and where.
     shelf_press: Option<(u64, f32, f32)>,
     /// The user's order of the tray icons, by their Windows id.

@@ -15,6 +15,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 - **See which app turns on your camera or microphone**: a pill on the menu bar names it for a moment,
   then folds into an icon with a green or orange dot. Click the icon to go to the app or to
   Windows' privacy settings (#536).
+- The genie no longer flies behind the other windows when the menu bar or the Dock has lost its place on top (#535).
+
 
 ### Español
 
@@ -23,6 +25,7 @@ copia la sección de la versión que se publica a la release de GitHub.
 - **Mira qué app enciende tu cámara o tu micrófono**: una píldora en la barra superior la nombra un
   momento y se pliega en un icono con un punto verde o naranja. Haz clic en el icono para ir a la
   app o a la configuración de privacidad de Windows (#536).
+- El genio ya no vuela por detrás de las demás ventanas cuando la barra superior o el Dock han perdido su lugar encima de todo (#535).
 
 ## [0.1.63]
 

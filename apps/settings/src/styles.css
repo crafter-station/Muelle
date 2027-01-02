@@ -4324,3 +4324,246 @@ input.tint-swatch::-webkit-color-swatch {
 .date-ink[data-ink="dark"] {
   background: #16171b;
 }
+
+/* Quick setup presets */
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+
+@media (hover: hover) {
+  .preset-card:hover {
+    background: var(--hover);
+  }
+}
+
+.preset-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.preset-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.preset-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 5px;
+  overflow: hidden;
+  background: linear-gradient(140deg, #2b4c7e 0%, #1c2c4c 55%, #121826 100%);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.preset-preview-minimal {
+  background: linear-gradient(145deg, #233044 0%, #161d29 60%, #0f131b 100%);
+  background-size: cover;
+  background-position: center;
+}
+
+.preset-preview-workspace {
+  background: linear-gradient(145deg, #1f3349 0%, #1a2436 55%, #121722 100%);
+  background-size: cover;
+  background-position: center;
+}
+
+.preset-bar {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  background: rgba(15, 18, 24, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+.preset-preview-minimal .preset-bar {
+  background: rgba(15, 18, 24, 0.28);
+}
+
+.preset-bar-left,
+.preset-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.preset-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.preset-line {
+  width: 14px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.preset-line-short {
+  width: 10px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.preset-metrics {
+  width: 12px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.preset-island {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 13px;
+  padding: 0 5px;
+  border-radius: 0 0 6px 6px;
+  background: #080a0f;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.preset-island-art {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: #5e8bff;
+}
+
+.preset-island-wave {
+  width: 10px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.preset-island-ring {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: 1.5px solid #d97757;
+}
+
+.preset-island-ring-alt {
+  border-color: #87bef5;
+}
+
+.preset-shelf {
+  width: 8px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.preset-desktop-clock {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.preset-desktop-clock b {
+  width: 34px;
+  height: 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.preset-desktop-clock i {
+  width: 22px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.preset-dock {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(6px);
+}
+
+.preset-dock i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.preset-dock-hidden {
+  bottom: 2px;
+  padding: 1px 10px;
+  opacity: 0.45;
+}
+
+.preset-dock-hidden i {
+  width: 4px;
+  height: 2px;
+  border-radius: 999px;
+}
+
+.preset-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.preset-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.preset-hint {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-dim);
+}

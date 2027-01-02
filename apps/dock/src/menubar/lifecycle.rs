@@ -252,6 +252,8 @@ impl MenuBar {
             triggers_span: Span::default(),
             usage_span: Span::default(),
             shelf_span: Span::default(),
+            progress_span: Span::default(),
+            task_progress: None,
             shelf_press: None,
             tray_order: Vec::new(),
             tray_drag: None,

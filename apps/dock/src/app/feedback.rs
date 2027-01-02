@@ -796,7 +796,37 @@ impl App {
                 self.attention_enabled && app_has_attention(&self.attention, &self.windows, id)
             })?;
         }
+        self.sync_menu_bar_progress()?;
         Ok(())
+    }
+
+    /// Mirrors active taskbar progress (browser downloads, Explorer copies,
+    /// installers) into the menu bar's Island pill at 0% idle CPU.
+    fn sync_menu_bar_progress(&mut self) -> Result<()> {
+        let Some(bar) = &mut self.menubar else {
+            return Ok(());
+        };
+        let active: Vec<_> = crate::overlays::active_progress()
+            .into_iter()
+            .filter(|(hwnd, _)| self.windows.iter().any(|window| window.hwnd == *hwnd))
+            .collect();
+        let next =
+            crate::menubar::select_task_progress(&active).map(|(hwnd, state, percent, count)| {
+                let icon = self
+                    .windows
+                    .iter()
+                    .find(|window| window.hwnd == hwnd)
+                    .and_then(|window| self.assets.get(&window.app_id))
+                    .and_then(|asset| asset.icon.clone());
+                crate::menubar::TaskProgress {
+                    hwnd,
+                    state,
+                    percent,
+                    count,
+                    icon,
+                }
+            });
+        bar.set_task_progress(&self.gfx, next)
     }
 
     pub(super) fn taskbar_preferences_changed(&mut self) -> Result<()> {

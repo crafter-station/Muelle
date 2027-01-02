@@ -2454,7 +2454,7 @@ test("Dock display, edge and window distance choices save independently and allo
     assert.ok(html.includes("External"));
     assert.ok(html.includes('min="24"'));
     view.change(texts.en.dockMonitor, "monitor-b");
-    view.change(texts.en.dockEdgeGap, 32);
+    view.change(texts.en.dockEdgeGap, 64);
     view.change(texts.en.dockWindowGap, 0);
     view.change(texts.en.size, 24);
     view.fire(32);
@@ -2463,7 +2463,7 @@ test("Dock display, edge and window distance choices save independently and allo
       {
         dockAllDisplays: false,
         dockMonitor: "monitor-b",
-        dockEdgeGap: 32,
+        dockEdgeGap: 64,
         dockWindowGap: 0,
         iconSize: 24,
       },
@@ -4574,5 +4574,92 @@ test("aiUsageBackground is off by default and persists from Island and Dock usag
     assert.deepEqual(dock.calls, [{ aiUsageBackground: true }]);
   } finally {
     unmountDock();
+  }
+});
+
+test("quick presets apply visual and bar preferences without touching pinned apps or desktop date styling", async () => {
+  const customDate = {
+    enabled: false,
+    font: "editorial",
+    fontFile: null,
+    color: "custom",
+    customColor: "#112233",
+    size: 96,
+    spacing: 4,
+    align: "left",
+    opacity: 85,
+    shadow: false,
+    format: "regional",
+    showDate: true,
+    showTime: true,
+    uppercase: true,
+    locked: true,
+  };
+  const view = fixture("appearance", {
+    appearance: "auto",
+    desktopDate: customDate,
+  });
+  const unmount = await view.mount();
+  try {
+    const html = renderToStaticMarkup(view.body());
+    assert.ok(html.includes(texts.en.presetsTitle));
+    assert.ok(html.includes(texts.en.presetClassic));
+    assert.ok(html.includes(texts.en.presetMinimal));
+    assert.ok(html.includes(texts.en.presetWorkspace.replaceAll("&", "&amp;")));
+
+    const presetsNode = [...elements(view.body())].find(
+      (node) => typeof node.type === "function" && node.type.name === "PresetsCard",
+    );
+    assert.ok(presetsNode, "PresetsCard is rendered at the top of Appearance");
+    const buttons = [...elements(presetsNode.type(presetsNode.props))].filter(
+      (node) => node.type === "button" && node.props?.className === "preset-card",
+    );
+    assert.equal(buttons.length, 3);
+    assert.ok(
+      buttons.every((button) => button.props["aria-pressed"] === false),
+      "no preset is falsely active on a custom config",
+    );
+
+    // Click "Minimal": turns on desktop date while preserving custom font/color/size.
+    buttons[1].props.onClick();
+    view.fire(32);
+    await settle();
+    assert.equal(view.calls.length, 1);
+    assert.equal(view.calls[0].appearance, "clear");
+    assert.equal(view.calls[0].autoHide, true);
+    assert.equal(view.calls[0].menuBarSmartHide, true);
+    assert.equal(view.calls[0].menuBarIsland, false);
+    assert.deepEqual(view.calls[0].desktopDate, {
+      ...customDate,
+      enabled: true,
+    });
+    assert.equal("pinned" in view.calls[0], false);
+    assert.equal("language" in view.calls[0], false);
+
+    // After applying Minimal, re-rendering marks Minimal as active.
+    const afterMinimal = [...elements(view.body())].find(
+      (node) => typeof node.type === "function" && node.type.name === "PresetsCard",
+    );
+    const buttonsAfterMinimal = [
+      ...elements(afterMinimal.type(afterMinimal.props)),
+    ].filter(
+      (node) => node.type === "button" && node.props?.className === "preset-card",
+    );
+    assert.equal(buttonsAfterMinimal[1].props["aria-pressed"], true);
+
+    // Click "Dev & AI": turns on Island, AI usage, Shelf, and System Monitor.
+    buttonsAfterMinimal[2].props.onClick();
+    view.fire(32);
+    await settle();
+    const workspaceCall = view.calls.at(-1);
+    assert.equal(workspaceCall.appearance, "frosted");
+    assert.equal(workspaceCall.aiUsage, true);
+    assert.equal(workspaceCall.menuBarShelf, true);
+    assert.equal(workspaceCall.menuBarSystemMonitor, true);
+    assert.equal(workspaceCall.menuBarIslandAiNotices, true);
+    assert.equal(workspaceCall.desktopDate.enabled, false);
+    assert.equal(workspaceCall.desktopDate.font, "editorial");
+  } finally {
+    unmount();
   }
 });

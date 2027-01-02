@@ -27,7 +27,7 @@ use windows_numerics::{Vector2, Vector3};
 use super::{
     Card,
     album::{BORDER, PAPER},
-    decode,
+    decode, finale,
     sheet::{Event, Next, Sheet},
     strings,
 };
@@ -118,7 +118,7 @@ impl Postcard {
                 (from.at.x - sheet.corner.0) as f32,
                 (from.at.y - sheet.corner.1) as f32,
             );
-            art.play_opening(&sheet.root, &paper, mouth)?;
+            art.play_opening(&sheet.root, &paper, mouth, false)?;
             art.fade(&album, SETTLE, true)?;
         } else {
             sheet.root.Children()?.InsertAtTop(&paper)?;
@@ -132,6 +132,64 @@ impl Postcard {
         };
         let opening = if motion { READY } else { 0 };
         sheet.turn_after(Some(TURN_AFTER + opening));
+        sheet.show();
+        Ok(Self {
+            sheet,
+            front,
+            back,
+            card: area(left_of_card(), CARD_TOP, CARD),
+            album: area((CANVAS.0 - ALBUM.0) / 2.0, ALBUM_TOP, ALBUM),
+            ready: Instant::now() + Duration::from_millis(opening),
+            turned: false,
+        })
+    }
+
+    /// The secret golden completion postcard: gilded stationery, pixelated
+    /// snapshot of the user's own desktop, royal crown on the mascot, golden
+    /// shimmer sweep, and GPU pixel-art confetti when `motion` is enabled.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_finale(
+        gfx: &Gfx,
+        date: (i32, u32, u32),
+        scene: &IconImage,
+        character: MascotCharacter,
+        from: Spot,
+        screen: RECT,
+        scale: f32,
+        motion: bool,
+    ) -> Result<Self> {
+        let cell = cell(scale, (screen.bottom - screen.top) as f32 * 0.8);
+        let mut sheet = Sheet::new(gfx, from, (CANVAS.0 * cell, CANVAS.1 * cell), screen)?;
+        let art = Art { gfx, cell };
+        let front = art.front_finale(scene, character, motion)?;
+        let back = art.back_finale(date, character)?;
+        art.show(&back, false)?;
+        let paper = art.layer(CARD, left_of_card(), CARD_TOP)?;
+        paper.Children()?.InsertAtTop(&front)?;
+        paper.Children()?.InsertAtTop(&back)?;
+        let album = art.layer(ALBUM, (CANVAS.0 - ALBUM.0) / 2.0, ALBUM_TOP)?;
+        art.paper(&album, (0.0, 0.0), ALBUM)?;
+        let name = (2.0, 0.0, ALBUM.0 - 4.0, ALBUM.1);
+        art.text(&album, strings::album(), name, 4.8, 0.9)?;
+        if motion {
+            let mouth = Vector2::new(
+                (from.at.x - sheet.corner.0) as f32,
+                (from.at.y - sheet.corner.1) as f32,
+            );
+            art.play_opening(&sheet.root, &paper, mouth, true)?;
+            art.fade(&album, SETTLE, true)?;
+        } else {
+            sheet.root.Children()?.InsertAtTop(&paper)?;
+        }
+        sheet.root.Children()?.InsertAtTop(&album)?;
+        let area = |x: f32, y: f32, size: (f32, f32)| RECT {
+            left: (x * cell) as i32,
+            top: (y * cell) as i32,
+            right: ((x + size.0) * cell) as i32,
+            bottom: ((y + size.1) * cell) as i32,
+        };
+        let opening = if motion { READY } else { 0 };
+        sheet.turn_after(Some(TURN_AFTER + 600 + opening));
         sheet.show();
         Ok(Self {
             sheet,
@@ -248,7 +306,7 @@ impl Art<'_> {
     }
 
     /// `image`, a pixel of it a cell, at a place in cells of `layer`.
-    fn picture(
+    pub(super) fn picture(
         &self,
         layer: &ContainerVisual,
         image: &IconImage,
@@ -410,6 +468,165 @@ impl Art<'_> {
         Ok(layer)
     }
 
+    fn front_finale(
+        &self,
+        scene: &IconImage,
+        character: MascotCharacter,
+        motion: bool,
+    ) -> Result<ContainerVisual> {
+        let layer = self.layer(CARD, 0.0, 0.0)?;
+        let gilded = finale::gild_card_frame(paper!("card-front"));
+        self.picture(&layer, &gilded, 0.0, 0.0)?;
+        let border = (CARD.0 - SCENE.0 as f32) / 2.0;
+        self.picture(&layer, scene, border, border)?;
+        let traveller = mascot::portrait(character);
+        let mascot_x = ((CARD.0 - traveller.width as f32) / 2.0).round();
+        let mascot_y = CARD.1 - 6.0 - traveller.height as f32;
+        self.picture(&layer, &traveller, mascot_x, mascot_y)?;
+        let crown = finale::crown_sprite();
+        let crown_x = ((CARD.0 - crown.width as f32) / 2.0).round();
+        let crown_y = (mascot_y - crown.height as f32 + 1.0).max(border + 1.0);
+        self.picture(&layer, &crown, crown_x, crown_y)?;
+        if motion {
+            self.play_gold_shimmer(&layer)?;
+        }
+        Ok(layer)
+    }
+
+    fn back_finale(
+        &self,
+        date: (i32, u32, u32),
+        character: MascotCharacter,
+    ) -> Result<ContainerVisual> {
+        let layer = self.layer(CARD, 0.0, 0.0)?;
+        let gilded = finale::gild_card_frame(paper!("card-back"));
+        self.picture(&layer, &gilded, 0.0, 0.0)?;
+        let face = mascot::portrait(character);
+        let face_x = (97.0 - face.width as f32 / 2.0).round();
+        let face_y = 41.0 - face.height as f32;
+        self.picture(&layer, &face, face_x, face_y)?;
+        let crown = finale::crown_sprite();
+        let crown_x = (97.0 - crown.width as f32 / 2.0).round();
+        let crown_y = (face_y - crown.height as f32 + 1.0).max(5.0);
+        self.picture(&layer, &crown, crown_x, crown_y)?;
+        let (title, message, note) = strings::finale();
+        self.text(
+            &layer,
+            &short_date(date),
+            (57.0, 15.0, 17.0, 18.0),
+            5.0,
+            0.7,
+        )?;
+        self.text(&layer, title, (4.0, 7.0, 31.0, 34.0), 5.6, 1.0)?;
+        self.text(&layer, message, (7.0, 46.0, 106.0, 25.0), 6.2, 0.95)?;
+        self.text(&layer, note, (7.0, 73.0, 106.0, 15.0), 4.8, 0.65)?;
+        Ok(layer)
+    }
+
+    /// A single GPU-driven golden sheen gliding across the secret card as it settles.
+    fn play_gold_shimmer(&self, card: &ContainerVisual) -> Result<()> {
+        let clip = self
+            .gfx
+            .compositor
+            .CreateInsetClipWithInsets(0.0, 0.0, 0.0, 0.0)?;
+        card.SetClip(&clip)?;
+        let sheen = self.gfx.compositor.CreateSpriteVisual()?;
+        let brush = self.gfx.compositor.CreateColorBrushWithColor(Color {
+            A: 72,
+            R: 255,
+            G: 244,
+            B: 178,
+        })?;
+        sheen.SetBrush(&brush)?;
+        sheen.SetSize(Vector2::new(18.0 * self.cell, (CARD.1 + 40.0) * self.cell))?;
+        sheen.SetRotationAngleInDegrees(16.0)?;
+        sheen.SetOpacity(0.0)?;
+        card.Children()?.InsertAtTop(&sheen)?;
+
+        let start = SETTLE.0 + 180;
+        let duration = 820;
+        let slide = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        slide.InsertKeyFrame(0.0, Vector3::new(-32.0 * self.cell, -18.0 * self.cell, 0.0))?;
+        slide.InsertKeyFrameWithEasingFunction(
+            1.0,
+            Vector3::new((CARD.0 + 28.0) * self.cell, -18.0 * self.cell, 0.0),
+            &self.ease()?,
+        )?;
+        slide.SetDuration(ticks(duration))?;
+        slide.SetDelayTime(ticks(start))?;
+        slide.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        sheen.StartAnimation(h!("Offset"), &slide)?;
+
+        let glow = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        glow.InsertKeyFrame(0.0, 0.0)?;
+        glow.InsertKeyFrame(0.25, 1.0)?;
+        glow.InsertKeyFrame(0.75, 1.0)?;
+        glow.InsertKeyFrame(1.0, 0.0)?;
+        glow.SetDuration(ticks(duration))?;
+        glow.SetDelayTime(ticks(start))?;
+        glow.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        sheen.StartAnimation(h!("Opacity"), &glow)?;
+        Ok(())
+    }
+
+    /// Launches 24 pixel-art confetti flakes from the envelope mouth on the GPU.
+    fn play_confetti(&self, root: &ContainerVisual) -> Result<()> {
+        let launch_y = ENVELOPE_TOP + 12.0;
+        let ease = self.ease()?;
+        for flake in finale::confetti_burst() {
+            let sprite = self.gfx.compositor.CreateSpriteVisual()?;
+            let brush = self.gfx.compositor.CreateColorBrushWithColor(flake.color)?;
+            sprite.SetBrush(&brush)?;
+            let w = flake.size.0 * self.cell;
+            let h = flake.size.1 * self.cell;
+            sprite.SetSize(Vector2::new(w, h))?;
+            sprite.SetCenterPoint(Vector3::new(w / 2.0, h / 2.0, 0.0))?;
+            sprite.SetOpacity(0.0)?;
+            root.Children()?.InsertAtTop(&sprite)?;
+
+            let start = RISE.0 + flake.delay;
+            let origin = Vector3::new(flake.start_x * self.cell, launch_y * self.cell, 0.0);
+            let peak = Vector3::new(
+                (flake.start_x + flake.dx * 0.65) * self.cell,
+                (launch_y - flake.lift).max(2.0) * self.cell,
+                0.0,
+            );
+            let end = Vector3::new(
+                (flake.start_x + flake.dx) * self.cell,
+                (launch_y + flake.drop).min(CANVAS.1 - 4.0) * self.cell,
+                0.0,
+            );
+
+            let move_anim = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+            move_anim.InsertKeyFrame(0.0, origin)?;
+            move_anim.InsertKeyFrameWithEasingFunction(0.36, peak, &ease)?;
+            move_anim.InsertKeyFrame(1.0, end)?;
+            move_anim.SetDuration(ticks(flake.duration))?;
+            move_anim.SetDelayTime(ticks(start))?;
+            move_anim.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            sprite.StartAnimation(h!("Offset"), &move_anim)?;
+
+            let spin_anim = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+            spin_anim.InsertKeyFrame(0.0, 0.0)?;
+            spin_anim.InsertKeyFrame(1.0, flake.spin)?;
+            spin_anim.SetDuration(ticks(flake.duration))?;
+            spin_anim.SetDelayTime(ticks(start))?;
+            spin_anim.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            sprite.StartAnimation(h!("RotationAngleInDegrees"), &spin_anim)?;
+
+            let fade_anim = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+            fade_anim.InsertKeyFrame(0.0, 0.0)?;
+            fade_anim.InsertKeyFrame(0.08, 1.0)?;
+            fade_anim.InsertKeyFrame(0.72, 1.0)?;
+            fade_anim.InsertKeyFrame(1.0, 0.0)?;
+            fade_anim.SetDuration(ticks(flake.duration))?;
+            fade_anim.SetDelayTime(ticks(start))?;
+            fade_anim.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            sprite.StartAnimation(h!("Opacity"), &fade_anim)?;
+        }
+        Ok(())
+    }
+
     fn show(&self, side: &ContainerVisual, shown: bool) -> Result<()> {
         side.SetScale(Vector3::new(if shown { 1.0 } else { 0.0 }, 1.0, 1.0))?;
         Ok(())
@@ -422,19 +639,42 @@ impl Art<'_> {
         root: &ContainerVisual,
         card: &ContainerVisual,
         mouth: Vector2,
+        golden: bool,
     ) -> Result<()> {
         let x = (CANVAS.0 - ENVELOPE.0) / 2.0;
         let behind = self.layer(ENVELOPE, x, ENVELOPE_TOP)?;
         let ahead = self.layer(ENVELOPE, x, ENVELOPE_TOP)?;
-        self.picture(&behind, paper!("envelope-back"), 0.0, 0.0)?;
-        let lining = self.picture(&behind, paper!("flap-open"), 0.0, -FLAP)?;
-        self.picture(&ahead, paper!("envelope-front"), 0.0, 0.0)?;
-        let flap = self.picture(&ahead, paper!("flap-closed"), 0.0, 0.0)?;
-        let seal = self.picture(&ahead, paper!("seal"), 50.5, 36.0)?;
+        let draw_sheet = |layer: &ContainerVisual,
+                          img: &IconImage,
+                          ox: f32,
+                          oy: f32|
+         -> Result<ContainerVisual> {
+            if golden {
+                self.picture(layer, &finale::gild_paper(img), ox, oy)
+            } else {
+                self.picture(layer, img, ox, oy)
+            }
+        };
+        draw_sheet(&behind, paper!("envelope-back"), 0.0, 0.0)?;
+        let lining = draw_sheet(&behind, paper!("flap-open"), 0.0, -FLAP)?;
+        draw_sheet(&ahead, paper!("envelope-front"), 0.0, 0.0)?;
+        let flap = draw_sheet(&ahead, paper!("flap-closed"), 0.0, 0.0)?;
+        let seal_img = if golden {
+            Some(finale::gild_seal(paper!("seal")))
+        } else {
+            None
+        };
+        let seal = match &seal_img {
+            Some(gold) => self.picture(&ahead, gold, 50.5, 36.0)?,
+            None => self.picture(&ahead, paper!("seal"), 50.5, 36.0)?,
+        };
         let layers = root.Children()?;
         layers.InsertAtTop(&behind)?;
         layers.InsertAtTop(card)?;
         layers.InsertAtTop(&ahead)?;
+        if golden {
+            self.play_confetti(root)?;
+        }
 
         let whole = Vector3::new(1.0, 1.0, 1.0);
         let folded = Vector3::new(1.0, 0.0, 1.0);

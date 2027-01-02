@@ -48,6 +48,8 @@ pub enum Next {
     Close,
     Album,
     Show(Scene),
+    /// Re-open the secret golden completion postcard.
+    Finale,
 }
 
 pub struct Sheet {

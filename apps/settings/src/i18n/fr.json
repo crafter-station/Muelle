@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Choisissez-en un : il défile derrière vos icônes.",
   "whatsNewCustomMascotTitle": "Créez votre mascotte",
   "whatsNewCustomMascotBody": "Dessinez votre propre pet pixel-art avec l'IA pour votre Dock.",
-  "whatsNewCustomMascotCta": "Essayer"
+  "whatsNewCustomMascotCta": "Essayer",
+  "presetsTitle": "Préréglages rapides",
+  "presetsHint": "Applique le style et la barre sans modifier vos apps ni dossiers épinglés.",
+  "presetClassic": "macOS classique",
+  "presetClassicHint": "Liquid Glass, encoche avec musique, Dock intelligent.",
+  "presetMinimal": "Minimaliste",
+  "presetMinimalHint": "Verre clair, Dock masqué et date sur le bureau.",
+  "presetWorkspace": "Dev et IA",
+  "presetWorkspaceHint": "Verre dépoli, usage IA, étagère et moniteur système."
 }

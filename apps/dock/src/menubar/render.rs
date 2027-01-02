@@ -576,10 +576,17 @@ impl MenuBar {
         }
         // The shelf's capsule beside the island, and its popup.
         self.draw_shelf(gfx, look, &layers, width, height, left_end, right)?;
+        // Active download/task progress pill beside the island (always-on, 0% idle CPU).
+        self.draw_task_progress(gfx, look, &layers, width, height, left_end, right)?;
         // The free stretches either side of the island, or the whole middle
         // without one: the widest, kept clear of the items, is the mascot's.
         let clear = px(16.0);
-        let mut taken = [self.triggers_span, self.usage_span, self.shelf_span];
+        let mut taken = [
+            self.triggers_span,
+            self.usage_span,
+            self.shelf_span,
+            self.progress_span,
+        ];
         taken.sort_by(|a, b| a.left.total_cmp(&b.left));
         let mut gaps = Vec::with_capacity(4);
         let mut from = left_end;
@@ -852,6 +859,7 @@ impl MenuBar {
                 panel_bottom: screen.top + clickable_height as i32,
                 speaker: span(speaker_left, speaker_right),
                 shelf: span(self.shelf_span.left, self.shelf_span.right),
+                progress: span(self.progress_span.left, self.progress_span.right),
             }),
         );
         self.place()

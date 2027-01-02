@@ -621,3 +621,67 @@ fn an_icon_whose_spot_was_taken_stays_aside() {
     assert_eq!(after, now);
     assert_eq!(left, moved);
 }
+
+#[test]
+fn switching_to_always_visible_does_not_return_aside_icons_above_work_top() {
+    let (during, moved) = step(&[], &[icon(1, 10, 2)], &[BAR], true);
+    assert_eq!(moved.len(), 1);
+    let reserved = [Display {
+        screen: rect(0, 0, 1920, 1080),
+        work: rect(0, 35, 1920, 1032),
+    }];
+    let moves = aside::plan(&moved, &during, &reserved, &[], CELL, true);
+    assert!(
+        moves.is_empty(),
+        "an icon whose old spot lies above the new work area must stay clear of the bar"
+    );
+}
+
+#[test]
+fn switching_always_visible_to_intelligent_restores_custom_single_monitor_layout() {
+    // Before switching, the menu bar reserved top 35 px and the user arranged
+    // icons below it. After switching to Intelligent, work.top becomes 0 and
+    // Explorer shifts the top row under the bar and scrambles custom icons.
+    let single = [Display {
+        screen: rect(0, 0, 1920, 1080),
+        work: rect(0, 0, 1920, 1032),
+    }];
+    let before = [
+        icon(1, 10, 35),
+        icon(2, 10, 135),
+        icon(3, 510, 435),
+        icon(4, 1010, 35),
+    ];
+    let scrambled = [
+        icon(1, 10, 2),
+        icon(2, 10, 102),
+        icon(3, 10, 202),
+        icon(4, 110, 2),
+    ];
+    let moves = plan_with_strips(&before, &scrambled, &single, &[BAR], CELL, true, true);
+    assert_eq!(
+        moves,
+        vec![
+            (0, POINT { x: 10, y: 35 }),
+            (1, POINT { x: 10, y: 135 }),
+            (2, POINT { x: 510, y: 435 }),
+            (3, POINT { x: 1010, y: 35 }),
+        ]
+    );
+    // An icon whose old spot no longer fits in the shrunk work area is still
+    // left where Explorer moved it.
+    let shrunk = [Display {
+        screen: rect(0, 0, 1920, 1080),
+        work: rect(0, 0, 1920, 1032),
+    }];
+    let pushed = plan_with_strips(
+        &[icon(1, 10, 950)],
+        &[icon(1, 10, 850)],
+        &shrunk,
+        &[],
+        CELL,
+        true,
+        true,
+    );
+    assert!(pushed.is_empty());
+}

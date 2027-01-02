@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "একটি খুঁজে নিন, সেটি আপনার আইকনের পেছনে চলবে।",
   "whatsNewCustomMascotTitle": "নিজের মাসকট বানান",
   "whatsNewCustomMascotBody": "Dock-এর জন্য AI দিয়ে নিজের পিক্সেল পেট আঁকুন।",
-  "whatsNewCustomMascotCta": "চেষ্টা করুন"
+  "whatsNewCustomMascotCta": "চেষ্টা করুন",
+  "presetsTitle": "দ্রুত প্রিসেট",
+  "presetsHint": "পিন করা অ্যাপ বা ফোল্ডার না বদলে চেহারা ও মেনু বার সেট করে।",
+  "presetClassic": "ক্লাসিক macOS",
+  "presetClassicHint": "Liquid Glass, মিউজিক নচ ও স্মার্ট Dock।",
+  "presetMinimal": "মিনিমাল",
+  "presetMinimalHint": "স্বচ্ছ কাচ, অটো-হাইড Dock ও ডেস্কটপ তারিখ।",
+  "presetWorkspace": "ডেভ ও AI",
+  "presetWorkspaceHint": "ফ্রস্টেড কাচ, AI ব্যবহার, শেলফ ও সিস্টেম মনিটর।"
 }

@@ -319,6 +319,11 @@ impl MenuBar {
                     crate::shelf::clear();
                     return self.dismiss_island(gfx);
                 }
+                IslandAction::FocusWindow(hwnd) => {
+                    self.dismiss_island(gfx)?;
+                    launcher::activate(&[hwnd]);
+                    return Ok(());
+                }
                 IslandAction::ShelfItem(id) => {
                     if let Some(path) = crate::shelf::path(id) {
                         let origin = launcher::Origin {
@@ -869,6 +874,7 @@ impl MenuBar {
                 crate::shelf::Snapshot::default()
             },
             shelf_dropping: self.shelf_dropping,
+            task_progress: self.task_progress.clone(),
             volume_mixer_expanded: self.volume_mixer_expanded && !self.app_sessions.is_empty(),
             app_sessions: self
                 .app_sessions
@@ -876,6 +882,24 @@ impl MenuBar {
                 .map(super::volume_mixer::AppSessionView::from)
                 .collect(),
         };
+        self.apply_look(gfx, look)
+    }
+
+    /// Updates the active download/task progress capsule (browser downloads,
+    /// Explorer copies, installers). No-op when quantized state is unchanged.
+    pub fn set_task_progress(
+        &mut self,
+        gfx: &Gfx,
+        progress: Option<super::TaskProgress>,
+    ) -> Result<()> {
+        if self.task_progress == progress {
+            return Ok(());
+        }
+        self.task_progress = progress.clone();
+        let Some(mut look) = self.look.clone() else {
+            return Ok(());
+        };
+        look.task_progress = progress;
         self.apply_look(gfx, look)
     }
 

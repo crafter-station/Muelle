@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Birini seç, simgelerinin arkasında oynasın.",
   "whatsNewCustomMascotTitle": "Maskotunu oluştur",
   "whatsNewCustomMascotBody": "Dock için yapay zekâ ile kendi piksel petini tasarla.",
-  "whatsNewCustomMascotCta": "Şimdi dene"
+  "whatsNewCustomMascotCta": "Şimdi dene",
+  "presetsTitle": "Hızlı profiller",
+  "presetsHint": "Sabitlenmiş uygulama ve klasörlerinize dokunmadan görünüm ve çubuğu ayarlar.",
+  "presetClassic": "Klasik macOS",
+  "presetClassicHint": "Liquid Glass, müzikli çentik ve akıllı Dock.",
+  "presetMinimal": "Minimal",
+  "presetMinimalHint": "Şeffaf cam, otomatik gizlenen Dock ve masaüstü tarihi.",
+  "presetWorkspace": "Dev ve YZ",
+  "presetWorkspaceHint": "Buzlu cam, YZ kullanımı, raf ve sistem monitörü."
 }

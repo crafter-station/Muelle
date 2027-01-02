@@ -10,6 +10,7 @@ use muelle_shell::icons::IconImage;
 use serde::{Deserialize, Serialize};
 
 pub mod album;
+pub mod finale;
 pub mod sheet;
 pub mod strings;
 pub mod window;
@@ -187,6 +188,11 @@ pub struct Mailbox {
     opened: Option<String>,
     received: BTreeMap<String, u32>,
     days: BTreeMap<String, String>,
+    /// Whether the one-time golden finale has already played after completing
+    /// every common and rare postcard.
+    finale_seen: bool,
+    /// The day (`YYYY-MM-DD`) the main collection was completed.
+    finale_day: Option<String>,
 }
 
 impl Mailbox {
@@ -242,8 +248,10 @@ impl Mailbox {
         Some(card_of(scene, self.days.get(scene.name())?))
     }
 
-    /// Notes that the card of `today` was opened.
-    pub fn open(&mut self, today: &str, card: Card) {
+    /// Notes that the card of `today` was opened. Returns `true` the first
+    /// time every regular and rare postcard has been collected (unlocking the
+    /// secret golden postcard).
+    pub fn open(&mut self, today: &str, card: Card) -> bool {
         self.opened = Some(today.to_owned());
         *self
             .received
@@ -251,6 +259,30 @@ impl Mailbox {
             .or_default() += 1;
         let day = today.to_owned();
         self.days.insert(card.scene.name().to_owned(), day);
+        if !self.finale_seen && self.collection_complete() {
+            self.finale_seen = true;
+            self.finale_day = Some(today.to_owned());
+            return true;
+        }
+        false
+    }
+
+    /// Whether every non-holiday postcard (`COMMON` and `RARE`) has been
+    /// collected at least once. Holiday cards are never required to unlock the
+    /// completion surprise.
+    #[must_use]
+    pub fn collection_complete(&self) -> bool {
+        COMMON
+            .iter()
+            .chain(RARE)
+            .all(|&scene| self.received(scene).is_some())
+    }
+
+    /// Completion date for the secret golden postcard, falling back to `today`.
+    #[must_use]
+    pub fn finale_date(&self, today: &str) -> (i32, u32, u32) {
+        let day = self.finale_day.as_deref().unwrap_or(today);
+        card_of(Scene::Localhost, day).date
     }
 }
 
@@ -349,6 +381,30 @@ mod tests {
         assert_eq!(serde_json::from_str::<Mailbox>(&text)?, mailbox);
         let newer: Mailbox = serde_json::from_str(r#"{"opened":"2027-03-04","album":[]}"#)?;
         assert!(!newer.waiting("2027-03-04") && newer.waiting("2027-03-05"));
+        assert!(!newer.collection_complete());
         Ok(())
+    }
+
+    #[test]
+    fn completing_all_common_and_rare_cards_unlocks_the_golden_finale_once() {
+        let mut mailbox = Mailbox::default();
+        let all: Vec<Scene> = COMMON.iter().chain(RARE).copied().collect();
+        for (index, &scene) in all.iter().enumerate() {
+            let day = format!("2027-05-{:02}", (index % 28) + 1);
+            let card = card_of(scene, &day);
+            let unlocked = mailbox.open(&day, card);
+            if index + 1 < all.len() {
+                assert!(!unlocked, "unlocked early at {index}");
+                assert!(!mailbox.collection_complete());
+            } else {
+                assert!(unlocked, "must unlock on the final regular/rare card");
+                assert!(mailbox.collection_complete());
+                assert_eq!(mailbox.finale_date("2027-01-01"), card.date);
+            }
+        }
+        // Opening another card afterwards does not trigger the one-time finale again.
+        let extra = card_of(Scene::Christmas, "2027-12-25");
+        assert!(!mailbox.open("2027-12-25", extra));
+        assert!(mailbox.collection_complete());
     }
 }

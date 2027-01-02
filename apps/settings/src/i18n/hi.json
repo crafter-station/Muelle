@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "कोई एक चुनें, वह आपके आइकन के पीछे चलेगा।",
   "whatsNewCustomMascotTitle": "अपना मैस्कॉट बनाएँ",
   "whatsNewCustomMascotBody": "Dock के लिए AI से अपना पिक्सेल पेट तैयार करें।",
-  "whatsNewCustomMascotCta": "अभी आज़माएँ"
+  "whatsNewCustomMascotCta": "अभी आज़माएँ",
+  "presetsTitle": "त्वरित प्रीसेट",
+  "presetsHint": "पिन किए गए ऐप्स या फ़ोल्डर बदले बिना रूप और मेनू बार सेट करता है।",
+  "presetClassic": "क्लासिक macOS",
+  "presetClassicHint": "Liquid Glass, संगीत नॉच और स्मार्ट Dock।",
+  "presetMinimal": "मिनिमल",
+  "presetMinimalHint": "क्लियर ग्लास, ऑटो-हाइड Dock और डेस्कटॉप तारीख।",
+  "presetWorkspace": "डेव और AI",
+  "presetWorkspaceHint": "फ़्रॉस्टेड ग्लास, AI उपयोग, शेल्फ़ और सिस्टम मॉनिटर।"
 }

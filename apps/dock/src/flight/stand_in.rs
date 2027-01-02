@@ -23,19 +23,18 @@
 //! wait short. It is all there is for the programs the hook cannot reach
 //! (elevated ones, or when the DLL is missing).
 //!
-//! The host covers the dock's display and stays shown while the genie is on:
-//! empty, layered, click-through and without a redirection bitmap, so DWM has
-//! nothing of it to draw or hit-test (`spike_standin_cost`: no more frames
-//! composed, no CPU). While it waits it leaves the display's top row out: a
-//! topmost window over a whole display reads as a full-screen app to Windows,
-//! which then holds back notifications (`SHQueryUserNotificationState` says
-//! busy). While it holds a stand-in it covers that row too, as the flight's
-//! overlay does: a maximized window reaches it, and without it the desktop
-//! showed through there, on screen and in the flight's copy (issue #319). It is
-//! hidden while an app is full screen there (games, video), when nothing can
-//! minimize into the dock
-//! anyway. The foreground window's thumbnail waits in it, invisible, from the
-//! moment that window comes to the front; DWM does not draw a hidden
+//! The host stays shown while the genie is on: empty, layered, click-through
+//! and without a redirection bitmap, so DWM has nothing of it to draw or
+//! hit-test (`spike_standin_cost`: no more frames composed, no CPU). While it
+//! waits it stays collapsed to an empty 0x0 rectangle at the display's origin:
+//! a visible topmost window sized across the display reads as a full-screen app
+//! to `SHQueryUserNotificationState` and blocks Windows 10/11 Snipping Tool's
+//! Window mode from detecting any window underneath it (issue #526). While it
+//! holds a stand-in it expands to `screen` (covering the top row too, issue
+//! #319), and shrinks back to 0x0 as soon as the lease ends. It is hidden while
+//! an app is full screen there (games, video), when nothing can minimize into
+//! the dock anyway. The foreground window's thumbnail waits in it, invisible,
+//! from the moment that window comes to the front; DWM does not draw a hidden
 //! thumbnail. Any other window, or one on another display, gets the slower
 //! path: a thumbnail registered on the minimize, in this host or in a window
 //! of its own.
@@ -156,11 +155,15 @@ thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
 }
 
-/// Where a host for `screen` waits (see the module notes).
+/// Where a host for `screen` waits (see the module notes): an empty 0x0
+/// rectangle so window-capture tools like Snipping Tool Window mode never hit
+/// an invisible topmost layer covering user windows (issue #526).
 fn host_rect(screen: RECT) -> RECT {
     RECT {
-        top: screen.top + 1,
-        ..screen
+        left: screen.left,
+        top: screen.top,
+        right: screen.left,
+        bottom: screen.top,
     }
 }
 
@@ -472,7 +475,11 @@ mod native_tests {
             "stays for the next"
         );
         unsafe { GetWindowRect(host, &mut placed) }?;
-        assert_eq!(placed, host_rect(screen), "leaves the top row out again");
+        assert_eq!(
+            placed,
+            host_rect(screen),
+            "collapses back to 0x0 while idle"
+        );
 
         // Another display gets a window of its own, destroyed after use.
         let other = RECT {
@@ -498,5 +505,20 @@ mod native_tests {
         release();
         assert!(!unsafe { IsWindow(Some(host)) }.as_bool());
         Ok(())
+    }
+
+    #[test]
+    fn waiting_host_rect_is_empty_so_it_never_covers_screen_windows() {
+        let screen = RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1080,
+        };
+        let waiting = host_rect(screen);
+        assert_eq!(waiting.left, screen.left);
+        assert_eq!(waiting.top, screen.top);
+        assert_eq!(waiting.right, waiting.left);
+        assert_eq!(waiting.bottom, waiting.top);
     }
 }

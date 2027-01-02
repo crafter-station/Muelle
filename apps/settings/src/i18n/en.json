@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Pick one and it plays behind your icons.",
   "whatsNewCustomMascotTitle": "Create your mascot",
   "whatsNewCustomMascotBody": "Design your own AI pixel pet for your Dock.",
-  "whatsNewCustomMascotCta": "Try it"
+  "whatsNewCustomMascotCta": "Try it",
+  "presetsTitle": "Quick presets",
+  "presetsHint": "Applies visual and bar preferences without changing your pinned apps or folders.",
+  "presetClassic": "Classic macOS",
+  "presetClassicHint": "Liquid Glass, notch with music, intelligent Dock.",
+  "presetMinimal": "Minimal",
+  "presetMinimalHint": "Clear glass, auto-hiding Dock, desktop date.",
+  "presetWorkspace": "Dev & AI",
+  "presetWorkspaceHint": "Frosted glass, AI usage, shelf, and system monitor."
 }

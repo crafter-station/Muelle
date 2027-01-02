@@ -9,7 +9,7 @@ use windows::{
 };
 
 use super::{
-    Mailbox, Scene,
+    Mailbox, Scene, finale,
     sheet::{Event, Next, Sheet},
     strings,
     window::{Art, CANVAS, cell},
@@ -30,6 +30,16 @@ const SIZE: (f32, f32) = (CANVAS.0, HEAD + 4.0 * (SLOT.1 + GAP) + FOOT);
 pub const PAPER: Color = rgb(253, 236, 203);
 const EMPTY: Color = rgb(240, 216, 178);
 pub const BORDER: Color = rgb(217, 180, 135);
+const GOLD_OUTLINE: Color = rgb(148, 92, 22);
+const GOLD_FILL: Color = rgb(248, 206, 78);
+const GOLD_INNER: Color = rgb(255, 240, 180);
+/// Top-right golden crown seal shown once the collection is complete.
+const FINALE_BADGE: (f32, f32, f32, f32) = (SIZE.0 - EDGE - 19.0, 2.5, 19.0, 10.5);
+
+fn in_finale_badge(x: f32, y: f32) -> bool {
+    let (left, top, width, height) = FINALE_BADGE;
+    (left..left + width).contains(&x) && (top..top + height).contains(&y)
+}
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color {
@@ -66,6 +76,7 @@ pub struct Album {
     cell: f32,
     at: usize,
     received: Vec<Scene>,
+    complete: bool,
 }
 
 impl Album {
@@ -87,14 +98,49 @@ impl Album {
         let received: Vec<Scene> = (Scene::ALL.iter().copied())
             .filter(|&scene| mailbox.received(scene).is_some())
             .collect();
-        let head = (EDGE, 1.0, SIZE.0 - 2.0 * EDGE, HEAD - 1.0);
-        let title = format!(
-            "{}  ·  {} / {}",
-            strings::album(),
-            received.len(),
-            Scene::ALL.len()
-        );
+        let complete = mailbox.collection_complete();
+        let title_width = if complete {
+            SIZE.0 - 2.0 * EDGE - FINALE_BADGE.2 - 3.0
+        } else {
+            SIZE.0 - 2.0 * EDGE
+        };
+        let head = (EDGE, 1.0, title_width, HEAD - 1.0);
+        let title = if complete {
+            format!(
+                "★ {}  ·  {} / {}",
+                strings::album(),
+                received.len(),
+                Scene::ALL.len()
+            )
+        } else {
+            format!(
+                "{}  ·  {} / {}",
+                strings::album(),
+                received.len(),
+                Scene::ALL.len()
+            )
+        };
         art.text(&layer, &title, head, 6.0, 1.0)?;
+        if complete {
+            let (bx, by, bw, bh) = FINALE_BADGE;
+            art.block(&layer, (bx, by), (bw, bh), GOLD_OUTLINE)?;
+            art.block(
+                &layer,
+                (bx + 1.0, by + 1.0),
+                (bw - 2.0, bh - 2.0),
+                GOLD_FILL,
+            )?;
+            art.block(
+                &layer,
+                (bx + 2.0, by + 2.0),
+                (bw - 4.0, bh - 4.0),
+                GOLD_INNER,
+            )?;
+            let crown = finale::crown_sprite();
+            let cx = (bx + (bw - crown.width as f32) / 2.0).round();
+            let cy = (by + (bh - crown.height as f32) / 2.0).round();
+            art.picture(&layer, &crown, cx, cy)?;
+        }
         let at = scene.map_or(0, |scene| scene as usize / PAGE);
         let page = draw_page(&art, &received, at)?;
         sheet.root.Children()?.InsertAtTop(&page)?;
@@ -105,6 +151,7 @@ impl Album {
             cell,
             at,
             received,
+            complete,
         })
     }
 
@@ -123,6 +170,9 @@ impl Album {
             }
             Event::Click(x, y) => {
                 let (x, y) = (x / self.cell, y / self.cell);
+                if self.complete && in_finale_badge(x, y) {
+                    return Ok(Next::Finale);
+                }
                 if y >= SIZE.1 - FOOT {
                     self.go(gfx, if x < SIZE.0 / 2.0 { -1 } else { 1 })?;
                     return Ok(Next::Stay);
@@ -195,5 +245,12 @@ mod tests {
         }
         assert_eq!(slot_at(EDGE + SLOT.0 + 1.0, HEAD + 1.0), None);
         assert!(pages() * PAGE >= Scene::ALL.len());
+        // The golden completion crown badge stays inside the header without
+        // overlapping any card slot.
+        let (bx, by, bw, bh) = FINALE_BADGE;
+        assert!(bx >= 2.0 && bx + bw <= SIZE.0 - 2.0);
+        assert!(by >= 1.0 && by + bh <= HEAD);
+        assert!(in_finale_badge(bx + bw / 2.0, by + bh / 2.0));
+        assert!(slot_at(bx + bw / 2.0, by + bh / 2.0).is_none());
     }
 }

@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Выберите любые: они играют за значками.",
   "whatsNewCustomMascotTitle": "Создай маскота",
   "whatsNewCustomMascotBody": "Нарисуй собственного ИИ пиксель-питомца для Dock.",
-  "whatsNewCustomMascotCta": "Попробовать"
+  "whatsNewCustomMascotCta": "Попробовать",
+  "presetsTitle": "Быстрые профили",
+  "presetsHint": "Меняет внешний вид и панель, не затрагивая закреплённые приложения и папки.",
+  "presetClassic": "Классический macOS",
+  "presetClassicHint": "Liquid Glass, остров с музыкой и умный Dock.",
+  "presetMinimal": "Минимализм",
+  "presetMinimalHint": "Прозрачное стекло, автоскрытие Dock и дата на рабочем столе.",
+  "presetWorkspace": "Dev и ИИ",
+  "presetWorkspaceHint": "Матовое стекло, квоты ИИ, полка и системный монитор."
 }
