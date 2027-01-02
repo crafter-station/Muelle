@@ -27,6 +27,12 @@ impl Face {
     pub fn now(compact: bool) -> Self {
         let lines = if matches!(crate::strings::language(), muelle_config::Language::Vi) {
             system::clock_lines_vi()
+        } else if matches!(crate::strings::language(), muelle_config::Language::Ja) {
+            system::clock_lines(if compact {
+                w!("M月d日")
+            } else {
+                w!("M月d日(ddd)")
+            })
         } else {
             system::clock_lines(if compact {
                 w!("d MMM")

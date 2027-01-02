@@ -783,6 +783,7 @@ pub enum UiLanguage {
     Persian,
     Turkish,
     Vietnamese,
+    Japanese,
     Italian,
     Indonesian,
 }
@@ -816,6 +817,7 @@ fn ui_language_from_id(language: u16) -> UiLanguage {
         0x29 => UiLanguage::Persian,
         0x1F => UiLanguage::Turkish,
         0x2A => UiLanguage::Vietnamese,
+        0x11 => UiLanguage::Japanese,
         0x10 => UiLanguage::Italian,
         0x21 => UiLanguage::Indonesian,
         _ => UiLanguage::English,
@@ -1161,7 +1163,7 @@ mod language_tests {
             (0x0407, UiLanguage::German),
             (0x0807, UiLanguage::German),
             (0x0C07, UiLanguage::German),
-            (0x0411, UiLanguage::English),
+            (0x0411, UiLanguage::Japanese),
         ] {
             assert_eq!(ui_language_from_id(id), expected, "LANGID {id:04x}");
         }

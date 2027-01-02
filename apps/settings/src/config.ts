@@ -17,6 +17,7 @@ export type Language =
   | "fa"
   | "tr"
   | "vi"
+  | "ja"
   | "it"
   | "id";
 export type IslandStyle = "notch" | "bubble";

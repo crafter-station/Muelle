@@ -1696,6 +1696,7 @@ fn changing_ui_language_redraws_unchanged_menu_bar_content() -> Result<()> {
         Language::Pt,
         Language::Ru,
         Language::Tr,
+        Language::Ja,
         Language::It,
         Language::Id,
         Language::Es,

@@ -28,6 +28,9 @@ copia la sección de la versión que se publica a la release de GitHub.
 - The keyboard layout indicator (EN, RU, …) in the menu bar can be hidden in
   Settings → Menu bar → *Input language*; off, it is not drawn and the layout is
   not polled. On by default (#501).
+- **Japanese**: the Dock, the menu bar, search, Settings, the weather and the postcards
+  are now in Japanese too, chosen by itself on a Windows in Japanese, and the Dock's
+  clock card writes the month before the day (#515).
 
 ### Español
 
@@ -49,6 +52,9 @@ copia la sección de la versión que se publica a la release de GitHub.
 - El indicador de distribución del teclado (EN, RU, …) en la barra superior se puede
   ocultar en Ajustes → Barra superior → *Idioma de entrada*; desactivado, no se dibuja
   ni se consulta la distribución. Activado por defecto (#501).
+- **Japonés**: el Dock, la barra de menús, el buscador, Ajustes, el clima y las postales
+  ya están también en japonés, que se elige solo con Windows en japonés, y la tarjeta del
+  reloj del Dock escribe el mes antes que el día (#515).
 
 ## [0.1.62]
 
