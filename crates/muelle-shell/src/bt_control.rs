@@ -46,9 +46,8 @@ fn set_service_state_fn() -> Option<SetServiceStateFn> {
     static FN: OnceLock<Option<SetServiceStateFn>> = OnceLock::new();
     *FN.get_or_init(|| {
         // SAFETY: Loads bthprops.cpl strictly from System32; module stays loaded.
-        let lib = unsafe {
-            LoadLibraryExW(w!("bthprops.cpl"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?
-        };
+        let lib =
+            unsafe { LoadLibraryExW(w!("bthprops.cpl"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()? };
         // SAFETY: Exact ABI signature from bluetoothapis.h.
         unsafe {
             let proc = GetProcAddress(lib, s!("BluetoothSetServiceState"))?;

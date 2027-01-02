@@ -640,12 +640,19 @@ mod tests {
         assert_eq!(choose(&dir, 1_100, Outlet::Hidden, away), None);
         assert!(!ask_path(&dir, "old").exists(), "only the newest waits");
 
-        // Long after its four seconds, the bar comes back.
+        // Long after its display window, the bar comes back.
+        let expected_expires = 60_000 + DONE_SHOWN.as_millis() as u64;
         let shown = choose(&dir, 60_000, Outlet::Shown, away).context("sin aviso")?;
-        assert_eq!((shown.key.as_str(), shown.expires_ms), ("done", 64_000));
+        assert_eq!(
+            (shown.key.as_str(), shown.expires_ms),
+            ("done", expected_expires)
+        );
         // Looking again neither changes it nor gives it more time.
-        assert_eq!(choose(&dir, 63_999, Outlet::Shown, away), Some(shown));
-        assert_eq!(choose(&dir, 64_000, Outlet::Shown, away), None);
+        assert_eq!(
+            choose(&dir, expected_expires - 1, Outlet::Shown, away),
+            Some(shown)
+        );
+        assert_eq!(choose(&dir, expected_expires, Outlet::Shown, away), None);
         let _ = std::fs::remove_dir_all(dir);
         Ok(())
     }

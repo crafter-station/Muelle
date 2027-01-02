@@ -623,9 +623,21 @@ impl MenuBar {
                     .zones
                     .iter()
                     .find(|(_, _, action)| *action == wanted)
-                    .or_else(|| self.zones.iter().find(|(_, _, action)| *action == kind.action()))
-                    .or_else(|| self.zones.iter().find(|(_, _, action)| *action == Action::QuickSettings))
-                    .or_else(|| self.zones.iter().find(|(_, _, action)| *action == Action::Clock))
+                    .or_else(|| {
+                        self.zones
+                            .iter()
+                            .find(|(_, _, action)| *action == kind.action())
+                    })
+                    .or_else(|| {
+                        self.zones
+                            .iter()
+                            .find(|(_, _, action)| *action == Action::QuickSettings)
+                    })
+                    .or_else(|| {
+                        self.zones
+                            .iter()
+                            .find(|(_, _, action)| *action == Action::Clock)
+                    })
                     .map(|(left, right, _)| (*left, *right));
                 zone.map(|bounds| (kind, bounds))
             });
@@ -639,27 +651,13 @@ impl MenuBar {
             let panel_group = c.CreateContainerVisual()?;
             let panel_layers = panel_group.Children()?;
             let geometry = IslandGeometry::new(span, panel_top, look);
-            let content = popup_surface(
-                gfx,
-                theme,
-                &panel_layers,
-                geometry,
-                panel_h,
-                px(18.0),
-            )?;
+            let content = popup_surface(gfx, theme, &panel_layers, geometry, panel_h, px(18.0))?;
             self.draw_status_popover(gfx, &content, geometry, panel_h, look, kind)?;
             layers.InsertAtTop(&panel_group)?;
             let prev_panel = self.look.as_ref().and_then(|prev| prev.panel);
             if system::animations_enabled() && prev_panel != look.panel {
                 let anchor_x = center.clamp(span.left + px(16.0), span.right - px(16.0));
-                let _ = animate_volume_enter(
-                    gfx,
-                    &panel_group,
-                    anchor_x,
-                    height,
-                    px(8.0),
-                    false,
-                );
+                let _ = animate_volume_enter(gfx, &panel_group, anchor_x, height, px(8.0), false);
             }
             self.panel_visual = Some(panel_group);
             self.panel_span = span;
@@ -1251,9 +1249,7 @@ impl MenuBar {
                 | Island::Bluetooth
                 | Island::Battery
                 | Island::Notifications
-                | Island::Sound => {
-                    ISLAND_EXPANDED_WIDTH
-                }
+                | Island::Sound => ISLAND_EXPANDED_WIDTH,
             });
             if merged {
                 let height = px(look.panel_height());
@@ -1383,14 +1379,14 @@ impl MenuBar {
                         self.draw_usage_panel(gfx, &content, geometry, height, look, &providers)?
                     }
                     Island::Volume
-                | Island::Notice
-                | Island::Shelf
-                | Island::ControlCenter
-                | Island::Wifi
-                | Island::Bluetooth
-                | Island::Battery
-                | Island::Notifications
-                | Island::Sound => {}
+                    | Island::Notice
+                    | Island::Shelf
+                    | Island::ControlCenter
+                    | Island::Wifi
+                    | Island::Bluetooth
+                    | Island::Battery
+                    | Island::Notifications
+                    | Island::Sound => {}
                 }
                 layers.InsertAtTop(&panel_group)?;
                 self.animate_merged(gfx, look, &group, &clip, closed)?;

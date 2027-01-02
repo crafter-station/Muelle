@@ -158,6 +158,7 @@ pub(crate) enum StatusCmd {
     ClearNotifications,
     RequestNotificationAccess,
     CalendarShift(i8),
+    CalendarReset,
     ToggleMuteInCc,
     Media(MediaControl),
     OpenSoundMenu,
@@ -517,10 +518,13 @@ fn worker_loop(hwnd: isize, rx: Receiver<WorkerMsg>, shared: Arc<Mutex<WorkerSta
             }
             WorkerMsg::ConnectWifiWithPassword {
                 ssid,
-                password,
+                mut password,
                 auth,
             } => {
                 let outcome = wifi::connect_with_password(&ssid, &password, auth);
+                // Best-effort scrub of passphrase bytes before freeing.
+                // SAFETY: All-zero bytes are valid UTF-8.
+                unsafe { password.as_bytes_mut().fill(0) };
                 drop(password);
                 let hint = match outcome {
                     ConnectOutcome::Connected => None,
@@ -952,6 +956,7 @@ fn draw_toggle_switch(
     Ok((w, h))
 }
 
+#[expect(clippy::too_many_arguments)]
 fn draw_circle_icon(
     gfx: &Gfx,
     layers: &VisualCollection,
@@ -1192,12 +1197,19 @@ impl MenuBar {
             card_fill(g.light),
             Some(card_border(g.light)),
         )?;
-        let wifi_on = matches!(
-            look.status.network,
-            Network::Wifi { .. } | Network::Ethernet
-        ) || (data.wifi_loaded && data.wifi.enabled);
+        let wifi_on = if data.wifi_loaded && data.wifi.available {
+            data.wifi.enabled
+        } else {
+            matches!(
+                look.status.network,
+                Network::Wifi { .. } | Network::Ethernet
+            )
+        };
         let wifi_sub = match &look.status.network {
             Network::Wifi { .. } => data.wifi.connected_ssid.as_deref().unwrap_or("Connected"),
+            Network::Ethernet if data.wifi_loaded && data.wifi.available && !data.wifi.enabled => {
+                "Off · Ethernet"
+            }
             Network::Ethernet => "Ethernet",
             Network::Airplane => "Airplane",
             Network::Offline if wifi_on => "Not connected",
@@ -1214,46 +1226,80 @@ impl MenuBar {
         };
         let airplane_on = matches!(look.status.network, Network::Airplane);
 
-        let rows: [(char, &str, String, bool, Color, StatusCmd); 3] = [
-            (
-                '\u{E701}',
-                "Wi-Fi",
-                wifi_sub.to_owned(),
-                wifi_on,
-                blue,
-                StatusCmd::OpenSub(Island::Wifi),
-            ),
-            (
-                glyph::BLUETOOTH,
-                "Bluetooth",
-                bt_sub,
-                bt_on,
-                blue,
-                StatusCmd::OpenSub(Island::Bluetooth),
-            ),
-            (
-                glyph::AIRPLANE,
-                "Airplane",
-                if airplane_on { "On" } else { "Off" }.into(),
-                airplane_on,
-                rgba(255, 159, 10, 255),
-                StatusCmd::OpenSettings("ms-settings:network-airplanemode"),
-            ),
+        struct CcRow {
+            sym: char,
+            title: &'static str,
+            sub: String,
+            active: bool,
+            color: Color,
+            cmd: StatusCmd,
+            icon_cmd: Option<StatusCmd>,
+        }
+        let rows = [
+            CcRow {
+                sym: '\u{E701}',
+                title: "Wi-Fi",
+                sub: wifi_sub.to_owned(),
+                active: wifi_on,
+                color: blue,
+                cmd: StatusCmd::OpenSub(Island::Wifi),
+                icon_cmd: Some(StatusCmd::ToggleWifi),
+            },
+            CcRow {
+                sym: glyph::BLUETOOTH,
+                title: "Bluetooth",
+                sub: bt_sub,
+                active: bt_on,
+                color: blue,
+                cmd: StatusCmd::OpenSub(Island::Bluetooth),
+                icon_cmd: Some(StatusCmd::ToggleBluetooth),
+            },
+            CcRow {
+                sym: glyph::AIRPLANE,
+                title: "Airplane",
+                sub: if airplane_on { "On" } else { "Off" }.into(),
+                active: airplane_on,
+                color: rgba(255, 159, 10, 255),
+                cmd: StatusCmd::OpenSettings("ms-settings:network-airplanemode"),
+                icon_cmd: None,
+            },
         ];
-        for (idx, (sym, title, sub, active, color, cmd)) in rows.into_iter().enumerate() {
+        for (idx, row) in rows.into_iter().enumerate() {
+            let CcRow {
+                sym,
+                title,
+                sub,
+                active,
+                color,
+                cmd,
+                icon_cmd,
+            } = row;
             let ry = pad + px(10.0) + (idx as f32) * px(44.0);
             let diam = px(30.0);
+            let icon_x = pad + px(10.0);
+            let icon_y = ry + px(4.0);
             draw_circle_icon(
                 gfx,
                 layers,
-                pad + px(10.0),
-                ry + px(4.0),
+                icon_x,
+                icon_y,
                 diam,
                 if active { color } else { off_bg },
                 sym,
                 g.scale,
                 if active { on_ink } else { g.ink() },
             )?;
+            // Push circle hit before the row hit so clicking the icon toggles the
+            // radio directly (like macOS) while the label opens the sub-popover.
+            if let Some(toggle_cmd) = icon_cmd {
+                self.island_hits.push(g.hit(
+                    icon_x,
+                    icon_y,
+                    diam,
+                    diam,
+                    IslandAction::Status(toggle_cmd),
+                ));
+            }
             let text_x = pad + px(48.0);
             let text_max = (left_w - px(66.0)).max(px(30.0));
             let t = gfx.text_brush_fitted(title, g.scale, 12.0, true, g.ink(), text_max)?;
@@ -1500,7 +1546,6 @@ impl MenuBar {
             let art = px(38.0);
             let art_x = pad + px(10.0);
             let art_y = media_y + (media_h - art) / 2.0;
-            let palette = crate::gfx::media::cover_palette_index(&track.title, &track.artist);
             let art_brush = match &track.artwork {
                 Some(img) => gfx.icon_brush(img, art.max(1.0) as u32)?,
                 None => gfx.gradient_cover_brush(
@@ -1510,7 +1555,6 @@ impl MenuBar {
                     px(8.0),
                 )?,
             };
-            let _ = palette;
             add_visual(c, layers, &art_brush.cast()?, art_x, art_y, art, art)?;
             let text_left = art_x + art + px(10.0);
             let text_max = (inner_w - px(136.0)).max(px(40.0));
@@ -1971,14 +2015,8 @@ impl MenuBar {
             } else {
                 rgba(255, 255, 255, 160)
             };
-            let sub_b = gfx.text_brush_fitted(
-                sub_text,
-                g.scale,
-                10.5,
-                false,
-                g.ink(),
-                card_w - px(24.0),
-            )?;
+            let sub_b =
+                gfx.text_brush_fitted(sub_text, g.scale, 10.5, false, g.ink(), card_w - px(24.0))?;
             let sub_mask = c.CreateMaskBrush()?;
             sub_mask.SetMask(&sub_b.brush)?;
             sub_mask.SetSource(&c.CreateColorBrushWithColor(sub_color)?)?;
@@ -3113,6 +3151,40 @@ impl MenuBar {
         let nav_side = px(22.0);
         let next_x = pad + inner_w - px(8.0) - nav_side;
         let prev_x = next_x - px(4.0) - nav_side;
+        if data.calendar_month_offset != 0 {
+            let today_w = px(44.0);
+            let today_h = px(20.0);
+            let today_x = prev_x - px(6.0) - today_w;
+            let today_y = cal_y + px(9.0);
+            add_rounded_box(
+                c,
+                layers,
+                today_x,
+                today_y,
+                today_w,
+                today_h,
+                px(10.0),
+                subtle_fill(g.light),
+                None,
+            )?;
+            let tl = gfx.text_brush_sized("Today", g.scale, 10.0, false, g.ink())?;
+            add_visual(
+                c,
+                layers,
+                &tl.brush.cast()?,
+                today_x + (today_w - tl.width) / 2.0,
+                today_y + (today_h - tl.height) / 2.0,
+                tl.width,
+                tl.height,
+            )?;
+            self.island_hits.push(g.hit(
+                today_x,
+                today_y,
+                today_w,
+                today_h,
+                IslandAction::Status(StatusCmd::CalendarReset),
+            ));
+        }
         for (nx, sym, delta) in [(prev_x, '\u{E76B}', -1i8), (next_x, '\u{E76C}', 1i8)] {
             let ic = gfx.glyph_brush(&[(sym, 0.72)], g.scale * 0.65, g.ink())?;
             add_visual(
@@ -3748,6 +3820,7 @@ impl MenuBar {
         self.wifi_password_target = None;
         self.wifi_password.clear();
         self.wifi_password_error = None;
+        self.status_worker.set_status_hint(None);
         self.keyboard = None;
         self.refresh(gfx)
     }
@@ -3803,7 +3876,14 @@ impl MenuBar {
             }
             StatusCmd::ScanWifi => self.status_worker.scan_wifi(),
             StatusCmd::ConnectWifi(idx) => {
-                if let Some(net) = self.status_worker.snapshot().wifi.networks.get(idx).cloned() {
+                if let Some(net) = self
+                    .status_worker
+                    .snapshot()
+                    .wifi
+                    .networks
+                    .get(idx)
+                    .cloned()
+                {
                     if net.profile.is_some() {
                         self.wifi_password_target = None;
                         self.wifi_password.clear();
@@ -3854,8 +3934,7 @@ impl MenuBar {
                     };
                     self.status_worker
                         .set_status_hint(Some(format!("{verb} {}…", dev.name)));
-                    self.status_worker
-                        .toggle_bt_device(dev.id, !dev.connected);
+                    self.status_worker.toggle_bt_device(dev.id, !dev.connected);
                     self.refresh(gfx)?;
                 }
             }
@@ -3882,6 +3961,10 @@ impl MenuBar {
             }
             StatusCmd::CalendarShift(delta) => {
                 self.status_worker.shift_calendar(delta);
+                self.refresh(gfx)?;
+            }
+            StatusCmd::CalendarReset => {
+                self.status_worker.reset_calendar();
                 self.refresh(gfx)?;
             }
             StatusCmd::ToggleMuteInCc => {
@@ -3927,7 +4010,9 @@ mod tests {
 
     #[test]
     fn calendar_shifts_across_year_boundaries() {
-        let jan = NaiveDate::from_ymd_opt(2027, 1, 2).unwrap();
+        let Some(jan) = NaiveDate::from_ymd_opt(2027, 1, 2) else {
+            panic!("valid fixed date");
+        };
         assert_eq!(shifted_year_month(jan, -1), (2026, 12));
         assert_eq!(shifted_year_month(jan, 12), (2028, 1));
         assert_eq!(month_grid(2027, 1).1, 31);
@@ -3940,5 +4025,22 @@ mod tests {
         assert!(right.right <= 1912.0 && right.left >= 8.0);
         let left = status_popover_span(PopoverKind::Wifi, 10.0, 1920.0, 1.0);
         assert!(left.left >= 8.0 && left.right <= 1912.0);
+    }
+
+    #[test]
+    fn sound_device_switcher_only_counts_multiple_endpoints() {
+        let dev = |id: &str| AudioDevice {
+            id: id.into(),
+            name: id.into(),
+            default: false,
+        };
+        let mut data = StatusPopoverData {
+            outputs: vec![dev("spk")],
+            inputs: vec![dev("mic")],
+            ..Default::default()
+        };
+        assert!(!data.has_multiple_sound_devices());
+        data.outputs.push(dev("hp"));
+        assert!(data.has_multiple_sound_devices());
     }
 }

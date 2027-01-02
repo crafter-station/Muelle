@@ -451,7 +451,8 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                     if seek {
                         bar.progress_tick(&gfx)?;
                     }
-                    if !tray && !seek && !search && !library && !app_volume && !cc_slider && !volume {
+                    if !tray && !seek && !search && !library && !app_volume && !cc_slider && !volume
+                    {
                         click = Some((x, y));
                     }
                 }

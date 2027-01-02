@@ -562,8 +562,9 @@ impl Look {
             Some(Island::Notice) => NOTICE_HEIGHT,
             Some(Island::Usage) => self.usage_content_height(),
             Some(Island::Shelf) => shelf_panel::height(&self.shelf),
-            Some(island) => status_popovers::PopoverKind::from_island(island)
-                .map_or(0.0, |kind| status_popovers::status_popover_height(kind, self)),
+            Some(island) => status_popovers::PopoverKind::from_island(island).map_or(0.0, |kind| {
+                status_popovers::status_popover_height(kind, self)
+            }),
             None => 0.0,
         }
     }

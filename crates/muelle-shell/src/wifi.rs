@@ -603,8 +603,11 @@ pub fn connect_with_password(ssid: &str, password: &str, auth: WifiAuth) -> Conn
     };
     let mut last_err = 0u32;
     for &mode in attempts {
-        let xml = build_profile_xml(ssid, (mode != WifiAuth::Open).then_some(password), mode);
-        let xml_wide = HSTRING::from(xml);
+        let mut xml = build_profile_xml(ssid, (mode != WifiAuth::Open).then_some(password), mode);
+        let xml_wide = HSTRING::from(&xml);
+        // SAFETY: All-zero bytes are valid UTF-8; clears passphrase XML copy.
+        unsafe { xml.as_bytes_mut().fill(0) };
+        drop(xml);
         let mut reason = 0u32;
         // SAFETY: `xml_wide` and `reason` stay alive for the synchronous call.
         let set_err = unsafe {
