@@ -51,7 +51,8 @@ use muelle_shell::{
     accessories::{Kind as AccessoryKind, Snapshot as AccessorySnapshot},
     app_badges::ToastSummary,
     appbar::AppBar,
-    status::{AudioWatch, Network, NetworkWatch, Privacy, TaskbarButtons, Volume},
+    capture::{self, Privacy},
+    status::{AudioWatch, Network, NetworkWatch, TaskbarButtons, Volume},
     system::Battery,
     watch::RegistryWatch,
 };
@@ -1201,7 +1202,7 @@ pub struct MenuBar {
     _network: Option<NetworkWatch>,
     _signal: Option<muelle_shell::network::SignalWatch>,
     /// Hears when apps start or stop using the microphone or camera.
-    privacy_watch: Option<RegistryWatch>,
+    privacy_watch: Option<capture::Watch>,
     /// Windows' taskbar preferences, including the battery percentage.
     settings_watch: Option<RegistryWatch>,
     /// Search uses its own Windows preference key.

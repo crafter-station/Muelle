@@ -13,7 +13,8 @@ use anyhow::Result;
 use muelle_core::frame::DockEdge;
 use muelle_shell::{
     accessories::Kind as Accessory,
-    status::{Network, Privacy, TaskbarButtons, Volume},
+    capture::Privacy,
+    status::{Network, TaskbarButtons, Volume},
     system::Battery,
 };
 use windows::{

@@ -13,7 +13,7 @@ use muelle_core::frame::DockEdge;
 use muelle_shell::{
     accessories::Kind,
     app_badges::has_unread_toasts,
-    launcher,
+    capture, launcher,
     status::{self, AudioWatch, NetworkWatch},
     system,
     watch::RegistryWatch,
@@ -54,7 +54,7 @@ pub(super) struct State {
     audio: Option<AudioWatch>,
     network: Option<NetworkWatch>,
     signal: Option<muelle_shell::network::SignalWatch>,
-    privacy_watch: Option<RegistryWatch>,
+    privacy_watch: Option<capture::Watch>,
     settings_watch: Option<RegistryWatch>,
     /// The search button's setting has a key of its own.
     search_watch: Option<RegistryWatch>,
@@ -133,7 +133,7 @@ impl App {
             self.dock_status.network = NetworkWatch::new(hwnd, STATUS_NETWORK_CHANGED);
             self.dock_status.signal =
                 muelle_shell::network::SignalWatch::new(hwnd, STATUS_NETWORK_CHANGED);
-            self.dock_status.privacy_watch = status::watch_privacy(hwnd, STATUS_REGISTRY_CHANGED);
+            self.dock_status.privacy_watch = capture::Watch::new(hwnd, STATUS_REGISTRY_CHANGED);
             self.dock_status.settings_watch =
                 status::watch_taskbar_settings(hwnd, STATUS_REGISTRY_CHANGED);
             self.dock_status.search_watch =
@@ -182,7 +182,7 @@ impl App {
                 .bluetooth
                 .as_ref()
                 .is_some_and(bluetooth::Monitor::is_on),
-            privacy: status::privacy(),
+            privacy: capture::privacy(),
             notifications_enabled: self.config.menu_bar_notifications,
             unread_notifications: has_unread_toasts(toasts, self.dock_status.notifications_seen),
             notifications_silenced: self.notifications_silenced(),
@@ -232,9 +232,6 @@ impl App {
     }
 
     pub(super) fn dock_status_registry_changed(&mut self) -> Result<()> {
-        if let Some(watch) = &mut self.dock_status.privacy_watch {
-            watch.arm();
-        }
         if let Some(watch) = &mut self.dock_status.settings_watch {
             watch.arm();
         }
@@ -244,7 +241,7 @@ impl App {
         if !self.config.dock_status {
             return Ok(());
         }
-        let privacy = status::privacy();
+        let privacy = capture::privacy();
         let battery_percentage = status::battery_percentage_enabled();
         let buttons = status::taskbar_buttons();
         if self.dock_status.snapshot.privacy != privacy

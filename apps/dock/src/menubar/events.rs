@@ -5,7 +5,7 @@ use anyhow::Result;
 use muelle_config::Language;
 use muelle_shell::{
     app_badges::{ToastSummary, has_unread_toasts},
-    launcher,
+    capture, launcher,
     status::{self, AudioWatch, Network, Volume},
     system,
 };
@@ -40,9 +40,6 @@ use super::{
 impl MenuBar {
     /// Privacy activity or the user's taskbar preferences changed.
     pub fn registry_changed(&mut self, gfx: &Gfx) -> Result<()> {
-        if let Some(watch) = &mut self.privacy_watch {
-            watch.arm();
-        }
         if let Some(watch) = &mut self.settings_watch {
             watch.arm();
         }
@@ -53,7 +50,7 @@ impl MenuBar {
         // network/audio queries, provider scans or accessory discovery.
         self.status.buttons = status::taskbar_buttons();
         self.status.battery_percentage = status::battery_percentage_enabled();
-        self.status.privacy = status::privacy();
+        self.status.privacy = capture::privacy();
         self.status.clock_seconds = status::clock_seconds_enabled();
         self.schedule_next_second();
         let Some(mut look) = self.look.clone() else {
@@ -189,7 +186,7 @@ impl MenuBar {
             network: status::network(),
             volume: self.audio.as_mut().and_then(AudioWatch::volume),
             buttons: status::taskbar_buttons(),
-            privacy: status::privacy(),
+            privacy: capture::privacy(),
             battery_percentage: status::battery_percentage_enabled(),
             clock_seconds: status::clock_seconds_enabled(),
         };

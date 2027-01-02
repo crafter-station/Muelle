@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- The camera and microphone icons show again on Windows 11 versions that no longer write their use in the registry.
+
+### Español
+
+- Los iconos de cámara y micrófono vuelven a aparecer en las versiones de Windows 11 que ya no anotan su uso en el Registro.
+
 ## [0.1.63]
 
 ### English
