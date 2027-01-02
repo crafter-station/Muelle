@@ -17,6 +17,7 @@ mod fr;
 mod hi;
 mod id;
 mod it;
+mod ja;
 mod ko;
 mod pt;
 mod ru;
@@ -203,6 +204,7 @@ pub fn set_language(language: Language) {
         Language::Pt => UiLanguage::Portuguese,
         Language::Ru => UiLanguage::Russian,
         Language::Ko => UiLanguage::Korean,
+        Language::Ja => UiLanguage::Japanese,
         Language::Fa => UiLanguage::Persian,
         Language::Tr => UiLanguage::Turkish,
         Language::Vi => UiLanguage::Vietnamese,
@@ -222,6 +224,7 @@ pub fn set_language(language: Language) {
         UiLanguage::Portuguese => 8,
         UiLanguage::Russian => 9,
         UiLanguage::Korean => 10,
+        UiLanguage::Japanese => 18,
         UiLanguage::Persian => 11,
         UiLanguage::Turkish => 13,
         UiLanguage::German => 12,
@@ -254,6 +257,7 @@ pub fn text() -> &'static Strings {
         8 => &pt::TEXT,
         9 => &ru::TEXT,
         10 => &ko::TEXT,
+        18 => &ja::TEXT,
         11 => &fa::TEXT,
         13 => &tr::TEXT,
         12 => &de::TEXT,
@@ -278,6 +282,7 @@ pub fn language() -> Language {
         8 => Language::Pt,
         9 => Language::Ru,
         10 => Language::Ko,
+        18 => Language::Ja,
         11 => Language::Fa,
         13 => Language::Tr,
         12 => Language::De,

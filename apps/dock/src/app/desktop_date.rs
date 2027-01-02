@@ -44,6 +44,7 @@ fn texts() -> [&'static str; 3] {
         Language::Hi => ["अनुकूलित करें…", "जगह पर स्थिर रखें", "छिपाएँ"],
         Language::Id => ["Sesuaikan…", "Kunci posisi", "Sembunyikan"],
         Language::It => ["Personalizza…", "Blocca posizione", "Nascondi"],
+        Language::Ja => ["カスタマイズ…", "位置を固定", "非表示"],
         Language::Ko => ["사용자 지정…", "위치 고정", "숨기기"],
         Language::Pt => ["Personalizar…", "Fixar no lugar", "Ocultar"],
         Language::Ru => ["Настроить…", "Закрепить на месте", "Скрыть"],

@@ -9,6 +9,7 @@ import bn from "../../../apps/settings/src/i18n/bn.json";
 import pt from "../../../apps/settings/src/i18n/pt.json";
 import ru from "../../../apps/settings/src/i18n/ru.json";
 import ko from "../../../apps/settings/src/i18n/ko.json";
+import ja from "../../../apps/settings/src/i18n/ja.json";
 import tr from "../../../apps/settings/src/i18n/tr.json";
 import vi from "../../../apps/settings/src/i18n/vi.json";
 import it from "../../../apps/settings/src/i18n/it.json";
@@ -26,6 +27,7 @@ export const settingsLanguages = [
   { value: "pt", label: "Português" },
   { value: "ru", label: "Русский" },
   { value: "ko", label: "한국어" },
+  { value: "ja", label: "日本語" },
   { value: "tr", label: "Türkçe" },
   { value: "vi", label: "Tiếng Việt" },
   { value: "it", label: "Italiano" },
@@ -159,6 +161,12 @@ export const settingsText = {
     "Muelle 설정",
     "Muelle에서 시작, 다운로드 또는 휴지통을 우클릭해 독에서 제거할 수도 있습니다.",
     "미리 보기용 예시 값이며 장치 지원 여부는 다를 수 있습니다.",
+  ),
+  ja: preview(
+    ja,
+    "Muelle 設定",
+    "Muelleでスタート、ダウンロード、またはごみ箱を右クリックして「Dockから削除」を選ぶこともできます。",
+    "プレビュー用のサンプル値です。対応状況はデバイスによって異なります。",
   ),
   tr: preview(
     tr,

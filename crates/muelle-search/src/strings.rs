@@ -15,6 +15,7 @@ mod fr;
 mod hi;
 mod id;
 mod it;
+mod ja;
 mod ko;
 mod pt;
 mod ru;
@@ -166,6 +167,7 @@ pub fn for_language(language: Language) -> &'static Strings {
         Language::Pt => UiLanguage::Portuguese,
         Language::Ru => UiLanguage::Russian,
         Language::Ko => UiLanguage::Korean,
+        Language::Ja => UiLanguage::Japanese,
         Language::Fa => UiLanguage::Persian,
         Language::Tr => UiLanguage::Turkish,
         Language::Vi => UiLanguage::Vietnamese,
@@ -189,6 +191,7 @@ fn catalog(language: UiLanguage) -> &'static Strings {
         UiLanguage::Portuguese => &pt::STRINGS,
         UiLanguage::Russian => &ru::STRINGS,
         UiLanguage::Korean => &ko::STRINGS,
+        UiLanguage::Japanese => &ja::STRINGS,
         UiLanguage::Persian => &fa::STRINGS,
         UiLanguage::Turkish => &tr::STRINGS,
         UiLanguage::Vietnamese => &en::STRINGS,
@@ -203,9 +206,9 @@ mod tests {
 
     #[test]
     fn every_language_is_complete_and_keeps_its_placeholders() {
-        use Language::{Ar, Bn, De, En, Es, Fa, Fr, Hi, Id, It, Ko, Pt, Ru, Tr, Zh, ZhTw};
+        use Language::{Ar, Bn, De, En, Es, Fa, Fr, Hi, Id, It, Ja, Ko, Pt, Ru, Tr, Zh, ZhTw};
         for language in [
-            En, Es, Fr, De, Zh, ZhTw, Hi, Ar, Bn, Pt, Ru, Ko, Fa, Tr, It, Id,
+            En, Es, Fr, De, Zh, ZhTw, Hi, Ar, Bn, Pt, Ru, Ko, Ja, Fa, Tr, It, Id,
         ] {
             let s = for_language(language);
             for (text, placeholders) in [

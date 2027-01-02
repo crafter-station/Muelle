@@ -14,6 +14,7 @@ export type Language =
   | "pt"
   | "ru"
   | "ko"
+  | "ja"
   | "fa"
   | "tr"
   | "vi"

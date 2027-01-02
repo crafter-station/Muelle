@@ -30,6 +30,7 @@ pub enum Language {
     Pt,
     Ru,
     Ko,
+    Ja,
     Fa,
     Tr,
     Vi,

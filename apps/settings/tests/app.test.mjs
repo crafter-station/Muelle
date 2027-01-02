@@ -34,7 +34,7 @@ for (const file of readdirSync(source).filter((name) => /\.tsx?$/.test(name))) {
     }),
   );
 }
-const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "ar", "bn", "pt", "ru", "ko", "fa", "tr", "it", "vi", "id"].map((language) => [
+const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "ar", "bn", "pt", "ru", "ko", "ja", "fa", "tr", "it", "vi", "id"].map((language) => [
   language, JSON.parse(readFileSync(path.join(source, "i18n", `${language}.json`), "utf8")),
 ]));
 const base = {

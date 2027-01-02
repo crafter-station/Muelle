@@ -230,6 +230,7 @@ fn supported_languages_round_trip_without_changing_other_settings() -> Result<()
         ("pt", Language::Pt),
         ("ru", Language::Ru),
         ("ko", Language::Ko),
+        ("ja", Language::Ja),
         ("fa", Language::Fa),
         ("tr", Language::Tr),
         ("it", Language::It),

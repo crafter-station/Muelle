@@ -11,6 +11,7 @@ import bn from "./i18n/bn.json";
 import pt from "./i18n/pt.json";
 import ru from "./i18n/ru.json";
 import ko from "./i18n/ko.json";
+import ja from "./i18n/ja.json";
 import fa from "./i18n/fa.json";
 import tr from "./i18n/tr.json";
 import vi from "./i18n/vi.json";
@@ -32,6 +33,7 @@ const TEXTS: Record<ResolvedLanguage, Texts> = {
   pt,
   ru,
   ko,
+  ja,
   fa,
   tr,
   vi,
@@ -56,6 +58,7 @@ export const LANGUAGE_OPTIONS: readonly {
   { value: "pt", label: "Português" },
   { value: "ru", label: "Русский" },
   { value: "ko", label: "한국어" },
+  { value: "ja", label: "日本語" },
   { value: "fa", label: "فارسی" },
   { value: "tr", label: "Türkçe" },
   { value: "vi", label: "Tiếng Việt" },

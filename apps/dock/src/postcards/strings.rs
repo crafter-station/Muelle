@@ -15,6 +15,7 @@ mod fr;
 mod hi;
 mod id;
 mod it;
+mod ja;
 mod ko;
 mod pt;
 mod ru;
@@ -45,6 +46,7 @@ pub fn album() -> &'static str {
         Language::Fr => "Cartes postales",
         Language::Hi => "पोस्टकार्ड",
         Language::It => "Cartoline",
+        Language::Ja => "ポストカード",
         Language::Ko => "엽서",
         Language::Pt => "Cartões-postais",
         Language::Ru => "Открытки",
@@ -66,6 +68,7 @@ fn of(language: Language) -> &'static Texts {
         Language::Fr => &fr::TEXT,
         Language::Hi => &hi::TEXT,
         Language::It => &it::TEXT,
+        Language::Ja => &ja::TEXT,
         Language::Ko => &ko::TEXT,
         Language::Pt => &pt::TEXT,
         Language::Ru => &ru::TEXT,
@@ -92,7 +95,7 @@ pub fn character(character: MascotCharacter) -> usize {
 }
 
 #[cfg(test)]
-pub const LANGUAGES: [Language; 17] = [
+pub const LANGUAGES: [Language; 18] = [
     Language::En,
     Language::Ar,
     Language::Bn,
@@ -102,6 +105,7 @@ pub const LANGUAGES: [Language; 17] = [
     Language::Fr,
     Language::Hi,
     Language::It,
+    Language::Ja,
     Language::Ko,
     Language::Pt,
     Language::Ru,
