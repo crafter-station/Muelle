@@ -4,8 +4,14 @@
 //! mascot, gilded envelope/card/seal transforms, and deterministic pixel-art
 //! confetti trajectories driven purely by the GPU compositor.
 
+use std::sync::OnceLock;
+
 use muelle_shell::icons::IconImage;
-use windows::UI::Color;
+use windows::{
+    UI::Color,
+    Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT, SND_SYSTEM},
+    core::PCWSTR,
+};
 
 use super::window::{CANVAS, SCENE};
 
@@ -354,39 +360,57 @@ pub fn gild_card_frame(image: &IconImage) -> IconImage {
     out
 }
 
-/// 24 deterministic pixel-art confetti flakes fanning upward and outward from
-/// the golden envelope mouth (`CANVAS.0 / 2.0`).
+/// 36 deterministic pixel-art confetti flakes fanning upward and outward from
+/// the golden envelope mouth (`CANVAS.0 / 2.0`) in two celebratory waves: an
+/// initial burst as the card emerges and a second golden shower at the apex.
 #[must_use]
 pub fn confetti_burst() -> Vec<ConfettiFlake> {
-    const PALETTE: [(u8, u8, u8); 6] = [
+    const PALETTE: [(u8, u8, u8); 7] = [
         (255, 214, 70),  // bright gold
-        (255, 244, 178), // champagne sparkle
+        (255, 246, 186), // champagne sparkle
         (255, 118, 118), // festive coral
         (114, 214, 255), // sky blue
         (124, 232, 166), // mint green
         (244, 146, 214), // rose pink
+        (255, 184, 52),  // warm amber gold
     ];
     let center = CANVAS.0 / 2.0;
-    (0..24u32)
+    (0..36u32)
         .map(|i| {
-            let (r, g, b) = PALETTE[(i as usize) % PALETTE.len()];
+            let second_wave = i >= 24;
+            let wave_idx = if second_wave { i - 24 } else { i };
+            let wave_len = if second_wave { 12.0 } else { 24.0 };
+            let (r, g, b) = if second_wave && wave_idx.is_multiple_of(2) {
+                PALETTE[0]
+            } else {
+                PALETTE[(i as usize) % PALETTE.len()]
+            };
             // Spread symmetrically across left and right wings.
-            let t = (i as f32 + 0.5) / 24.0;
+            let t = (wave_idx as f32 + 0.5) / wave_len;
             let fan = t * 2.0 - 1.0; // -0.96 .. +0.96
             let jitter = (((i.wrapping_mul(37) + 11) % 13) as f32 / 12.0) - 0.5;
-            let start_x = (center + fan * 18.0).clamp(16.0, CANVAS.0 - 16.0);
-            let dx = fan * 48.0 + jitter * 12.0;
-            let lift = 46.0 + ((i.wrapping_mul(29) + 5) % 44) as f32;
-            let drop = 26.0 + ((i.wrapping_mul(19) + 7) % 38) as f32;
-            let size = match i % 3 {
-                0 => (3.0, 2.0),
+            let start_x = (center + fan * 20.0).clamp(14.0, CANVAS.0 - 14.0);
+            let dx = fan * if second_wave { 54.0 } else { 48.0 } + jitter * 12.0;
+            let lift = if second_wave {
+                58.0 + ((i.wrapping_mul(29) + 5) % 42) as f32
+            } else {
+                48.0 + ((i.wrapping_mul(29) + 5) % 46) as f32
+            };
+            let drop = 28.0 + ((i.wrapping_mul(19) + 7) % 42) as f32;
+            let size = match i % 4 {
+                0 => (4.0, 2.0),
                 1 => (2.0, 2.0),
-                _ => (2.0, 3.0),
+                2 => (2.0, 4.0),
+                _ => (3.0, 2.0),
             };
             let spin_dir = if i.is_multiple_of(2) { 1.0 } else { -1.0 };
-            let spin = spin_dir * (240.0 + ((i * 53) % 240) as f32);
-            let delay = u64::from((i * 17) % 140);
-            let duration = 980 + u64::from((i * 41) % 360);
+            let spin = spin_dir * (260.0 + ((i * 53) % 280) as f32);
+            let delay = if second_wave {
+                320 + u64::from((wave_idx * 23) % 200)
+            } else {
+                u64::from((wave_idx * 17) % 140)
+            };
+            let duration = 1040 + u64::from((i * 41) % 420);
             ConfettiFlake {
                 color: Color {
                     A: 255,
@@ -407,6 +431,188 @@ pub fn confetti_burst() -> Vec<ConfettiFlake> {
         .collect()
 }
 
+/// Handcrafted 7x7 four-point pixel-art golden sparkle (`✦`) that twinkles
+/// around the golden frame and bursts when the crown lands on the mascot.
+#[must_use]
+pub fn sparkle_sprite() -> IconImage {
+    const ART: &[&str] = &[
+        "...G...", "...Y...", "..YCY..", "GYCWCYG", "..YCY..", "...Y...", "...G...",
+    ];
+    let width = ART[0].len() as u32;
+    let height = ART.len() as u32;
+    let mut bgra = Vec::with_capacity((width * height * 4) as usize);
+    for row in ART {
+        for ch in row.bytes() {
+            let px: [u8; 4] = match ch {
+                b'G' => [64, 194, 245, 220],  // warm gold tips
+                b'Y' => [145, 234, 255, 255], // bright gold rays
+                b'C' => [205, 248, 255, 255], // champagne core
+                b'W' => [248, 253, 255, 255], // sparkling white center
+                _ => [0, 0, 0, 0],
+            };
+            bgra.extend_from_slice(&px);
+        }
+    }
+    IconImage {
+        width,
+        height,
+        bgra,
+    }
+}
+
+/// Handcrafted 15x15 golden seal-break starburst that expands and fades when
+/// the golden wax seal pops open.
+#[must_use]
+pub fn starburst_sprite() -> IconImage {
+    const ART: &[&str] = &[
+        ".......G.......",
+        ".......Y.......",
+        "..G....Y....G..",
+        "...Y..YCY..Y...",
+        "....YYCWCYY....",
+        ".....YCWCY.....",
+        "...YYCWWWCYY...",
+        "GYYYCWWNWWCYYYG",
+        "...YYCWWWCYY...",
+        ".....YCWCY.....",
+        "....YYCWCYY....",
+        "...Y..YCY..Y...",
+        "..G....Y....G..",
+        ".......Y.......",
+        ".......G.......",
+    ];
+    let width = ART[0].len() as u32;
+    let height = ART.len() as u32;
+    let mut bgra = Vec::with_capacity((width * height * 4) as usize);
+    for row in ART {
+        for ch in row.bytes() {
+            let px: [u8; 4] = match ch {
+                b'G' => [54, 184, 240, 190],
+                b'Y' => [128, 224, 255, 235],
+                b'C' => [196, 245, 255, 250],
+                b'W' => [240, 252, 255, 255],
+                b'N' => [255, 255, 255, 255],
+                _ => [0, 0, 0, 0],
+            };
+            bgra.extend_from_slice(&px);
+        }
+    }
+    IconImage {
+        width,
+        height,
+        bgra,
+    }
+}
+
+/// Synthesizes a warm celesta/glockenspiel victory fanfare once in memory as a
+/// standard 22.05 kHz 16-bit mono PCM WAV, timed to match the golden envelope
+/// anticipation (`0.05s`), seal break (`0.64s`), confetti burst (`1.16s`), and
+/// crown landing chime (`1.92s`).
+#[must_use]
+pub fn fanfare_wav() -> &'static [u8] {
+    static WAV: OnceLock<Vec<u8>> = OnceLock::new();
+    WAV.get_or_init(build_fanfare_wav)
+}
+
+/// Plays the golden completion fanfare asynchronously via Windows system audio,
+/// never blocking the UI thread and respecting the system sounds volume.
+pub fn play_fanfare() {
+    let wav = fanfare_wav();
+    // SAFETY: `fanfare_wav()` is backed by a `'static` `OnceLock<Vec<u8>>`
+    // containing a complete RIFF/WAVE buffer that outlives asynchronous playback.
+    let played = unsafe {
+        PlaySoundW(
+            PCWSTR(wav.as_ptr().cast()),
+            None,
+            SND_ASYNC | SND_MEMORY | SND_NODEFAULT | SND_SYSTEM,
+        )
+    };
+    if !played.as_bool() {
+        muelle_shell::log::line("no se pudo reproducir la fanfarria de la postal dorada");
+    }
+}
+
+fn build_fanfare_wav() -> Vec<u8> {
+    const SAMPLE_RATE: u32 = 22_050;
+    const DURATION_MS: usize = 3_000;
+    let total_samples = (SAMPLE_RATE as usize * DURATION_MS) / 1000;
+    let mut mix = vec![0.0f32; total_samples];
+
+    // (start_sec, duration_sec, freq_hz, amplitude, decay_rate, bell_brightness)
+    const NOTES: &[(f32, f32, f32, f32, f32, f32)] = &[
+        // 1. Soft anticipation pickup as the golden envelope rises.
+        (0.06, 0.34, 523.25, 0.16, 7.0, 0.10), // C5
+        (0.22, 0.36, 783.99, 0.18, 6.5, 0.12), // G5
+        // 2. Wax seal pops open with a crisp golden sparkle.
+        (0.64, 0.36, 987.77, 0.18, 8.0, 0.22),  // B5
+        (0.70, 0.38, 1318.51, 0.16, 8.5, 0.25), // E6
+        // 3. Confetti burst & card reveal: triumphant warm Cmaj9 arpeggio.
+        (1.16, 1.45, 261.63, 0.22, 2.4, 0.04), // C4 warm bass bloom
+        (1.16, 1.30, 523.25, 0.24, 3.0, 0.14), // C5
+        (1.24, 1.25, 659.25, 0.23, 3.0, 0.15), // E5
+        (1.32, 1.20, 783.99, 0.24, 2.9, 0.16), // G5
+        (1.40, 1.15, 987.77, 0.20, 3.2, 0.18), // B5
+        (1.49, 1.15, 1174.66, 0.20, 3.0, 0.20), // D6
+        // Lush golden chord at the apex.
+        (1.60, 1.30, 1046.50, 0.25, 2.2, 0.16), // C6
+        (1.60, 1.30, 1318.51, 0.20, 2.4, 0.18), // E6
+        (1.60, 1.30, 1567.98, 0.17, 2.6, 0.20), // G6
+        // 4. Playful double chime right as the crown lands on the mascot.
+        (1.92, 0.55, 1567.98, 0.16, 6.2, 0.26), // G6
+        (2.03, 0.78, 2093.00, 0.17, 4.6, 0.24), // C7
+    ];
+
+    let tau = std::f32::consts::TAU;
+    for &(start, dur, freq, amp, decay, bright) in NOTES {
+        let i0 = ((start * SAMPLE_RATE as f32) as usize).min(total_samples);
+        let len = (dur * SAMPLE_RATE as f32) as usize;
+        let i1 = (i0 + len).min(total_samples);
+        for (idx, sample) in mix[i0..i1].iter_mut().enumerate() {
+            let t = idx as f32 / SAMPLE_RATE as f32;
+            // Smooth 7ms attack eliminates clicks; exponential decay feels acoustic.
+            let attack = (t / 0.007).min(1.0);
+            let env = attack * (-decay * t).exp();
+            let overtone_env = (-decay * 2.6 * t).exp();
+            let w = tau * freq * t;
+            let tone = w.sin()
+                + 0.20 * (2.0 * w).sin() * (-decay * 1.4 * t).exp()
+                + bright * (3.0 * w).sin() * overtone_env;
+            *sample += tone * amp * env;
+        }
+    }
+
+    // Gentle tail fade-out on the last 120ms and soft-clipping for warm headroom.
+    let fade_samples = (SAMPLE_RATE as usize * 120) / 1000;
+    let data_bytes = (total_samples * 2) as u32;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes()); // PCM fmt chunk size
+    wav.extend_from_slice(&1u16.to_le_bytes()); // PCM format
+    wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+    wav.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    wav.extend_from_slice(&(SAMPLE_RATE * 2).to_le_bytes()); // byte rate
+    wav.extend_from_slice(&2u16.to_le_bytes()); // block align
+    wav.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+
+    for (i, &v) in mix.iter().enumerate() {
+        let tail = if i + fade_samples > total_samples {
+            (total_samples - i) as f32 / fade_samples as f32
+        } else {
+            1.0
+        };
+        // Soft-clip to a pleasant, non-harsh peak level.
+        let shaped = (v * 0.72).tanh() * 0.62 * tail;
+        let pcm = (shaped * i16::MAX as f32).round().clamp(-32767.0, 32767.0) as i16;
+        wav.extend_from_slice(&pcm.to_le_bytes());
+    }
+    wav
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,7 +624,7 @@ mod tests {
         let mut bgra = Vec::with_capacity((w * h * 4) as usize);
         for _y in 0..h {
             for x in 0..w {
-                if x < 40 || x >= 280 {
+                if !(40..280).contains(&x) {
                     // Outer wings outside the 4:3 center crop: bright red.
                     bgra.extend_from_slice(&[0, 0, 255, 255]);
                 } else {
@@ -482,14 +688,41 @@ mod tests {
     #[test]
     fn confetti_burst_fans_across_both_sides_with_valid_timing() {
         let flakes = confetti_burst();
-        assert_eq!(flakes.len(), 24);
+        assert_eq!(flakes.len(), 36);
         let left_count = flakes.iter().filter(|f| f.dx < 0.0).count();
         let right_count = flakes.iter().filter(|f| f.dx > 0.0).count();
-        assert!(left_count >= 10 && right_count >= 10);
+        assert!(left_count >= 15 && right_count >= 15);
         for flake in flakes {
             assert!(flake.size.0 > 0.0 && flake.size.1 > 0.0);
             assert!(flake.start_x > 0.0 && flake.start_x < CANVAS.0);
             assert!(flake.duration >= 900);
         }
+    }
+
+    #[test]
+    fn sparkles_and_fanfare_wav_are_well_formed() {
+        let star = sparkle_sprite();
+        assert_eq!((star.width, star.height), (7, 7));
+        assert!(star.bgra.as_chunks::<4>().0.iter().any(|px| px[3] > 200));
+
+        let burst = starburst_sprite();
+        assert_eq!((burst.width, burst.height), (15, 15));
+        assert!(burst.bgra.as_chunks::<4>().0.iter().any(|px| px[3] > 200));
+
+        let wav = fanfare_wav();
+        assert!(wav.len() > 44);
+        assert_eq!(&wav[0..4], b"RIFF");
+        assert_eq!(&wav[8..12], b"WAVE");
+        assert_eq!(&wav[36..40], b"data");
+        // Verify audio actually contains non-zero waveform energy.
+        let samples = &wav[44..];
+        let peak = samples
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| i16::from_le_bytes(c).unsigned_abs())
+            .max()
+            .unwrap_or(0);
+        assert!(peak > 4_000, "fanfare peak too quiet: {peak}");
     }
 }

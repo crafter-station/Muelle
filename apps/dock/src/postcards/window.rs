@@ -15,8 +15,8 @@ use windows::{
     UI::{
         Color,
         Composition::{
-            AnimationDelayBehavior, CompositionBitmapInterpolationMode, CompositionBrush,
-            CompositionStretch, CompositionSurfaceBrush, ContainerVisual,
+            AnimationDelayBehavior, AnimationIterationBehavior, CompositionBitmapInterpolationMode,
+            CompositionBrush, CompositionStretch, CompositionSurfaceBrush, ContainerVisual,
         },
     },
     Win32::Foundation::{HWND, RECT},
@@ -145,8 +145,9 @@ impl Postcard {
     }
 
     /// The secret golden completion postcard: gilded stationery, pixelated
-    /// snapshot of the user's own desktop, royal crown on the mascot, golden
-    /// shimmer sweep, and GPU pixel-art confetti when `motion` is enabled.
+    /// snapshot of the user's own desktop, royal crown drop + mascot celebration
+    /// hop, floating holographic shimmer, twinkles, GPU confetti, and synthesized
+    /// golden fanfare when `motion` is enabled.
     #[allow(clippy::too_many_arguments)]
     pub fn open_finale(
         gfx: &Gfx,
@@ -162,13 +163,18 @@ impl Postcard {
         let mut sheet = Sheet::new(gfx, from, (CANVAS.0 * cell, CANVAS.1 * cell), screen)?;
         let art = Art { gfx, cell };
         let front = art.front_finale(scene, character, motion)?;
-        let back = art.back_finale(date, character)?;
+        let back = art.back_finale(date, character, motion)?;
         art.show(&back, false)?;
         let paper = art.layer(CARD, left_of_card(), CARD_TOP)?;
-        paper.Children()?.InsertAtTop(&front)?;
-        paper.Children()?.InsertAtTop(&back)?;
+        let float_layer = art.layer(CARD, 0.0, 0.0)?;
+        float_layer.Children()?.InsertAtTop(&front)?;
+        float_layer.Children()?.InsertAtTop(&back)?;
+        paper.Children()?.InsertAtTop(&float_layer)?;
+        if motion {
+            art.play_gold_float(&float_layer)?;
+        }
         let album = art.layer(ALBUM, (CANVAS.0 - ALBUM.0) / 2.0, ALBUM_TOP)?;
-        art.paper(&album, (0.0, 0.0), ALBUM)?;
+        art.gold_paper(&album, (0.0, 0.0), ALBUM)?;
         let name = (2.0, 0.0, ALBUM.0 - 4.0, ALBUM.1);
         art.text(&album, strings::album(), name, 4.8, 0.9)?;
         if motion {
@@ -189,8 +195,11 @@ impl Postcard {
             bottom: ((y + size.1) * cell) as i32,
         };
         let opening = if motion { READY } else { 0 };
-        sheet.turn_after(Some(TURN_AFTER + 600 + opening));
+        sheet.turn_after(Some(TURN_AFTER + 1100 + opening));
         sheet.show();
+        if motion {
+            finale::play_fanfare();
+        }
         Ok(Self {
             sheet,
             front,
@@ -375,6 +384,35 @@ impl Art<'_> {
         Ok(())
     }
 
+    /// A sheet of gilded collector's paper with a burnished gold border.
+    fn gold_paper(
+        &self,
+        layer: &ContainerVisual,
+        (x, y): (f32, f32),
+        (width, height): (f32, f32),
+    ) -> Result<()> {
+        let rim = Color {
+            A: 255,
+            R: 162,
+            G: 108,
+            B: 28,
+        };
+        let fill = Color {
+            A: 255,
+            R: 255,
+            G: 238,
+            B: 178,
+        };
+        for (inset, color) in [(0.0, rim), (1.0, fill)] {
+            for (dx, dy) in [(1.0, 0.0), (0.0, 1.0)] {
+                let (dx, dy) = (inset + dx, inset + dy);
+                let size = (width - 2.0 * dx, height - 2.0 * dy);
+                self.block(layer, (x + dx, y + dy), size, color)?;
+            }
+        }
+        Ok(())
+    }
+
     fn fill(
         &self,
         layer: &ContainerVisual,
@@ -479,16 +517,37 @@ impl Art<'_> {
         self.picture(&layer, &gilded, 0.0, 0.0)?;
         let border = (CARD.0 - SCENE.0 as f32) / 2.0;
         self.picture(&layer, scene, border, border)?;
+
         let traveller = mascot::portrait(character);
-        let mascot_x = ((CARD.0 - traveller.width as f32) / 2.0).round();
-        let mascot_y = CARD.1 - 6.0 - traveller.height as f32;
-        self.picture(&layer, &traveller, mascot_x, mascot_y)?;
+        let mascot_w = traveller.width as f32;
+        let mascot_h = traveller.height as f32;
+        let mascot_x = ((CARD.0 - mascot_w) / 2.0).round();
+        let mascot_y = CARD.1 - 6.0 - mascot_h;
+        let mascot_layer = self.layer((mascot_w, mascot_h), mascot_x, mascot_y)?;
+        // Anchor squash & stretch to the mascot's feet.
+        mascot_layer.SetCenterPoint(Vector3::new(
+            mascot_w * self.cell / 2.0,
+            mascot_h * self.cell,
+            0.0,
+        ))?;
+        self.picture(&mascot_layer, &traveller, 0.0, 0.0)?;
+        layer.Children()?.InsertAtTop(&mascot_layer)?;
+
         let crown = finale::crown_sprite();
-        let crown_x = ((CARD.0 - crown.width as f32) / 2.0).round();
-        let crown_y = (mascot_y - crown.height as f32 + 1.0).max(border + 1.0);
-        self.picture(&layer, &crown, crown_x, crown_y)?;
+        let crown_w = crown.width as f32;
+        let crown_h = crown.height as f32;
+        let crown_x = ((CARD.0 - crown_w) / 2.0).round();
+        let crown_y = (mascot_y - crown_h + 1.0).max(border + 1.0);
+        let crown_layer = self.layer((crown_w, crown_h), crown_x, crown_y)?;
+        self.picture(&crown_layer, &crown, 0.0, 0.0)?;
+        layer.Children()?.InsertAtTop(&crown_layer)?;
+
         if motion {
-            self.play_gold_shimmer(&layer)?;
+            self.play_crown_drop(&crown_layer, crown_x, crown_y)?;
+            self.play_mascot_celebration(&mascot_layer, mascot_x, mascot_y)?;
+            self.play_crown_sparks(&layer, crown_x + crown_w / 2.0, crown_y + crown_h / 2.0)?;
+            self.play_gold_shimmer(&layer, SETTLE.0 + 140, true)?;
+            self.play_frame_twinkles(&layer)?;
         }
         Ok(layer)
     }
@@ -497,6 +556,7 @@ impl Art<'_> {
         &self,
         date: (i32, u32, u32),
         character: MascotCharacter,
+        motion: bool,
     ) -> Result<ContainerVisual> {
         let layer = self.layer(CARD, 0.0, 0.0)?;
         let gilded = finale::gild_card_frame(paper!("card-back"));
@@ -508,7 +568,10 @@ impl Art<'_> {
         let crown = finale::crown_sprite();
         let crown_x = (97.0 - crown.width as f32 / 2.0).round();
         let crown_y = (face_y - crown.height as f32 + 1.0).max(5.0);
-        self.picture(&layer, &crown, crown_x, crown_y)?;
+        let crown_layer =
+            self.layer((crown.width as f32, crown.height as f32), crown_x, crown_y)?;
+        self.picture(&crown_layer, &crown, 0.0, 0.0)?;
+        layer.Children()?.InsertAtTop(&crown_layer)?;
         let (title, message, note) = strings::finale();
         self.text(
             &layer,
@@ -520,11 +583,251 @@ impl Art<'_> {
         self.text(&layer, title, (4.0, 7.0, 31.0, 34.0), 5.6, 1.0)?;
         self.text(&layer, message, (7.0, 46.0, 106.0, 25.0), 6.2, 0.95)?;
         self.text(&layer, note, (7.0, 73.0, 106.0, 15.0), 4.8, 0.65)?;
+        if motion {
+            self.play_crown_nod(&crown_layer)?;
+            self.play_gold_shimmer(&layer, 600, true)?;
+        }
         Ok(layer)
     }
 
-    /// A single GPU-driven golden sheen gliding across the secret card as it settles.
-    fn play_gold_shimmer(&self, card: &ContainerVisual) -> Result<()> {
+    /// Subtle GPU levitation once the golden card settles (0% idle CPU).
+    fn play_gold_float(&self, layer: &ContainerVisual) -> Result<()> {
+        let ease = self.ease()?;
+        let bob = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        bob.InsertKeyFrame(0.0, Vector3::new(0.0, 0.0, 0.0))?;
+        bob.InsertKeyFrameWithEasingFunction(0.5, Vector3::new(0.0, -1.8 * self.cell, 0.0), &ease)?;
+        bob.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(0.0, 0.0, 0.0), &ease)?;
+        bob.SetDuration(ticks(3200))?;
+        bob.SetDelayTime(ticks(READY))?;
+        bob.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        bob.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        layer.StartAnimation(h!("Offset"), &bob)?;
+        Ok(())
+    }
+
+    /// Drops the golden crown onto the mascot's head with a lively bounce and
+    /// gentle tilt right as the golden card settles.
+    fn play_crown_drop(&self, crown: &ContainerVisual, x: f32, y: f32) -> Result<()> {
+        const DROP_START: u64 = 1660;
+        const DROP_DURATION: u64 = 780;
+        let ease = self.ease()?;
+
+        let fall = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        fall.InsertKeyFrame(
+            0.0,
+            Vector3::new(x * self.cell, (y - 32.0) * self.cell, 0.0),
+        )?;
+        // Hits the mascot's head at 0.34 (~1925ms, synced with the chime).
+        fall.InsertKeyFrameWithEasingFunction(
+            0.34,
+            Vector3::new(x * self.cell, (y + 1.0) * self.cell, 0.0),
+            &ease,
+        )?;
+        // Rides upward with the mascot's celebration hop.
+        fall.InsertKeyFrameWithEasingFunction(
+            0.58,
+            Vector3::new(x * self.cell, (y - 6.5) * self.cell, 0.0),
+            &ease,
+        )?;
+        fall.InsertKeyFrameWithEasingFunction(
+            0.84,
+            Vector3::new(x * self.cell, (y + 0.5) * self.cell, 0.0),
+            &ease,
+        )?;
+        fall.InsertKeyFrame(1.0, Vector3::new(x * self.cell, y * self.cell, 0.0))?;
+        fall.SetDuration(ticks(DROP_DURATION))?;
+        fall.SetDelayTime(ticks(DROP_START))?;
+        fall.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        crown.StartAnimation(h!("Offset"), &fall)?;
+
+        let appear = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        appear.InsertKeyFrame(0.0, 0.0)?;
+        appear.InsertKeyFrame(0.18, 1.0)?;
+        appear.InsertKeyFrame(1.0, 1.0)?;
+        appear.SetDuration(ticks(DROP_DURATION))?;
+        appear.SetDelayTime(ticks(DROP_START))?;
+        appear.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        crown.StartAnimation(h!("Opacity"), &appear)?;
+
+        let tilt = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        tilt.InsertKeyFrame(0.0, -18.0)?;
+        tilt.InsertKeyFrameWithEasingFunction(0.34, 7.0, &ease)?;
+        tilt.InsertKeyFrameWithEasingFunction(0.62, -5.0, &ease)?;
+        tilt.InsertKeyFrameWithEasingFunction(0.85, 2.5, &ease)?;
+        tilt.InsertKeyFrame(1.0, 0.0)?;
+        tilt.SetDuration(ticks(DROP_DURATION))?;
+        tilt.SetDelayTime(ticks(DROP_START))?;
+        tilt.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        crown.StartAnimation(h!("RotationAngleInDegrees"), &tilt)?;
+        Ok(())
+    }
+
+    /// Subtle royal sway on the stamp's crown on the back of the golden card.
+    fn play_crown_nod(&self, crown: &ContainerVisual) -> Result<()> {
+        let ease = self.ease()?;
+        let sway = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        sway.InsertKeyFrame(0.0, 0.0)?;
+        sway.InsertKeyFrameWithEasingFunction(0.25, -4.5, &ease)?;
+        sway.InsertKeyFrameWithEasingFunction(0.75, 4.5, &ease)?;
+        sway.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+        sway.SetDuration(ticks(3400))?;
+        sway.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        crown.StartAnimation(h!("RotationAngleInDegrees"), &sway)?;
+        Ok(())
+    }
+
+    /// Joyful squash-and-stretch celebration hop the moment the crown lands.
+    fn play_mascot_celebration(&self, mascot: &ContainerVisual, x: f32, y: f32) -> Result<()> {
+        const LAND: u64 = 1915;
+        const HOP_DUR: u64 = 560;
+        let ease = self.ease()?;
+
+        let squash = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        squash.InsertKeyFrame(0.0, Vector3::new(1.0, 1.0, 1.0))?;
+        squash.InsertKeyFrame(0.18, Vector3::new(1.13, 0.87, 1.0))?;
+        squash.InsertKeyFrameWithEasingFunction(0.45, Vector3::new(0.92, 1.11, 1.0), &ease)?;
+        squash.InsertKeyFrame(0.78, Vector3::new(1.05, 0.95, 1.0))?;
+        squash.InsertKeyFrame(1.0, Vector3::new(1.0, 1.0, 1.0))?;
+        squash.SetDuration(ticks(HOP_DUR))?;
+        squash.SetDelayTime(ticks(LAND))?;
+        squash.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        mascot.StartAnimation(h!("Scale"), &squash)?;
+
+        let jump = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        jump.InsertKeyFrame(0.0, Vector3::new(x * self.cell, y * self.cell, 0.0))?;
+        jump.InsertKeyFrame(0.18, Vector3::new(x * self.cell, y * self.cell, 0.0))?;
+        jump.InsertKeyFrameWithEasingFunction(
+            0.48,
+            Vector3::new(x * self.cell, (y - 5.5) * self.cell, 0.0),
+            &ease,
+        )?;
+        jump.InsertKeyFrameWithEasingFunction(
+            0.80,
+            Vector3::new(x * self.cell, y * self.cell, 0.0),
+            &ease,
+        )?;
+        jump.InsertKeyFrame(1.0, Vector3::new(x * self.cell, y * self.cell, 0.0))?;
+        jump.SetDuration(ticks(HOP_DUR))?;
+        jump.SetDelayTime(ticks(LAND))?;
+        jump.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        mascot.StartAnimation(h!("Offset"), &jump)?;
+        Ok(())
+    }
+
+    /// Four golden pixel sparkles bursting outward when the crown lands.
+    fn play_crown_sparks(&self, card: &ContainerVisual, cx: f32, cy: f32) -> Result<()> {
+        let star = finale::sparkle_sprite();
+        let half_w = star.width as f32 / 2.0;
+        let half_h = star.height as f32 / 2.0;
+        let ease = self.ease()?;
+        const OFFSETS: &[(f32, f32, u64)] = &[
+            (-12.0, -7.0, 0),
+            (12.0, -7.0, 35),
+            (-9.0, 4.0, 65),
+            (9.0, 4.0, 95),
+        ];
+        for &(dx, dy, stagger) in OFFSETS {
+            let spark = self.layer(
+                (star.width as f32, star.height as f32),
+                cx - half_w,
+                cy - half_h,
+            )?;
+            spark.SetOpacity(0.0)?;
+            self.picture(&spark, &star, 0.0, 0.0)?;
+            card.Children()?.InsertAtTop(&spark)?;
+
+            let start = 1920 + stagger;
+            let dur = 540;
+            let move_anim = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+            move_anim.InsertKeyFrame(
+                0.0,
+                Vector3::new((cx - half_w) * self.cell, (cy - half_h) * self.cell, 0.0),
+            )?;
+            move_anim.InsertKeyFrameWithEasingFunction(
+                1.0,
+                Vector3::new(
+                    (cx + dx - half_w) * self.cell,
+                    (cy + dy - half_h) * self.cell,
+                    0.0,
+                ),
+                &ease,
+            )?;
+            move_anim.SetDuration(ticks(dur))?;
+            move_anim.SetDelayTime(ticks(start))?;
+            move_anim.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            spark.StartAnimation(h!("Offset"), &move_anim)?;
+
+            let pop = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+            pop.InsertKeyFrame(0.0, Vector3::new(0.2, 0.2, 1.0))?;
+            pop.InsertKeyFrameWithEasingFunction(0.42, Vector3::new(1.15, 1.15, 1.0), &ease)?;
+            pop.InsertKeyFrame(1.0, Vector3::new(0.1, 0.1, 1.0))?;
+            pop.SetDuration(ticks(dur))?;
+            pop.SetDelayTime(ticks(start))?;
+            pop.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            spark.StartAnimation(h!("Scale"), &pop)?;
+
+            let fade = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+            fade.InsertKeyFrame(0.0, 0.0)?;
+            fade.InsertKeyFrame(0.22, 1.0)?;
+            fade.InsertKeyFrame(0.75, 0.85)?;
+            fade.InsertKeyFrame(1.0, 0.0)?;
+            fade.SetDuration(ticks(dur))?;
+            fade.SetDelayTime(ticks(start))?;
+            fade.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            spark.StartAnimation(h!("Opacity"), &fade)?;
+        }
+        Ok(())
+    }
+
+    /// Six pixel-art golden stars twinkling gently around the golden border
+    /// on the GPU while the card is displayed.
+    fn play_frame_twinkles(&self, card: &ContainerVisual) -> Result<()> {
+        let star = finale::sparkle_sprite();
+        let sw = star.width as f32;
+        let sh = star.height as f32;
+        let ease = self.ease()?;
+        // (x, y, delay_ms, cycle_ms)
+        const SPOTS: &[(f32, f32, u64, u64)] = &[
+            (2.0, 2.0, 1950, 2600),
+            (CARD.0 - 9.0, 3.0, 2350, 2800),
+            (3.0, CARD.1 - 10.0, 2700, 3000),
+            (CARD.0 - 10.0, CARD.1 - 9.0, 2150, 2700),
+            (CARD.0 * 0.34, 1.0, 2500, 3200),
+            (CARD.0 * 0.72, CARD.1 - 8.0, 2900, 2900),
+        ];
+        for &(x, y, delay, cycle) in SPOTS {
+            let twinkle = self.layer((sw, sh), x, y)?;
+            twinkle.SetOpacity(0.0)?;
+            self.picture(&twinkle, &star, 0.0, 0.0)?;
+            card.Children()?.InsertAtTop(&twinkle)?;
+
+            let scale = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+            scale.InsertKeyFrame(0.0, Vector3::new(0.25, 0.25, 1.0))?;
+            scale.InsertKeyFrameWithEasingFunction(0.22, Vector3::new(1.05, 1.05, 1.0), &ease)?;
+            scale.InsertKeyFrameWithEasingFunction(0.46, Vector3::new(0.25, 0.25, 1.0), &ease)?;
+            scale.InsertKeyFrame(1.0, Vector3::new(0.25, 0.25, 1.0))?;
+            scale.SetDuration(ticks(cycle))?;
+            scale.SetDelayTime(ticks(delay))?;
+            scale.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            scale.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+            twinkle.StartAnimation(h!("Scale"), &scale)?;
+
+            let opacity = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+            opacity.InsertKeyFrame(0.0, 0.0)?;
+            opacity.InsertKeyFrame(0.18, 0.95)?;
+            opacity.InsertKeyFrame(0.44, 0.0)?;
+            opacity.InsertKeyFrame(1.0, 0.0)?;
+            opacity.SetDuration(ticks(cycle))?;
+            opacity.SetDelayTime(ticks(delay))?;
+            opacity.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+            opacity.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+            twinkle.StartAnimation(h!("Opacity"), &opacity)?;
+        }
+        Ok(())
+    }
+
+    /// Periodic holographic golden sheen gliding diagonally across the card.
+    fn play_gold_shimmer(&self, card: &ContainerVisual, start: u64, repeat: bool) -> Result<()> {
         let clip = self
             .gfx
             .compositor
@@ -532,44 +835,56 @@ impl Art<'_> {
         card.SetClip(&clip)?;
         let sheen = self.gfx.compositor.CreateSpriteVisual()?;
         let brush = self.gfx.compositor.CreateColorBrushWithColor(Color {
-            A: 72,
+            A: 78,
             R: 255,
-            G: 244,
-            B: 178,
+            G: 246,
+            B: 184,
         })?;
         sheen.SetBrush(&brush)?;
-        sheen.SetSize(Vector2::new(18.0 * self.cell, (CARD.1 + 40.0) * self.cell))?;
+        sheen.SetSize(Vector2::new(20.0 * self.cell, (CARD.1 + 42.0) * self.cell))?;
         sheen.SetRotationAngleInDegrees(16.0)?;
         sheen.SetOpacity(0.0)?;
         card.Children()?.InsertAtTop(&sheen)?;
 
-        let start = SETTLE.0 + 180;
-        let duration = 820;
+        let cycle = if repeat { 4200 } else { 860 };
+        let sweep_end = if repeat { 0.22 } else { 1.0 };
         let slide = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
-        slide.InsertKeyFrame(0.0, Vector3::new(-32.0 * self.cell, -18.0 * self.cell, 0.0))?;
+        slide.InsertKeyFrame(0.0, Vector3::new(-34.0 * self.cell, -18.0 * self.cell, 0.0))?;
         slide.InsertKeyFrameWithEasingFunction(
-            1.0,
-            Vector3::new((CARD.0 + 28.0) * self.cell, -18.0 * self.cell, 0.0),
+            sweep_end,
+            Vector3::new((CARD.0 + 30.0) * self.cell, -18.0 * self.cell, 0.0),
             &self.ease()?,
         )?;
-        slide.SetDuration(ticks(duration))?;
+        if repeat {
+            slide.InsertKeyFrame(
+                1.0,
+                Vector3::new((CARD.0 + 30.0) * self.cell, -18.0 * self.cell, 0.0),
+            )?;
+            slide.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        }
+        slide.SetDuration(ticks(cycle))?;
         slide.SetDelayTime(ticks(start))?;
         slide.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
         sheen.StartAnimation(h!("Offset"), &slide)?;
 
         let glow = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
         glow.InsertKeyFrame(0.0, 0.0)?;
-        glow.InsertKeyFrame(0.25, 1.0)?;
-        glow.InsertKeyFrame(0.75, 1.0)?;
-        glow.InsertKeyFrame(1.0, 0.0)?;
-        glow.SetDuration(ticks(duration))?;
+        glow.InsertKeyFrame(sweep_end * 0.28, 1.0)?;
+        glow.InsertKeyFrame(sweep_end * 0.72, 0.9)?;
+        glow.InsertKeyFrame(sweep_end, 0.0)?;
+        if repeat {
+            glow.InsertKeyFrame(1.0, 0.0)?;
+            glow.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        }
+        glow.SetDuration(ticks(cycle))?;
         glow.SetDelayTime(ticks(start))?;
         glow.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
         sheen.StartAnimation(h!("Opacity"), &glow)?;
         Ok(())
     }
 
-    /// Launches 24 pixel-art confetti flakes from the envelope mouth on the GPU.
+    /// Launches 36 pixel-art confetti flakes from the envelope mouth on the GPU
+    /// in two celebratory waves.
     fn play_confetti(&self, root: &ContainerVisual) -> Result<()> {
         let launch_y = ENVELOPE_TOP + 12.0;
         let ease = self.ease()?;
@@ -627,6 +942,75 @@ impl Art<'_> {
         Ok(())
     }
 
+    /// Excited shimmy and heartbeat pulse right before the golden seal breaks.
+    fn play_envelope_anticipation(&self, visual: &ContainerVisual) -> Result<()> {
+        const START: u64 = 410;
+        const DUR: u64 = 230;
+        let wobble = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        wobble.InsertKeyFrame(0.0, 0.0)?;
+        wobble.InsertKeyFrame(0.20, -2.8)?;
+        wobble.InsertKeyFrame(0.45, 3.0)?;
+        wobble.InsertKeyFrame(0.70, -2.0)?;
+        wobble.InsertKeyFrame(0.88, 1.6)?;
+        wobble.InsertKeyFrame(1.0, 0.0)?;
+        wobble.SetDuration(ticks(DUR))?;
+        wobble.SetDelayTime(ticks(START))?;
+        wobble.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        visual.StartAnimation(h!("RotationAngleInDegrees"), &wobble)?;
+
+        let pulse = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        pulse.InsertKeyFrame(0.0, Vector3::new(1.0, 1.0, 1.0))?;
+        pulse.InsertKeyFrame(0.55, Vector3::new(1.045, 1.045, 1.0))?;
+        pulse.InsertKeyFrame(1.0, Vector3::new(1.0, 1.0, 1.0))?;
+        pulse.SetDuration(ticks(DUR))?;
+        pulse.SetDelayTime(ticks(START))?;
+        pulse.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        visual.StartAnimation(h!("Scale"), &pulse)?;
+        Ok(())
+    }
+
+    /// Expanding radial starburst flash centered on the wax seal when it pops.
+    fn play_seal_starburst(&self, ahead: &ContainerVisual) -> Result<()> {
+        let burst = finale::starburst_sprite();
+        let bw = burst.width as f32;
+        let bh = burst.height as f32;
+        // Centered over the wax seal at (50.5, 36.0), approx 27x27 sprite.
+        let bx = 64.0 - bw / 2.0;
+        let by = 49.5 - bh / 2.0;
+        let layer = self.layer((bw, bh), bx, by)?;
+        layer.SetOpacity(0.0)?;
+        self.picture(&layer, &burst, 0.0, 0.0)?;
+        ahead.Children()?.InsertAtTop(&layer)?;
+
+        let ease = self.ease()?;
+        let dur = 360;
+        let expand = self.gfx.compositor.CreateVector3KeyFrameAnimation()?;
+        expand.InsertKeyFrame(0.0, Vector3::new(0.3, 0.3, 1.0))?;
+        expand.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(2.4, 2.4, 1.0), &ease)?;
+        expand.SetDuration(ticks(dur))?;
+        expand.SetDelayTime(ticks(UNSEAL.0))?;
+        expand.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        layer.StartAnimation(h!("Scale"), &expand)?;
+
+        let spin = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        spin.InsertKeyFrame(0.0, 0.0)?;
+        spin.InsertKeyFrame(1.0, 45.0)?;
+        spin.SetDuration(ticks(dur))?;
+        spin.SetDelayTime(ticks(UNSEAL.0))?;
+        spin.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        layer.StartAnimation(h!("RotationAngleInDegrees"), &spin)?;
+
+        let fade = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        fade.InsertKeyFrame(0.0, 0.0)?;
+        fade.InsertKeyFrame(0.20, 1.0)?;
+        fade.InsertKeyFrame(1.0, 0.0)?;
+        fade.SetDuration(ticks(dur))?;
+        fade.SetDelayTime(ticks(UNSEAL.0))?;
+        fade.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        layer.StartAnimation(h!("Opacity"), &fade)?;
+        Ok(())
+    }
+
     fn show(&self, side: &ContainerVisual, shown: bool) -> Result<()> {
         side.SetScale(Vector3::new(if shown { 1.0 } else { 0.0 }, 1.0, 1.0))?;
         Ok(())
@@ -673,6 +1057,9 @@ impl Art<'_> {
         layers.InsertAtTop(card)?;
         layers.InsertAtTop(&ahead)?;
         if golden {
+            self.play_envelope_anticipation(&behind)?;
+            self.play_envelope_anticipation(&ahead)?;
+            self.play_seal_starburst(&ahead)?;
             self.play_confetti(root)?;
         }
 
