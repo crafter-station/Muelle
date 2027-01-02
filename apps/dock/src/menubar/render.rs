@@ -38,7 +38,7 @@ use super::{
     },
     merged::{MergedClip, Reveal, content_span, merged_span, merged_surface, tint_of, tint_panel},
     paint::{add_rounded_box, add_visual, retained_rounded_box, rgba},
-    pressed_fill,
+    pressed_fill, status_popovers,
     usage_capsules::{draw_groups, draw_ring_usage, groups_width, resize_usage, usage_groups},
     volume_mixer,
     window::{HitZones, set_hit_zones},
@@ -524,6 +524,7 @@ impl MenuBar {
         self.volume_controls = None;
         self.app_volume_controls.clear();
         self.app_tip_zones.clear();
+        self.cc_sliders.clear();
         self.progress_controls = None;
         self.usage_viewport = None;
         self.library_viewport = None;
@@ -613,8 +614,60 @@ impl MenuBar {
             Some(Island::Volume) => speaker.filter(|_| look.status.volume.is_some()),
             _ => None,
         };
+        let status_icon_zone = look
+            .panel
+            .and_then(status_popovers::PopoverKind::from_island)
+            .and_then(|kind| {
+                let wanted = self.status_anchor_action.unwrap_or_else(|| kind.action());
+                let zone = self
+                    .zones
+                    .iter()
+                    .find(|(_, _, action)| *action == wanted)
+                    .or_else(|| self.zones.iter().find(|(_, _, action)| *action == kind.action()))
+                    .or_else(|| self.zones.iter().find(|(_, _, action)| *action == Action::QuickSettings))
+                    .or_else(|| self.zones.iter().find(|(_, _, action)| *action == Action::Clock))
+                    .map(|(left, right, _)| (*left, *right));
+                zone.map(|bounds| (kind, bounds))
+            });
         self.icon_row_span = Span::default();
-        if let Some((left, right)) = icon_zone {
+        if let Some((kind, (left, right))) = status_icon_zone {
+            let center = (left + right) / 2.0;
+            let span = status_popovers::status_popover_span(kind, center, width, look.scale);
+            let panel_top = height + px(PANEL_GAP);
+            let panel_h = px(look.panel_height());
+            let theme = look.popup_theme();
+            let panel_group = c.CreateContainerVisual()?;
+            let panel_layers = panel_group.Children()?;
+            let geometry = IslandGeometry::new(span, panel_top, look);
+            let content = popup_surface(
+                gfx,
+                theme,
+                &panel_layers,
+                geometry,
+                panel_h,
+                px(18.0),
+            )?;
+            self.draw_status_popover(gfx, &content, geometry, panel_h, look, kind)?;
+            layers.InsertAtTop(&panel_group)?;
+            let prev_panel = self.look.as_ref().and_then(|prev| prev.panel);
+            if system::animations_enabled() && prev_panel != look.panel {
+                let anchor_x = center.clamp(span.left + px(16.0), span.right - px(16.0));
+                let _ = animate_volume_enter(
+                    gfx,
+                    &panel_group,
+                    anchor_x,
+                    height,
+                    px(8.0),
+                    false,
+                );
+            }
+            self.panel_visual = Some(panel_group);
+            self.panel_span = span;
+            self.icon_row_span = Span {
+                left: span.left.min(left),
+                right: span.right.max(right),
+            };
+        } else if let Some((left, right)) = icon_zone {
             let center = (left + right) / 2.0;
             let layout = volume_mixer::vertical_volume_layout(
                 center,
@@ -742,9 +795,12 @@ impl MenuBar {
                 right: bounding_span.right.max(right),
             };
         }
-        // While the slider is open, a click on the speaker reaches the bar
-        // (to close it) instead of dismissing it first from the hook.
-        let (speaker_left, speaker_right) = icon_zone.unwrap_or_default();
+        // While a status popover or volume slider is open, clicking its icon
+        // reaches the bar (to toggle it closed) instead of dismissing from the hook first.
+        let (speaker_left, speaker_right) = status_icon_zone
+            .map(|(_, zone)| zone)
+            .or(icon_zone)
+            .unwrap_or_default();
         if let Some(drag) = self.volume_drag {
             let new_span = self.island_hits.iter().find_map(|hit| match hit.action {
                 IslandAction::Volume(span) => Some(span),
@@ -1116,7 +1172,14 @@ impl MenuBar {
                         }
                     }
                 }
-                Island::Volume | Island::Notice | Island::Shelf => {}
+                Island::Volume
+                | Island::Notice
+                | Island::Shelf
+                | Island::ControlCenter
+                | Island::Wifi
+                | Island::Bluetooth
+                | Island::Battery
+                | Island::Notifications => {}
                 Island::Usage => {
                     let anchors = match style {
                         _ if groups.is_some() => draw_groups(
@@ -1151,7 +1214,14 @@ impl MenuBar {
             let (left, right) = match kind {
                 Island::Music => (span.left, divider.unwrap_or(span.right)),
                 Island::Usage => (divider.unwrap_or(span.left), span.right),
-                Island::Volume | Island::Notice | Island::Shelf => (span.left, span.right),
+                Island::Volume
+                | Island::Notice
+                | Island::Shelf
+                | Island::ControlCenter
+                | Island::Wifi
+                | Island::Bluetooth
+                | Island::Battery
+                | Island::Notifications => (span.left, span.right),
             };
             self.island_hits.push(IslandHit {
                 bounds: (left, 0.0, right, bar_height),
@@ -1164,7 +1234,15 @@ impl MenuBar {
             let desired = px(match kind {
                 Island::Music if card => PLAYER_CARD_WIDTH,
                 Island::Music => 360.0,
-                Island::Usage | Island::Volume | Island::Notice | Island::Shelf => {
+                Island::Usage
+                | Island::Volume
+                | Island::Notice
+                | Island::Shelf
+                | Island::ControlCenter
+                | Island::Wifi
+                | Island::Bluetooth
+                | Island::Battery
+                | Island::Notifications => {
                     ISLAND_EXPANDED_WIDTH
                 }
             });
@@ -1294,7 +1372,14 @@ impl MenuBar {
                     Island::Usage => {
                         self.draw_usage_panel(gfx, &content, geometry, height, look, &providers)?
                     }
-                    Island::Volume | Island::Notice | Island::Shelf => {}
+                    Island::Volume
+                | Island::Notice
+                | Island::Shelf
+                | Island::ControlCenter
+                | Island::Wifi
+                | Island::Bluetooth
+                | Island::Battery
+                | Island::Notifications => {}
                 }
                 layers.InsertAtTop(&panel_group)?;
                 self.animate_merged(gfx, look, &group, &clip, closed)?;
@@ -1394,7 +1479,14 @@ impl MenuBar {
                 Island::Usage => {
                     self.draw_usage_panel(gfx, &content, geometry, height, look, &providers)?
                 }
-                Island::Volume | Island::Notice | Island::Shelf => {}
+                Island::Volume
+                | Island::Notice
+                | Island::Shelf
+                | Island::ControlCenter
+                | Island::Wifi
+                | Island::Bluetooth
+                | Island::Battery
+                | Island::Notifications => {}
             }
             layers.InsertAtTop(&panel_group)?;
             let prev_panel = self.look.as_ref().and_then(|prev| prev.panel);

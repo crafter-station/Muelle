@@ -30,6 +30,7 @@ pub(crate) mod panels;
 mod render;
 pub(crate) mod shelf_panel;
 mod status_menu;
+pub(crate) mod status_popovers;
 pub(crate) mod status_tip;
 mod tray_drag;
 mod usage_capsules;
@@ -184,6 +185,8 @@ const ACCESSORIES_CHANGED: u32 = WM_APP + 30;
 const SHELF_DRAG: u32 = WM_APP + 57;
 /// Posted by `AppVolumeWorker` when background session/icon loading finishes.
 const APP_SESSIONS_LOADED: u32 = WM_APP + 58;
+const STATUS_POPOVER_UPDATED: u32 = WM_APP + 59;
+const STATUS_SLIDER_TIMER: usize = 14;
 
 const CLOCK_TIMER: usize = 1;
 const POINTER_TIMER: usize = 2;
@@ -457,6 +460,7 @@ struct Look {
     shelf_dropping: bool,
     volume_mixer_expanded: bool,
     app_sessions: Vec<volume_mixer::AppSessionView>,
+    status_popover: status_popovers::StatusPopoverData,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -554,6 +558,8 @@ impl Look {
             Some(Island::Notice) => NOTICE_HEIGHT,
             Some(Island::Usage) => self.usage_content_height(),
             Some(Island::Shelf) => shelf_panel::height(&self.shelf),
+            Some(island) => status_popovers::PopoverKind::from_island(island)
+                .map_or(0.0, |kind| status_popovers::status_popover_height(kind, self)),
             None => 0.0,
         }
     }
@@ -583,12 +589,37 @@ pub(crate) enum Island {
     Notice,
     /// Copies of files dropped on the bar, to drag into another app.
     Shelf,
+    /// macOS-style Control Center popover anchored under the top bar.
+    ControlCenter,
+    /// macOS-style Wi-Fi popover anchored under the Wi-Fi icon.
+    Wifi,
+    /// macOS-style Bluetooth popover anchored under the Bluetooth icon.
+    Bluetooth,
+    /// macOS-style Battery & Power Plan popover anchored under the battery icon.
+    Battery,
+    /// macOS-style Notification Center + mini calendar popover.
+    Notifications,
 }
 
 impl Island {
     /// Whether it hangs under an icon of the bar rather than the island.
     fn hangs_from_icon(self) -> bool {
-        self == Island::Volume
+        matches!(
+            self,
+            Self::Volume
+                | Self::ControlCenter
+                | Self::Wifi
+                | Self::Bluetooth
+                | Self::Battery
+                | Self::Notifications
+        )
+    }
+
+    /// Only the lightweight volume capsule closes when the pointer slides off
+    /// the icon sideways; clickable macOS-style popovers stay open until the
+    /// user clicks outside, presses Escape, or clicks the icon again.
+    fn dismisses_on_pointer_leave(self) -> bool {
+        self == Self::Volume
     }
 }
 
@@ -674,6 +705,8 @@ pub(crate) enum IslandAction {
     ShelfItem(u64),
     ShelfRemove(u64),
     ShelfClear,
+    Status(status_popovers::StatusCmd),
+    CcSlider(status_popovers::CcSliderKind, VolumeTrack),
 }
 
 /// Identifies a cached cover brush (either real embedded/SMTC artwork or one
@@ -1234,6 +1267,14 @@ pub struct MenuBar {
     app_volume_controls: Vec<(usize, AppSliderControls)>,
     pending_app_volume: Option<(usize, u8)>,
     app_tip_zones: Vec<(usize, (f32, f32, f32, f32))>,
+    /// macOS-style status popovers (Control Center, Wi-Fi, Bluetooth, Battery, Notifications).
+    status_worker: status_popovers::StatusPopoverWorker,
+    status_back_to_cc: bool,
+    status_anchor_action: Option<Action>,
+    status_scroll: usize,
+    cc_sliders: Vec<status_popovers::CcSliderControl>,
+    cc_slider_drag: Option<(status_popovers::CcSliderKind, VolumeTrack)>,
+    pending_brightness: Option<u8>,
 }
 
 /// What a copy of the bar on another display needs of its own.
@@ -1273,6 +1314,8 @@ pub enum MirrorEvent {
     VolumeFlush,
     AppVolumeFlush,
     AppSessionsLoaded,
+    StatusPopoverUpdated,
+    StatusSliderFlush,
     ProgressTick,
     Dismiss,
     /// A key for its music popup, and whether it is a repetition.

@@ -66,6 +66,25 @@ fn silences(quiet: bool, enabled: Option<u32>) -> bool {
     quiet || enabled == Some(0)
 }
 
+/// Turns per-user Windows toast notifications on or off (`ToastEnabled`).
+/// The existing `RegistryWatch` updates the menu bar bell automatically.
+pub fn set_toasts_enabled(enabled: bool) -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegSetKeyValueW};
+    let value: u32 = u32::from(enabled);
+    // SAFETY: Writes one DWORD under HKCU PushNotifications.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            PUSH_NOTIFICATIONS,
+            w!("ToastEnabled"),
+            REG_DWORD.0,
+            Some((&raw const value).cast()),
+            size_of::<u32>() as u32,
+        )
+        .is_ok()
+    }
+}
+
 /// The do not disturb mode, read off the UI thread: asking Windows takes a few
 /// milliseconds, more while signing in.
 struct ModeWatch {

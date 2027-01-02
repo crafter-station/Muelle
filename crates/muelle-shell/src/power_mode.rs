@@ -138,6 +138,141 @@ pub fn set(mode: PowerMode) -> bool {
     overlay().is_some_and(|calls| unsafe { (calls.set)(mode.overlay()) } == 0)
 }
 
+/// A Windows power scheme (Balanced, Power saver, High performance, Ultimate,
+/// or any user-created plan).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PowerPlan {
+    pub guid: GUID,
+    pub name: String,
+    pub active: bool,
+}
+
+/// Combined power snapshot for the Battery popover: works on every power plan
+/// (including High performance), plus Windows overlay modes when Balanced is
+/// active.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PowerSummary {
+    pub plans: Vec<PowerPlan>,
+    /// `Some(mode)` only when the Balanced plan is active and overlays exist.
+    pub mode: Option<Option<PowerMode>>,
+}
+
+fn active_plan_guid() -> Option<GUID> {
+    let mut plan: *mut GUID = std::ptr::null_mut();
+    // SAFETY: Windows allocates the GUID; we copy and free it immediately.
+    unsafe {
+        if PowerGetActiveScheme(None, &raw mut plan).is_err() || plan.is_null() {
+            return None;
+        }
+        let guid = *plan;
+        LocalFree(Some(HLOCAL(plan.cast())));
+        Some(guid)
+    }
+}
+
+fn plan_friendly_name(guid: &GUID) -> Option<String> {
+    use windows::Win32::System::Power::PowerReadFriendlyName;
+    let mut size = 0u32;
+    // SAFETY: Query required buffer size first.
+    let _ = unsafe { PowerReadFriendlyName(None, Some(guid), None, None, None, &mut size) };
+    if size < 2 {
+        return None;
+    }
+    let mut buf = vec![0u8; size as usize];
+    // SAFETY: Buffer matches `size` reported by Windows.
+    let err = unsafe {
+        PowerReadFriendlyName(
+            None,
+            Some(guid),
+            None,
+            None,
+            Some(buf.as_mut_ptr()),
+            &mut size,
+        )
+    };
+    if err.0 != 0 {
+        return None;
+    }
+    let units: Vec<u16> = buf[..(size as usize).min(buf.len())]
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .take_while(|&c| c != 0)
+        .collect();
+    let name = String::from_utf16_lossy(&units).trim().to_owned();
+    (!name.is_empty()).then_some(name)
+}
+
+/// Lists all Windows power plans (Power saver, Balanced, High performance,
+/// custom plans). Never spawns `powercfg.exe`.
+#[must_use]
+pub fn plans() -> Vec<PowerPlan> {
+    use windows::Win32::System::Power::{ACCESS_SCHEME, PowerEnumerate};
+    let active = active_plan_guid();
+    let mut list = Vec::new();
+    for index in 0..32u32 {
+        let mut guid = GUID::zeroed();
+        let mut size = size_of::<GUID>() as u32;
+        // SAFETY: Valid output buffer for one GUID.
+        let err = unsafe {
+            PowerEnumerate(
+                None,
+                None,
+                None,
+                ACCESS_SCHEME,
+                index,
+                Some((&raw mut guid).cast()),
+                &mut size,
+            )
+        };
+        if err.0 != 0 {
+            break;
+        }
+        let name = plan_friendly_name(&guid).unwrap_or_else(|| format!("Plan {}", index + 1));
+        list.push(PowerPlan {
+            guid,
+            name,
+            active: active == Some(guid),
+        });
+    }
+    list.sort_by(|a, b| {
+        plan_rank(&a.name)
+            .cmp(&plan_rank(&b.name))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    list
+}
+
+fn plan_rank(name: &str) -> u8 {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("saver") {
+        0
+    } else if lower.contains("balanced") {
+        1
+    } else if lower.contains("high") {
+        2
+    } else if lower.contains("ultimate") {
+        3
+    } else {
+        4
+    }
+}
+
+/// Switches the active Windows power plan (works for High performance,
+/// Balanced, Power saver, Ultimate, or custom schemes).
+pub fn set_plan(guid: GUID) -> bool {
+    use windows::Win32::System::Power::PowerSetActiveScheme;
+    // SAFETY: Valid GUID reference.
+    unsafe { PowerSetActiveScheme(None, Some(&guid)) }.0 == 0
+}
+
+#[must_use]
+pub fn summary() -> PowerSummary {
+    PowerSummary {
+        plans: plans(),
+        mode: current(),
+    }
+}
+
 /// Current battery saver state and whether the user can toggle it now.
 #[must_use]
 pub fn saver() -> Option<SaverState> {

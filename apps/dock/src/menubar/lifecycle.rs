@@ -333,6 +333,13 @@ impl MenuBar {
             app_volume_controls: Vec::new(),
             pending_app_volume: None,
             app_tip_zones: Vec::new(),
+            status_worker: super::status_popovers::StatusPopoverWorker::new(hwnd),
+            status_back_to_cc: false,
+            status_anchor_action: None,
+            status_scroll: 0,
+            cc_sliders: Vec::new(),
+            cc_slider_drag: None,
+            pending_brightness: None,
         };
         // A copy draws once the primary bar gives it something to draw.
         if primary {
@@ -624,6 +631,7 @@ impl MenuBar {
             .iter()
             .map(super::volume_mixer::AppSessionView::from)
             .collect();
+        look.status_popover = self.status_worker.snapshot();
     }
 
     /// Draws the primary bar's `look` on this copy's display.

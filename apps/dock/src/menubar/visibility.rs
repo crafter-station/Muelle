@@ -37,7 +37,7 @@ use super::{
     Action, ExitAnimation, HIDE_ANIMATION_DONE, HIDE_ANIMATION_TIMER, HIDE_FALLBACK_MS, HIDE_MS,
     ISLAND_HOVER_DELAY_MS, ISLAND_HOVER_TIMER, Island, IslandAction, MenuBar, PANEL_CLOSE_DONE,
     PANEL_CLOSE_FALLBACK_MS, PANEL_CLOSE_MS, PANEL_CLOSE_TIMER, PANEL_SHADOW_SIDE,
-    POINTER_CHECK_MS, POINTER_TIMER, REVEAL_MS, SHRINK_WINDOW,
+    POINTER_CHECK_MS, POINTER_TIMER, REVEAL_MS, SHRINK_WINDOW, Span,
     controls::primary_button_pressed,
     merged::Reveal,
     status_tip::{StatusTip, Tip},
@@ -440,6 +440,9 @@ impl MenuBar {
             self.drag_app_volume(gfx, x, y)?;
             return Ok(());
         }
+        if self.drag_cc_slider(gfx, x)? {
+            return Ok(());
+        }
         if let Some(span) = self.volume_drag {
             self.queue_volume(span, x, y);
             return self.paint_volume_preview(gfx);
@@ -447,9 +450,17 @@ impl MenuBar {
         let span = if y >= (self.bounds.bottom - self.bounds.top) as f32 {
             self.panel_span
         } else if self.panel.is_some_and(Island::hangs_from_icon) {
-            // Opened from an icon, not the island: resting on it, or above
-            // its panel, keeps it open; moving along the bar closes it.
-            self.icon_row_span
+            if self.panel.is_some_and(Island::dismisses_on_pointer_leave) {
+                // Opened from the speaker icon: moving along the bar closes it.
+                self.icon_row_span
+            } else {
+                // Clickable macOS-style popovers stay open until outside click,
+                // Escape, or clicking the icon again.
+                Span {
+                    left: f32::NEG_INFINITY,
+                    right: f32::INFINITY,
+                }
+            }
         } else if self.panel == Some(Island::Usage) && self.usage_span.width() > 0.0 {
             self.usage_span
         } else if self.panel == Some(Island::Shelf) && self.shelf_span.width() > 0.0 {
@@ -766,6 +777,7 @@ impl MenuBar {
         self.cancel_progress();
         self.release_volume(None)?;
         self.release_app_volume(None);
+        self.release_cc_slider(gfx, None);
         self.release_library_scroll(gfx, None)?;
         self.release_library_search(gfx, None)?;
         if self.panel.is_none() || self.holds_notice() {

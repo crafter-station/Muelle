@@ -26,7 +26,7 @@ use windows::Win32::{
 };
 
 use crate::group_view::Drag;
-use crate::menubar::{MenuBar, StatusMenu};
+use crate::menubar::MenuBar;
 use crate::{edge_watch, folder_menu, multi_window_view::MultiWindowAction};
 
 use super::{
@@ -338,21 +338,9 @@ fn press_menu_bar(app: &mut App, window: isize, x: f32, y: f32) -> Result<Option
                 placement: crate::menu::Placement::Below,
             }));
         }
-        // The battery's power modes, as macOS's battery menu, and the user's
-        // phrases; the speaker's click opens its slider instead.
-        if let Some((kind, anchor)) = bar.status_menu_at(x, y)
-            && kind != StatusMenu::Sound
-            && super::status_menus::has_menu(kind)
-        {
-            bar.dismiss_island(&gfx)?;
-            return Ok(Some(Outside::StatusMenu {
-                gfx: gfx.clone(),
-                anchor,
-                look: crate::appearance::menu_bar(),
-                kind,
-                placement: crate::menu::Placement::Below,
-            }));
-        }
+        // Left-clicking the battery icon opens the macOS-style Battery & Power
+        // Plan popover (supports High performance, Balanced, Power saver, etc.);
+        // right-click keeps the native dropdown menu.
         opened_notifications = bar.notifications_at(x, y);
         bar.click(&gfx, x, y)?;
         Ok(None)
@@ -447,6 +435,7 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                         && !bar.press_library_search(&gfx, x, y)?
                         && !bar.press_library_scroll(&gfx, x, y)?
                         && !bar.press_app_volume(&gfx, x, y)?
+                        && !bar.press_cc_slider(&gfx, x, y)?
                     {
                         bar.press_volume(&gfx, x, y)?;
                     }
@@ -457,11 +446,12 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                     let search = bar.release_library_search(&gfx, Some(x))?;
                     let library = bar.release_library_scroll(&gfx, Some(y))?;
                     let app_volume = bar.release_app_volume(Some((x, y)));
+                    let cc_slider = bar.release_cc_slider(&gfx, Some(x));
                     let volume = bar.release_volume(Some((x, y)))?;
                     if seek {
                         bar.progress_tick(&gfx)?;
                     }
-                    if !tray && !seek && !search && !library && !app_volume && !volume {
+                    if !tray && !seek && !search && !library && !app_volume && !cc_slider && !volume {
                         click = Some((x, y));
                     }
                 }
@@ -471,6 +461,7 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                     bar.release_library_search(&gfx, None)?;
                     bar.release_library_scroll(&gfx, None)?;
                     bar.release_app_volume(None);
+                    bar.release_cc_slider(&gfx, None);
                     bar.release_volume(None)?;
                 }
                 MirrorEvent::PointerMoved(x, y) => bar.pointer_moved(&gfx, x, y)?,
@@ -487,6 +478,8 @@ pub fn menu_bar_mirror_event(hwnd: HWND, event: crate::menubar::MirrorEvent) -> 
                 MirrorEvent::VolumeFlush => bar.flush_volume()?,
                 MirrorEvent::AppVolumeFlush => bar.flush_app_volume(),
                 MirrorEvent::AppSessionsLoaded => bar.app_sessions_loaded(&gfx)?,
+                MirrorEvent::StatusPopoverUpdated => bar.status_popover_updated(&gfx)?,
+                MirrorEvent::StatusSliderFlush => bar.flush_cc_brightness(),
                 MirrorEvent::ProgressTick => bar.progress_tick(&gfx)?,
                 MirrorEvent::Dismiss => bar.dismiss_island(&gfx)?,
                 MirrorEvent::Key(key, repeated) => bar.music_key(&gfx, key, repeated)?,
@@ -518,6 +511,7 @@ pub fn menu_bar_slider_press(x: f32, y: f32) {
             && !bar.press_library_search(&app.gfx, x, y)?
             && !bar.press_library_scroll(&app.gfx, x, y)?
             && !bar.press_app_volume(&app.gfx, x, y)?
+            && !bar.press_cc_slider(&app.gfx, x, y)?
         {
             bar.press_volume(&app.gfx, x, y)?;
         }
@@ -541,12 +535,13 @@ pub fn menu_bar_slider_release(point: Option<(f32, f32)>) -> bool {
             let search = bar.release_library_search(&app.gfx, point.map(|point| point.0))?;
             let library = bar.release_library_scroll(&app.gfx, point.map(|point| point.1))?;
             let app_volume = bar.release_app_volume(point);
+            let cc_slider = bar.release_cc_slider(&app.gfx, point.map(|p| p.0));
             let volume = bar.release_volume(point)?;
             if seek {
                 bar.progress_tick(&app.gfx)?;
             }
             sync_tray_order(app, window)?;
-            Ok(tray || seek || search || library || app_volume || volume)
+            Ok(tray || seek || search || library || app_volume || cc_slider || volume)
         }
         None => Ok(false),
     })
@@ -572,6 +567,24 @@ pub fn menu_bar_app_sessions_loaded() {
     with_app("sesiones de audio por app", |app| {
         if let Some(bar) = &mut app.menubar {
             bar.app_sessions_loaded(&app.gfx)?;
+        }
+        Ok(())
+    });
+}
+
+pub fn menu_bar_status_popover_updated() {
+    with_app("popovers de estado", |app| {
+        if let Some(bar) = &mut app.menubar {
+            bar.status_popover_updated(&app.gfx)?;
+        }
+        Ok(())
+    });
+}
+
+pub fn menu_bar_status_slider_flush() {
+    with_app("brillo de pantalla", |app| {
+        if let Some(bar) = &mut app.menubar {
+            bar.flush_cc_brightness();
         }
         Ok(())
     });

@@ -457,6 +457,11 @@ impl MenuBar {
                     }
                     return Ok(());
                 }
+                IslandAction::Status(cmd) => {
+                    self.handle_status_cmd(gfx, cmd)?;
+                    return Ok(());
+                }
+                IslandAction::CcSlider(..) => return Ok(()), // Handled on press/drag.
             }
             self.refresh(gfx)?;
             if matches!(
@@ -516,19 +521,43 @@ impl MenuBar {
             Some(Action::AccessoryIndicator) => {}
             // The dock opens it: it knows the apps that are running.
             Some(Action::SystemMenu) => {}
-            Some(Action::QuickSettings) => launcher::open_quick_settings_from(origin),
-            Some(Action::Notifications) => launcher::open_notifications_from(origin),
+            Some(Action::QuickSettings) => {
+                if icon_panel_was_open != Some(Island::ControlCenter) {
+                    self.status_anchor_action = Some(Action::QuickSettings);
+                    self.open_status_popover(gfx, Island::ControlCenter, false)?;
+                }
+            }
+            Some(Action::Notifications) => {
+                if icon_panel_was_open != Some(Island::Notifications) {
+                    self.status_anchor_action = Some(Action::Notifications);
+                    self.open_status_popover(gfx, Island::Notifications, false)?;
+                }
+            }
             Some(Action::Clock) => match &self.clock_target {
                 // A target that no longer opens (an uninstalled app) falls
-                // back to what the clock always opened.
+                // back to the Notification Center & mini calendar popover.
                 Some(target) if launcher::open_from(target, origin).is_ok() => {}
-                _ => launcher::open_calendar_from(origin),
+                _ => {
+                    if icon_panel_was_open != Some(Island::Notifications)
+                        || self.status_anchor_action != Some(Action::Clock)
+                    {
+                        self.status_anchor_action = Some(Action::Clock);
+                        self.open_status_popover(gfx, Island::Notifications, false)?;
+                    }
+                }
             },
             Some(Action::Power) => {
-                let _ = launcher::open_from("ms-settings:powersleep", origin);
+                if icon_panel_was_open != Some(Island::Battery) {
+                    self.status_anchor_action = Some(Action::Power);
+                    self.open_status_popover(gfx, Island::Battery, false)?;
+                }
             }
-            // Windows' own list of networks, anchored under the clicked icon.
-            Some(Action::Network) => launcher::open_network_list_from(origin),
+            Some(Action::Network) => {
+                if icon_panel_was_open != Some(Island::Wifi) {
+                    self.status_anchor_action = Some(Action::Network);
+                    self.open_status_popover(gfx, Island::Wifi, false)?;
+                }
+            }
             // Without an output device there is nothing to slide: Windows'
             // own sound page says why.
             Some(Action::Sound) if self.status.volume.is_none() => {
@@ -542,7 +571,12 @@ impl MenuBar {
             Some(Action::Search) => crate::search_worker::open(),
             Some(Action::TaskView) => launcher::open_task_view(),
             Some(Action::Widgets) => launcher::open_widgets(),
-            Some(Action::Bluetooth) => launcher::open_bluetooth_from(origin),
+            Some(Action::Bluetooth) => {
+                if icon_panel_was_open != Some(Island::Bluetooth) {
+                    self.status_anchor_action = Some(Action::Bluetooth);
+                    self.open_status_popover(gfx, Island::Bluetooth, false)?;
+                }
+            }
             Some(Action::SystemMonitor) => {
                 let _ = launcher::open_from("taskmgr.exe", origin);
             }
@@ -867,6 +901,7 @@ impl MenuBar {
             },
             shelf_dropping: self.shelf_dropping,
             volume_mixer_expanded: self.volume_mixer_expanded && !self.app_sessions.is_empty(),
+            status_popover: self.status_worker.snapshot(),
             app_sessions: self
                 .app_sessions
                 .iter()
@@ -1112,6 +1147,9 @@ impl MenuBar {
             self.release_volume(None)?;
             self.release_library_scroll(gfx, None)?;
             self.release_library_search(gfx, None)?;
+        }
+        if look.panel != Some(Island::ControlCenter) || moved {
+            self.release_cc_slider(gfx, None);
         }
         if look.panel != Some(Island::Music)
             || moved

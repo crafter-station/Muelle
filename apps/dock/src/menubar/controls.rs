@@ -212,6 +212,9 @@ impl MenuBar {
             (point.x - self.bounds.left) as f32,
             (point.y - self.bounds.top) as f32,
         );
+        if self.scroll_status_popover_at(gfx, x, y, delta)? {
+            return Ok(true);
+        }
         if self.scroll_app_volume_at(gfx, x, y, delta)? {
             return Ok(true);
         }

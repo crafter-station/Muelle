@@ -2375,7 +2375,9 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "windows",
+ "windows-collections",
  "windows-core",
+ "windows-future",
 ]
 
 [[package]]
