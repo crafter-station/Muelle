@@ -133,6 +133,12 @@ pub struct Strings {
     pub power_modes: [&'static str; 3],
     pub battery_saver: &'static str,
     pub battery_settings: &'static str,
+    /// The camera's and the microphone's menus: the title over the apps using
+    /// each, and Windows' privacy page.
+    pub camera_in_use: &'static str,
+    pub camera_settings: &'static str,
+    pub microphone_in_use: &'static str,
+    pub microphone_settings: &'static str,
     pub keyboard: &'static str,
     pub jump_pinned: &'static str,
     pub jump_frequent: &'static str,

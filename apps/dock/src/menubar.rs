@@ -16,6 +16,7 @@
 //! Widgets appear only if the user has them on the Windows taskbar. Network
 //! and volume changes arrive through separate notifications; nothing polls.
 
+mod capture_pill;
 mod clock;
 pub(crate) mod controls;
 mod events;
@@ -1213,6 +1214,7 @@ pub struct MenuBar {
     _signal: Option<muelle_shell::network::SignalWatch>,
     /// Hears when apps start or stop using the microphone or camera.
     privacy_watch: Option<capture::Watch>,
+    capture_motion: capture_pill::Motion,
     /// Windows' taskbar preferences, including the battery percentage.
     settings_watch: Option<RegistryWatch>,
     /// Search uses its own Windows preference key.

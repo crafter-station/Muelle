@@ -493,6 +493,7 @@ impl MenuBar {
         // A second click on the speaker closes its panel, as macOS does.
         let icon_panel_was_open = self.panel.filter(|panel| panel.hangs_from_icon());
         self.dismiss_island(gfx)?;
+        let x = self.capture_motion.settled(x);
         let hit = self
             .zones
             .iter()
@@ -609,11 +610,10 @@ impl MenuBar {
 
     /// Where the weather is on screen, while the bar shows it.
     pub fn weather_button(&self) -> Option<RECT> {
-        let (left, ..) = self
-            .zones
+        self.zones
             .iter()
-            .find(|(_, _, action)| *action == Action::Weather)?;
-        self.weather_at(*left, 0.0)
+            .find(|(_, _, action)| *action == Action::Weather)
+            .map(|(left, right, _)| self.button_rect(*left, *right))
     }
 
     /// Keeps the bar on screen while the forecast hangs from it.
@@ -674,14 +674,19 @@ impl MenuBar {
         if y < 0.0 || y >= (self.bounds.bottom - self.bounds.top) as f32 {
             return None;
         }
+        let x = self.capture_motion.settled(x);
         self.zones
             .iter()
             .find(|(left, right, action)| x >= *left && x < *right && *action == wanted)
-            .map(|(left, right, _)| RECT {
-                left: self.bounds.left + *left as i32,
-                right: self.bounds.left + right.ceil() as i32,
-                ..self.bounds
-            })
+            .map(|(left, right, _)| self.button_rect(*left, *right))
+    }
+
+    fn button_rect(&self, left: f32, right: f32) -> RECT {
+        RECT {
+            left: self.bounds.left + left as i32,
+            right: self.bounds.left + right.ceil() as i32,
+            ..self.bounds
+        }
     }
 
     fn hold(&mut self, gfx: &Gfx, button: Action, open: bool) -> Result<()> {
@@ -706,6 +711,7 @@ impl MenuBar {
         if y < 0.0 || y >= (self.bounds.bottom - self.bounds.top) as f32 {
             return None;
         }
+        let x = self.capture_motion.settled(x);
         self.zones
             .iter()
             .find(|(left, right, action)| {

@@ -74,6 +74,15 @@ fn cursor_pos() -> POINT {
     point
 }
 
+/// The menu of the card's camera or microphone.
+fn capture_menu(action: StatusAction) -> StatusMenu {
+    StatusMenu::Capture(if action == StatusAction::Camera {
+        capture::Device::Camera
+    } else {
+        capture::Device::Microphone
+    })
+}
+
 impl App {
     pub(super) fn dock_status_holds_open(&self) -> bool {
         self.dock_status.hovering || self.dock_status.volume_popup.is_some()
@@ -671,6 +680,18 @@ impl App {
                         self.refresh_dock_status_snapshot();
                     }
                     launcher::open_notifications_from(origin);
+                }
+                StatusAction::Microphone | StatusAction::Camera
+                    if super::status_menus::has_menu(capture_menu(cell.action)) =>
+                {
+                    self.dock_status.volume_popup = None;
+                    return Ok(Some(Outside::StatusMenu {
+                        gfx: self.gfx.clone(),
+                        anchor,
+                        look,
+                        kind: capture_menu(cell.action),
+                        placement,
+                    }));
                 }
                 StatusAction::Microphone => {
                     self.dock_status.volume_popup = None;

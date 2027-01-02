@@ -292,6 +292,7 @@ impl MenuBar {
             _signal: primary
                 .then(|| muelle_shell::network::SignalWatch::new(hwnd.0 as isize, STATUS_CHANGED))
                 .flatten(),
+            capture_motion: super::capture_pill::Motion::default(),
             privacy_watch: primary
                 .then(|| capture::Watch::new(hwnd.0 as isize, REGISTRY_CHANGED))
                 .flatten(),

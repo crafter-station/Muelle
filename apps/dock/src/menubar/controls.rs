@@ -237,12 +237,12 @@ impl MenuBar {
     /// volume capsule or the player's volume changes it without a click.
     fn scroll_volume_at(&mut self, gfx: &Gfx, x: f32, y: f32, delta: i16) -> Result<bool> {
         let bar = (self.bounds.bottom - self.bounds.top) as f32;
+        let at = self.capture_motion.settled(x);
         let on_icon = y >= 0.0
             && y < bar
-            && self
-                .zones
-                .iter()
-                .any(|(left, right, action)| *action == Action::Sound && x >= *left && x < *right);
+            && self.zones.iter().any(|(left, right, action)| {
+                *action == Action::Sound && at >= *left && at < *right
+            });
         let on_panel = self.panel == Some(Island::Volume)
             && y >= bar
             && x >= self.panel_span.left

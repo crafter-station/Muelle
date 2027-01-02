@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use muelle_config::{IslandPosition, IslandStyle, MenuBarIcon, PlayerStyle, UsageGauge};
-use muelle_shell::{accessories::Kind as AccessoryKind, status::Network, system};
+use muelle_shell::{accessories::Kind as AccessoryKind, capture::Device, status::Network, system};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::{
@@ -27,7 +27,7 @@ use super::{
     Action, CIRCLE_GAP, CIRCLE_LINE, HEIGHT, HIT_SLOP, ICON_DIP, ICON_MARGIN, ICON_PRESSED_INSET,
     ISLAND_EXPANDED_WIDTH, ITEM_GAP, Island, IslandAction, IslandHit, Look, MONITOR_COLUMN_GAP,
     MONITOR_FONT, MONITOR_TUCK, MenuBar, PANEL_GAP, PANEL_RADIUS, PANEL_SHADOW_MARGIN,
-    PLAYER_CARD_WIDTH, SIDE_MARGIN, SQUARES_GAP, Span, animate_scale,
+    PLAYER_CARD_WIDTH, SIDE_MARGIN, SQUARES_GAP, Span, animate_scale, capture_pill,
     controls::volume_popover_layout,
     glyph, icon_side, icon_time,
     island::{
@@ -217,6 +217,7 @@ impl MenuBar {
         };
 
         self.zones.clear();
+        self.capture_motion.follow(look.status.privacy);
         let mut left_end = px(if look.widgets.circle {
             ICON_MARGIN
         } else {
@@ -369,12 +370,12 @@ impl MenuBar {
         // Privacy indicators, as the Windows tray shows them: something is
         // using the microphone or camera right now.
         let privacy = status.privacy;
-        for (on, glyph, action) in [
-            (privacy.microphone, glyph::MICROPHONE, Action::Microphone),
-            (privacy.camera, glyph::CAMERA, Action::Camera),
+        for (on, device, action) in [
+            (privacy.microphone, Device::Microphone, Action::Microphone),
+            (privacy.camera, Device::Camera, Action::Camera),
         ] {
-            if on {
-                items.push((symbol(&[(glyph, 1.0)])?, action));
+            if on || self.capture_motion.leaving(device) {
+                items.push((gfx.capture_brush(device, size, ink)?, action));
             }
         }
         if status.buttons.search {
@@ -481,8 +482,35 @@ impl MenuBar {
             ));
         }
         let mut speaker = None;
+        // Each device's icon moves everything on its left, so those go in a
+        // layer of their own.
+        let mut row = layers.clone();
+        let mut captures = Vec::new();
         for (index, (item, action)) in items.iter().enumerate() {
             let zone_right = right;
+            let device = match action {
+                Action::Camera => Some((Device::Camera, privacy.camera)),
+                Action::Microphone => Some((Device::Microphone, privacy.microphone)),
+                _ => None,
+            };
+            if let Some((device, on)) = device {
+                let left = right - item.width;
+                let beside = c.CreateContainerVisual()?;
+                let inside = beside.Children()?;
+                row.InsertAtTop(&beside)?;
+                captures.push((
+                    device,
+                    item,
+                    left,
+                    std::mem::replace(&mut row, inside),
+                    beside,
+                ));
+                if on {
+                    self.zones.push((left - reach, zone_right + reach, *action));
+                    right = left - gap;
+                }
+                continue;
+            }
             if let Some((_, label)) = battery_label
                 .iter()
                 .chain(accessory_labels.iter())
@@ -490,11 +518,11 @@ impl MenuBar {
                 .find(|(item_index, _)| *item_index == index)
             {
                 right -= label.width;
-                place(&layers, label, right, 0.0)?;
+                place(&row, label, right, 0.0)?;
                 right -= (6.0 * size).round();
             }
             let left = right - item.width;
-            place(&layers, item, left, 0.0)?;
+            place(&row, item, left, 0.0)?;
             if *action == Action::Sound {
                 speaker = Some((left, left + item.width));
             }
@@ -605,6 +633,25 @@ impl MenuBar {
                 self.zones.push((left - reach, end + reach, Action::Quote));
                 gaps[index].1 = left;
             }
+        }
+        // The last stretch ends at the icons, or at the phrase beside them.
+        let mut room = gaps
+            .last()
+            .filter(|(_, to)| *to == right)
+            .map_or(0.0, |(from, to)| (to - from - clear).max(0.0));
+        for (device, icon, left, row, beside) in &captures {
+            let spot = capture_pill::Spot {
+                device: *device,
+                icon,
+                left: *left,
+                height,
+                scale,
+                size,
+                gap,
+                room,
+            };
+            room = (room - capture_pill::draw(gfx, row, beside, &mut self.capture_motion, &spot)?)
+                .max(0.0);
         }
         self.walk_span = gaps
             .into_iter()
