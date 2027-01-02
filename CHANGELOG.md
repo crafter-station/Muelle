@@ -6,6 +6,16 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Unreleased]
+
+### English
+
+- The Dock and the menu bar appear sooner at sign-in when the disk is busy. Windows starts sign-in tasks at very low disk priority for 60 seconds; Muelle now goes back to normal priority as soon as it starts.
+
+### Español
+
+- El Dock y la barra superior aparecen antes al iniciar sesión cuando el disco está ocupado. Windows da prioridad de disco muy baja durante 60 segundos a lo que se abre con una tarea de inicio de sesión; Muelle recupera la prioridad normal nada más arrancar.
+
 ## [0.1.63]
 
 ### English

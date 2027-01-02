@@ -156,6 +156,7 @@ fn main() -> Result<()> {
 }
 
 fn run_dock(recovered: bool) -> Result<()> {
+    muelle_shell::power::use_normal_disk_priority();
     // SAFETY: The static name is valid; the handle is released when the process exits.
     let _single = unsafe { Owned::new(CreateMutexW(None, false, w!("Local\\Muelle.Dock"))?) };
     // SAFETY: Reads the thread's last error immediately after the call.

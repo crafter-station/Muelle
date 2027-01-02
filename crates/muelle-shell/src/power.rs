@@ -13,6 +13,8 @@ use std::{
     mem::size_of,
     sync::atomic::{AtomicU8, Ordering},
 };
+use windows::Wdk::System::Threading::{PROCESSINFOCLASS, ProcessIoPriority};
+use windows::Win32::Foundation::{HANDLE, NTSTATUS};
 use windows::Win32::System::{
     ProcessStatus::{EmptyWorkingSet, GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX},
     SystemServices::GUID_POWER_SAVING_STATUS,
@@ -27,6 +29,17 @@ use windows::Win32::System::{
     },
 };
 use windows::core::GUID;
+
+// Win32 offers no call for a whole process's disk priority.
+#[link(name = "ntdll", kind = "raw-dylib")]
+unsafe extern "system" {
+    fn NtSetInformationProcess(
+        process: HANDLE,
+        class: PROCESSINFOCLASS,
+        value: *const c_void,
+        size: u32,
+    ) -> NTSTATUS;
+}
 
 /// The newer notification distinguishes standard and high-savings modes.
 const GUID_ENERGY_SAVER_STATUS: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
@@ -124,6 +137,28 @@ pub fn set_thread_efficiency(enabled: bool) {
             ThreadPowerThrottling,
             (&raw const state).cast::<c_void>(),
             size_of::<THREAD_POWER_THROTTLING_STATE>() as u32,
+        );
+    }
+}
+
+/// `IoPriorityNormal` of `IO_PRIORITY_HINT`.
+static NORMAL_DISK_PRIORITY: u32 = 2;
+
+/// Gives this process normal disk priority. Windows starts what a sign-in task
+/// runs at very low disk priority and lifts that only 60 s later. Any other
+/// program's reads then go first: in a boot trace with a busy disk, each page
+/// of `muelle.exe` took up to 6.6 s to load, against 0.2 ms at normal priority,
+/// and the Dock appeared a minute late. Call it before anything else, since
+/// every page still to be read waits like that.
+pub fn use_normal_disk_priority() {
+    // SAFETY: Passes a 4-byte value that outlives the call, for this process
+    // only. On failure Windows lifts the limit by itself, as before.
+    unsafe {
+        let _ = NtSetInformationProcess(
+            GetCurrentProcess(),
+            ProcessIoPriority,
+            (&raw const NORMAL_DISK_PRIORITY).cast::<c_void>(),
+            size_of::<u32>() as u32,
         );
     }
 }
@@ -306,6 +341,43 @@ pub fn private_bytes(process: windows::Win32::Foundation::HANDLE) -> Option<usiz
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_process_started_at_very_low_disk_priority_gets_the_normal_one() -> windows::core::Result<()>
+    {
+        use windows::Wdk::System::Threading::NtQueryInformationProcess;
+        let priority = || -> windows::core::Result<u32> {
+            let mut value = u32::MAX;
+            let mut size = 0;
+            // SAFETY: Reads this process's own priority into a 4-byte value.
+            unsafe {
+                NtQueryInformationProcess(
+                    GetCurrentProcess(),
+                    ProcessIoPriority,
+                    (&raw mut value).cast(),
+                    size_of::<u32>() as u32,
+                    &mut size,
+                )
+                .ok()?;
+            }
+            Ok(value)
+        };
+        let very_low = 0u32;
+        // SAFETY: Lowers this test process only, as Windows does at sign-in.
+        unsafe {
+            NtSetInformationProcess(
+                GetCurrentProcess(),
+                ProcessIoPriority,
+                (&raw const very_low).cast(),
+                size_of::<u32>() as u32,
+            )
+            .ok()?;
+        }
+        assert_eq!(priority()?, 0);
+        use_normal_disk_priority();
+        assert_eq!(priority()?, NORMAL_DISK_PRIORITY);
+        Ok(())
+    }
 
     #[test]
     #[ignore = "Hidden test-owned window; synthetic notifications do not change Windows power settings"]
