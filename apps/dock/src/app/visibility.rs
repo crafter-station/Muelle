@@ -516,7 +516,7 @@ impl App {
             Some("botón del ratón pulsado")
         } else if monitor_at(point).is_none_or(|monitor| monitor.screen != screen) {
             Some("el puntero ya no está en esa pantalla")
-        } else if tracker::foreground_is_fullscreen(screen) {
+        } else if tracker::display_is_fullscreen(screen) {
             Some("pantalla completa")
         } else {
             None
@@ -743,12 +743,10 @@ impl App {
         let Some(monitor) = primary_monitor() else {
             return Ok(());
         };
-        let bar_fullscreen = tracker::foreground_is_fullscreen(monitor.screen);
         // The bar follows what its display shows, not only the window in
         // front: a game or video stays full screen while the user works on
         // another display.
-        let bar_display_fullscreen =
-            bar_fullscreen || tracker::display_is_fullscreen(monitor.screen);
+        let bar_display_fullscreen = tracker::display_is_fullscreen(monitor.screen);
         self.sync_desktop_corner_state(monitor, !bar_display_fullscreen);
         let mut mirror_fullscreen = self.update_dock_mirrors_fullscreen()?;
         // The dock too: it came back over a game at the first click on another
@@ -811,14 +809,15 @@ impl App {
             bar.sync_music_meter();
         }
         self.sync_desktop_icons();
+        let keep_fullscreen_timer = fullscreen
+            || mirror_fullscreen
+            || (bar_display_fullscreen
+                && (self.desktop_corner.is_some() || self.menubar.is_some()));
         // Windows sometimes omits the shell event when a full-screen app
         // closes or switches desktops. Poll only while our UI is hidden.
         // SAFETY: `self.input` is a live window on this UI thread.
         unsafe {
-            if fullscreen
-                || (bar_display_fullscreen && self.desktop_corner.is_some())
-                || ((bar_display_fullscreen || mirror_fullscreen) && self.menubar.is_some())
-            {
+            if keep_fullscreen_timer {
                 SetTimer(
                     Some(self.input),
                     FULLSCREEN_TIMER,
@@ -868,10 +867,7 @@ impl App {
                 stage.scene.set_shimmer_visible(self.dock_on_screen())?;
             }
         }
-        if !fullscreen
-            && (!bar_display_fullscreen || self.desktop_corner.is_none())
-            && (!bar_fullscreen || self.menubar.is_none())
-        {
+        if !keep_fullscreen_timer {
             // SAFETY: This UI thread owns the timer.
             unsafe {
                 let _ = KillTimer(Some(self.input), FULLSCREEN_TIMER);
@@ -893,8 +889,7 @@ impl App {
         let Some(monitor) = primary_monitor() else {
             return;
         };
-        let fullscreen = tracker::foreground_is_fullscreen(monitor.screen)
-            || tracker::display_is_fullscreen(monitor.screen);
+        let fullscreen = tracker::display_is_fullscreen(monitor.screen);
         self.sync_desktop_corner_state(monitor, !fullscreen);
     }
 
