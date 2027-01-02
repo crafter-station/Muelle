@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "یکی را انتخاب کنید تا پشت آیکون‌هایتان پخش شود.",
   "whatsNewCustomMascotTitle": "مسکات خودت را بساز",
   "whatsNewCustomMascotBody": "با هوش مصنوعی پت پیکسلی اختصاصی خودت را برای داک بساز.",
-  "whatsNewCustomMascotCta": "امتحان کن"
+  "whatsNewCustomMascotCta": "امتحان کن",
+  "presetsTitle": "تنظیمات سریع",
+  "presetsHint": "ظاهر و نوار منو را بدون تغییر برنامه‌ها یا پوشه‌های سنجاق‌شده اعمال می‌کند.",
+  "presetClassic": "macOS کلاسیک",
+  "presetClassicHint": "Liquid Glass، ناچ موسیقی و Dock هوشمند.",
+  "presetMinimal": "مینیمال",
+  "presetMinimalHint": "شیشه شفاف، پنهان‌شدن خودکار Dock و تاریخ دسکتاپ.",
+  "presetWorkspace": "توسعه و هوش مصنوعی",
+  "presetWorkspaceHint": "شیشه مات، مصرف هوش مصنوعی، قفسه و پایشگر سیستم."
 }

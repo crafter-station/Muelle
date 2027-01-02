@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "選んだ動画がデスクトップのアイコンの後ろで再生されます。",
   "whatsNewCustomMascotTitle": "マスコットを作ろう",
   "whatsNewCustomMascotBody": "AIで自分だけのドット絵ペットを作り、Dockに置けます。",
-  "whatsNewCustomMascotCta": "試す"
+  "whatsNewCustomMascotCta": "試す",
+  "presetsTitle": "クイックプリセット",
+  "presetsHint": "ピン留めしたアプリやフォルダを変えずに外観とメニューバーを切り替えます。",
+  "presetClassic": "クラシック macOS",
+  "presetClassicHint": "Liquid Glass、音楽ノッチ、スマート Dock。",
+  "presetMinimal": "ミニマル",
+  "presetMinimalHint": "クリアガラス、自動非表示 Dock、デスクトップ日付。",
+  "presetWorkspace": "開発・AI",
+  "presetWorkspaceHint": "フロストガラス、AI 使用量、シェルフ、システムモニター。"
 }

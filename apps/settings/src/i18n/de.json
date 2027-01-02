@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Such dir einen aus. Er läuft hinter deinen Symbolen.",
   "whatsNewCustomMascotTitle": "Maskottchen erstellen",
   "whatsNewCustomMascotBody": "Entwirf dein eigenes KI-Pixel-Pet für dein Dock.",
-  "whatsNewCustomMascotCta": "Ausprobieren"
+  "whatsNewCustomMascotCta": "Ausprobieren",
+  "presetsTitle": "Schnellvorlagen",
+  "presetsHint": "Ändert Optik und Leiste, ohne angeheftete Apps oder Ordner zu verändern.",
+  "presetClassic": "Klassisches macOS",
+  "presetClassicHint": "Liquid Glass, Notch mit Musik, intelligentes Dock.",
+  "presetMinimal": "Minimalistisch",
+  "presetMinimalHint": "Klares Glas, automatisch ausgeblendetes Dock, Desktop-Datum.",
+  "presetWorkspace": "Dev & KI",
+  "presetWorkspaceHint": "Mattglas, KI-Nutzung, Ablage und Systemmonitor."
 }

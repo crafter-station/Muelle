@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "選一個，就會在圖示後方播放。",
   "whatsNewCustomMascotTitle": "建立你的寵物",
   "whatsNewCustomMascotBody": "用 AI 為你的 Dock 繪製專屬像素小寵物。",
-  "whatsNewCustomMascotCta": "立即體驗"
+  "whatsNewCustomMascotCta": "立即體驗",
+  "presetsTitle": "快速預設",
+  "presetsHint": "僅調整外觀與選單列，不會變動已釘選的應用程式或資料夾。",
+  "presetClassic": "經典 macOS",
+  "presetClassicHint": "液態玻璃、音樂動態島、智慧隱藏 Dock。",
+  "presetMinimal": "極簡",
+  "presetMinimalHint": "通透玻璃、自動隱藏 Dock、桌面日期。",
+  "presetWorkspace": "開發與 AI",
+  "presetWorkspaceHint": "霧面玻璃、AI 額度、暫存架與系統監控。"
 }

@@ -20,7 +20,10 @@ use windows::Win32::{
             GetAsyncKeyState, VIRTUAL_KEY, VK_DOWN, VK_END, VK_HOME, VK_LEFT, VK_LWIN, VK_MENU,
             VK_RIGHT, VK_RWIN, VK_SHIFT, VK_TAB, VK_UP,
         },
-        WindowsAndMessaging::{GW_HWNDNEXT, GetWindow, IsIconic, KillTimer, SetTimer},
+        WindowsAndMessaging::{
+            GW_HWNDNEXT, GetWindow, HWND_TOPMOST, IsIconic, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE,
+            SWP_NOSIZE, SetTimer, SetWindowPos,
+        },
     },
 };
 
@@ -269,9 +272,33 @@ struct FlightTarget {
     behind: Option<HWND>,
 }
 
+/// Puts one of our own windows back among the "always on top" ones if it
+/// dropped out of them.
+fn keep_topmost(hwnd: HWND) {
+    if tracker::is_topmost(hwnd.0 as isize) {
+        return;
+    }
+    // SAFETY: Changes only the stacking of our own live window.
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+        );
+    }
+}
+
 /// Returns whichever live window is lower in Z-order so full-screen overlays
 /// inserted after it sit strictly below both the Dock and the top menu bar.
+/// Both are on top afterwards: Windows makes a window ordinary when it goes
+/// right behind an ordinary one, and the genie then flew behind the apps
+/// (issue #535).
 fn lowest_z_order(a: Option<HWND>, b: Option<HWND>) -> Option<HWND> {
+    a.into_iter().chain(b).for_each(keep_topmost);
     match (a, b) {
         (Some(first), Some(second)) if first != second => {
             let mut cur = first;
@@ -1644,6 +1671,80 @@ mod external_launch_tests {
             record_created_window(&mut pending, hwnd);
         }
         assert_eq!(pending.len(), MAX_PENDING_CREATED);
+    }
+}
+
+#[cfg(test)]
+mod stacking_tests {
+    use anyhow::Result;
+    use muelle_shell::tracker::is_topmost;
+    use windows::{
+        Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, HWND_NOTOPMOST, SW_SHOWNOACTIVATE, ShowWindow,
+            WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        },
+        core::w,
+    };
+
+    use super::*;
+
+    struct Window(HWND);
+    impl Window {
+        /// Off screen: nothing is seen while the test runs.
+        fn new() -> Result<Self> {
+            // SAFETY: The test owns this window until it is dropped.
+            unsafe {
+                let window = Self(CreateWindowExW(
+                    WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                    w!("STATIC"),
+                    w!("Muelle stacking test"),
+                    WS_POPUP,
+                    -30000,
+                    -30000,
+                    120,
+                    80,
+                    None,
+                    None,
+                    None,
+                    None,
+                )?);
+                let _ = ShowWindow(window.0, SW_SHOWNOACTIVATE);
+                Ok(window)
+            }
+        }
+        fn restack(&self, after: HWND) -> Result<()> {
+            let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+            // SAFETY: The test's own live window.
+            unsafe { SetWindowPos(self.0, Some(after), 0, 0, 0, 0, flags)? };
+            Ok(())
+        }
+        fn on_top(&self) -> bool {
+            is_topmost(self.0.0 as isize)
+        }
+    }
+    impl Drop for Window {
+        fn drop(&mut self) {
+            // SAFETY: Made by this test, on this thread.
+            unsafe {
+                let _ = DestroyWindow(self.0);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires an interactive Windows desktop; only its own off-screen windows"]
+    fn native_the_genie_stays_over_the_apps_when_the_bar_dropped_from_the_top() -> Result<()> {
+        let (dock, bar, genie) = (Window::new()?, Window::new()?, Window::new()?);
+        bar.restack(HWND_NOTOPMOST)?;
+        // The fault: behind an ordinary bar, the genie becomes ordinary too.
+        genie.restack(bar.0)?;
+        assert!(!genie.on_top());
+
+        let behind = lowest_z_order(Some(dock.0), Some(bar.0));
+        assert!(dock.on_top() && bar.on_top());
+        genie.restack(behind.unwrap_or(HWND_TOPMOST))?;
+        assert!(genie.on_top());
+        Ok(())
     }
 }
 

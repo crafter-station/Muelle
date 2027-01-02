@@ -108,6 +108,18 @@ pub fn progress_for(mut windows: impl Iterator<Item = isize>) -> Option<Progress
     STATE.with_borrow(|state| windows.find_map(|hwnd| state.progress.get(&hwnd).copied()))
 }
 
+/// Every window currently reporting taskbar progress (browser downloads,
+/// Explorer transfers, installers, etc.).
+pub fn active_progress() -> Vec<(isize, Progress)> {
+    STATE.with_borrow(|state| {
+        state
+            .progress
+            .iter()
+            .map(|(&hwnd, &progress)| (hwnd, progress))
+            .collect()
+    })
+}
+
 /// Drops the overlays and progress bars of windows that are gone (handles
 /// are reused).
 pub fn retain(alive: impl Fn(isize) -> bool) {

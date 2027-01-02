@@ -5,7 +5,7 @@ use std::{borrow::Cow, sync::OnceLock};
 use thiserror::Error;
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, HANDLE, HWND},
+        Foundation::{CloseHandle, ERROR_CANCELLED, HANDLE, HWND},
         Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
         System::{
             Com::CoTaskMemFree,
@@ -34,11 +34,17 @@ pub struct LaunchError {
     code: isize,
 }
 
+const WINDOWS_TERMINAL_AUMID: &str =
+    r"shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App";
+
 /// Opens `id` with its default verb, as a double-click in File Explorer does,
 /// so folders, Downloads and the Recycle Bin open in the file manager the user
 /// chose instead of always in File Explorer. With such a replacement, the File
 /// Explorer pin opens This PC in it, falling back to File Explorer if it fails.
 pub fn open(id: &str) -> Result<(), LaunchError> {
+    if is_windows_terminal_id(id) {
+        return shell_execute_terminal(PCWSTR::null(), false, HWND::default());
+    }
     if is_file_explorer(id)
         && crate::file_manager::is_replaced()
         && shell_execute(PCWSTR::null(), crate::file_manager::THIS_PC, None).is_ok()
@@ -57,7 +63,59 @@ pub(crate) fn is_file_explorer(id: &str) -> bool {
 /// Opens `id` as administrator, with the UAC prompt, as the taskbar's
 /// "Run as administrator" and Ctrl+Shift+click do.
 pub fn open_as_admin(id: &str) -> Result<(), LaunchError> {
+    if is_windows_terminal_id(id) {
+        return shell_execute_terminal(w!("runas"), true, HWND::default());
+    }
     shell_execute(w!("runas"), id, None)
+}
+
+fn is_windows_terminal_id(id: &str) -> bool {
+    id.eq_ignore_ascii_case("wt.exe") || id.eq_ignore_ascii_case("wt")
+}
+
+fn windows_terminal_alias() -> Option<String> {
+    let dir = std::env::var_os("LOCALAPPDATA")?;
+    let path = std::path::Path::new(&dir).join(r"Microsoft\WindowsApps\wt.exe");
+    std::fs::symlink_metadata(&path)
+        .is_ok()
+        .then(|| path.to_string_lossy().into_owned())
+}
+
+fn is_user_cancelled(error: &LaunchError) -> bool {
+    error.code == ERROR_CANCELLED.0 as isize
+        || error.code == ERROR_CANCELLED.to_hresult().0 as isize
+}
+
+fn terminal_launch_candidates(alias: Option<&str>, elevated: bool) -> Vec<String> {
+    let mut targets = Vec::with_capacity(4);
+    if let Some(path) = alias {
+        targets.push(path.to_owned());
+    }
+    targets.push("wt.exe".to_owned());
+    if !elevated {
+        targets.push(WINDOWS_TERMINAL_AUMID.to_owned());
+    }
+    targets.push("powershell.exe".to_owned());
+    targets
+}
+
+/// Launches Windows Terminal reliably even when `App Paths\wt.exe` is stale,
+/// `WindowsApps` is absent from `PATH`, or the App Execution Alias fails on
+/// `ShellExecuteExW` (issue #522). Stops immediately if the user cancels UAC.
+fn shell_execute_terminal(verb: PCWSTR, elevated: bool, owner: HWND) -> Result<(), LaunchError> {
+    let alias = windows_terminal_alias();
+    let mut last_error = None;
+    for candidate in terminal_launch_candidates(alias.as_deref(), elevated) {
+        match shell_execute_from(verb, &candidate, None, owner) {
+            Ok(()) => return Ok(()),
+            Err(error) if is_user_cancelled(&error) => return Err(error),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| LaunchError {
+        id: "wt.exe".to_owned(),
+        code: windows::Win32::Foundation::E_FAIL.0 as isize,
+    }))
 }
 
 fn shell_execute(verb: PCWSTR, id: &str, arguments: Option<&str>) -> Result<(), LaunchError> {
@@ -66,6 +124,9 @@ fn shell_execute(verb: PCWSTR, id: &str, arguments: Option<&str>) -> Result<(), 
 
 /// Give Windows the actual caller without moving a window it already owns.
 pub fn open_from(id: &str, origin: Origin) -> Result<(), LaunchError> {
+    if is_windows_terminal_id(id) {
+        return shell_execute_terminal(PCWSTR::null(), false, origin.window());
+    }
     if is_file_explorer(id)
         && crate::file_manager::is_replaced()
         && shell_execute_from(
@@ -212,15 +273,34 @@ fn resolve_disk_casing(path: &str) -> Option<String> {
     Some(resolved)
 }
 
+/// Whether `program` is an App Execution Alias under `...\Microsoft\WindowsApps\`.
+/// Passing that alias directory as `lpDirectory` makes tools like Windows Terminal
+/// start in the alias folder instead of the user's configured default directory.
+fn is_windows_apps_alias(program: &str) -> bool {
+    let Some(folder) = std::path::Path::new(program).parent() else {
+        return false;
+    };
+    let mut parts = folder.components().rev();
+    matches!(
+        (parts.next(), parts.next()),
+        (
+            Some(std::path::Component::Normal(leaf)),
+            Some(std::path::Component::Normal(parent))
+        ) if leaf.eq_ignore_ascii_case("WindowsApps")
+            && parent.eq_ignore_ascii_case("Microsoft")
+    )
+}
+
 /// The folder a program starts in when Muelle opens it: its own, as the
 /// "Start in" of the shortcuts the Windows taskbar opens. Without it, the
 /// program inherits Muelle's working folder, which can be Muelle's install
 /// folder, and some programs look for their files relative to where they
 /// start. `None` for anything but a program (`.exe`) in an existing folder:
-/// folders, documents, shortcuts and Store apps choose their own.
+/// folders, documents, shortcuts, App Execution Aliases and Store apps choose
+/// their own.
 #[must_use]
 pub fn start_folder(program: &str) -> Option<HSTRING> {
-    if !crate::tracker::is_program(program) {
+    if !crate::tracker::is_program(program) || is_windows_apps_alias(program) {
         return None;
     }
     let folder = std::path::Path::new(program).parent()?;
@@ -494,5 +574,51 @@ mod tests {
         assert_eq!(canonical_program_path("taskmgr.exe"), "taskmgr.exe");
 
         let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn windows_apps_execution_aliases_do_not_get_a_start_folder() {
+        let alias = r"C:\Users\alice\AppData\Local\Microsoft\WindowsApps\wt.exe";
+        assert!(is_windows_apps_alias(alias));
+        assert!(start_folder(alias).is_none());
+        assert!(!is_windows_apps_alias(r"C:\Program Files\App\app.exe"));
+    }
+
+    #[test]
+    fn windows_terminal_launch_candidates_prefer_alias_and_respect_elevation() {
+        let alias = r"C:\Users\alice\AppData\Local\Microsoft\WindowsApps\wt.exe";
+        assert_eq!(
+            terminal_launch_candidates(Some(alias), false),
+            vec![
+                alias.to_owned(),
+                "wt.exe".to_owned(),
+                WINDOWS_TERMINAL_AUMID.to_owned(),
+                "powershell.exe".to_owned(),
+            ]
+        );
+        assert_eq!(
+            terminal_launch_candidates(Some(alias), true),
+            vec![
+                alias.to_owned(),
+                "wt.exe".to_owned(),
+                "powershell.exe".to_owned(),
+            ]
+        );
+        assert_eq!(
+            terminal_launch_candidates(None, true),
+            vec!["wt.exe".to_owned(), "powershell.exe".to_owned()]
+        );
+        assert!(is_user_cancelled(&LaunchError {
+            id: "wt.exe".into(),
+            code: ERROR_CANCELLED.0 as isize,
+        }));
+        assert!(is_user_cancelled(&LaunchError {
+            id: "wt.exe".into(),
+            code: ERROR_CANCELLED.to_hresult().0 as isize,
+        }));
+        assert!(!is_user_cancelled(&LaunchError {
+            id: "wt.exe".into(),
+            code: 2,
+        }));
     }
 }

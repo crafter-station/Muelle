@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "Chọn một video để phát phía sau các biểu tượng.",
   "whatsNewCustomMascotTitle": "Tạo linh vật của bạn",
   "whatsNewCustomMascotBody": "Tự thiết kế thú cưng pixel AI cho Dock của bạn.",
-  "whatsNewCustomMascotCta": "Dùng thử"
+  "whatsNewCustomMascotCta": "Dùng thử",
+  "presetsTitle": "Cấu hình nhanh",
+  "presetsHint": "Áp dụng giao diện và thanh menu mà không đổi ứng dụng hay thư mục đã ghim.",
+  "presetClassic": "macOS cổ điển",
+  "presetClassicHint": "Liquid Glass, notch nhạc và Dock thông minh.",
+  "presetMinimal": "Tối giản",
+  "presetMinimalHint": "Kính trong, Dock tự ẩn và ngày trên màn hình nền.",
+  "presetWorkspace": "Dev & AI",
+  "presetWorkspaceHint": "Kính mờ, hạn mức AI, kệ tệp và giám sát hệ thống."
 }

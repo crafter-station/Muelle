@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "하나를 고르면 아이콘 뒤에서 재생됩니다.",
   "whatsNewCustomMascotTitle": "나만의 마스코트 만들기",
   "whatsNewCustomMascotBody": "AI로 Dock에 띄울 픽셀 펫을 직접 만들어 보세요.",
-  "whatsNewCustomMascotCta": "해 보기"
+  "whatsNewCustomMascotCta": "해 보기",
+  "presetsTitle": "빠른 프리셋",
+  "presetsHint": "고정한 앱과 폴더는 유지한 채 외관과 메뉴 막대 설정을 적용합니다.",
+  "presetClassic": "클래식 macOS",
+  "presetClassicHint": "Liquid Glass, 음악 노치, 스마트 Dock.",
+  "presetMinimal": "미니멀",
+  "presetMinimalHint": "투명 글래스, 자동 숨김 Dock, 바탕화면 날짜.",
+  "presetWorkspace": "개발 및 AI",
+  "presetWorkspaceHint": "프로스트 글래스, AI 사용량, 선반, 시스템 모니터."
 }

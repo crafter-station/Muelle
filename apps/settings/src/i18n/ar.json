@@ -609,5 +609,13 @@
   "whatsNewLiveWallpapersBody": "ابحث عن خلفية وستعمل خلف أيقوناتك.",
   "whatsNewCustomMascotTitle": "اصنع رفيقك",
   "whatsNewCustomMascotBody": "صمّم رفيق بكسل خاصاً بك بالذكاء الاصطناعي للـ Dock.",
-  "whatsNewCustomMascotCta": "جرّبه الآن"
+  "whatsNewCustomMascotCta": "جرّبه الآن",
+  "presetsTitle": "إعدادات سريعة",
+  "presetsHint": "تطبق المظهر وشريط القوائم دون تغيير التطبيقات أو المجلدات المثبتة.",
+  "presetClassic": "macOS كلاسيكي",
+  "presetClassicHint": "Liquid Glass وجزيرة الموسيقى وDock ذكي.",
+  "presetMinimal": "بسيط",
+  "presetMinimalHint": "زجاج شفاف، إخفاء تلقائي للـ Dock وتاريخ سطح المكتب.",
+  "presetWorkspace": "المطور والذكاء الاصطناعي",
+  "presetWorkspaceHint": "زجاج مصنفر واستخدام الذكاء الاصطناعي والرف ومراقب النظام."
 }

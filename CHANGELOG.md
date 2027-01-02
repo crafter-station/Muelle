@@ -12,12 +12,14 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - The Dock and the menu bar appear sooner at sign-in when the disk is busy. Windows starts sign-in tasks at very low disk priority for 60 seconds; Muelle now goes back to normal priority as soon as it starts.
 - The camera and microphone icons show again on Windows 11 versions that no longer write their use in the registry.
+- The genie no longer flies behind the other windows when the menu bar or the Dock has lost its place on top (#535).
 
 
 ### Español
 
 - El Dock y la barra superior aparecen antes al iniciar sesión cuando el disco está ocupado. Windows da prioridad de disco muy baja durante 60 segundos a lo que se abre con una tarea de inicio de sesión; Muelle recupera la prioridad normal nada más arrancar.
 - Los iconos de cámara y micrófono vuelven a aparecer en las versiones de Windows 11 que ya no anotan su uso en el Registro.
+- El genio ya no vuela por detrás de las demás ventanas cuando la barra superior o el Dock han perdido su lugar encima de todo (#535).
 
 ## [0.1.63]
 

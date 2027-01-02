@@ -67,7 +67,13 @@ pub(super) fn plan(
             spacing
         };
         let open = |spot: &POINT| free(taken, index, *spot, cell);
-        let to = if !covered(from) && open(&from) {
+        let fits_work = |spot: POINT| {
+            spot.x >= home.work.left
+                && spot.y >= home.work.top
+                && spot.x + cell.x <= home.work.right
+                && spot.y + cell.y <= home.work.bottom
+        };
+        let to = if !covered(from) && fits_work(from) && open(&from) {
             Some(from)
         } else if covered(icon.at) {
             let clear = super::without(*home, strips);

@@ -108,6 +108,7 @@ import {
 } from "./visuals";
 import { DesktopDateSettings } from "./DesktopDateSettings";
 import { FeatureSpotlight } from "./FeatureSpotlight";
+import { PresetsCard } from "./PresetsCard";
 import { type SectionId, SectionIcon } from "./icons";
 import { SearchSection } from "./SearchSection";
 import { UpdateBanner } from "./UpdateBanner";
@@ -967,6 +968,12 @@ export function App() {
         <div className="content-body" key={section}>
           {section === "appearance" ? (
             <>
+              <PresetsCard
+                t={t}
+                config={config}
+                wallpaper={wallpaper}
+                onApply={(patch) => update(patch)}
+              />
               <Card>
                 <VisualChoices<Appearance>
                   label={ownMenuBarTheme ? t.themeDock : t.theme}

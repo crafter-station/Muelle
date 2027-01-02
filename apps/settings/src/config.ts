@@ -480,7 +480,7 @@ export interface Config {
 
 export const ICON_SIZE = { min: 24, max: 96 } as const;
 export const ICON_TILE_SCALE = { min: 75, max: 125, default: 100 } as const;
-export const DOCK_EDGE_GAP = { min: 0, max: 32 } as const;
+export const DOCK_EDGE_GAP = { min: 0, max: 64 } as const;
 export const DOCK_WINDOW_GAP = { min: 0, max: 32 } as const;
 export const USAGE_SPACING = { min: 0, max: 48 } as const;
 export const USAGE_INNER_SPACING = { min: 0, max: 24 } as const;
