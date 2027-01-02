@@ -12,12 +12,17 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 - The Dock and the menu bar appear sooner at sign-in when the disk is busy. Windows starts sign-in tasks at very low disk priority for 60 seconds; Muelle now goes back to normal priority as soon as it starts.
 - The camera and microphone icons show again on Windows 11 versions that no longer write their use in the registry.
-
+- **See which app turns on your camera or microphone**: a pill on the menu bar names it for a moment,
+  then folds into an icon with a green or orange dot. Click the icon to go to the app or to
+  Windows' privacy settings (#536).
 
 ### Español
 
 - El Dock y la barra superior aparecen antes al iniciar sesión cuando el disco está ocupado. Windows da prioridad de disco muy baja durante 60 segundos a lo que se abre con una tarea de inicio de sesión; Muelle recupera la prioridad normal nada más arrancar.
 - Los iconos de cámara y micrófono vuelven a aparecer en las versiones de Windows 11 que ya no anotan su uso en el Registro.
+- **Mira qué app enciende tu cámara o tu micrófono**: una píldora en la barra superior la nombra un
+  momento y se pliega en un icono con un punto verde o naranja. Haz clic en el icono para ir a la
+  app o a la configuración de privacidad de Windows (#536).
 
 ## [0.1.63]
 

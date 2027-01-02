@@ -1,7 +1,8 @@
-//! The speaker's and the battery's menus: where the sound goes, and the
-//! power mode, as macOS's menu bar offers them. The taskbar's own flyouts
-//! for both are hidden with the taskbar.
+//! The status icons' menus: where the sound goes, the power mode, and the apps
+//! using the camera or the microphone, as macOS's menu bar offers them. The
+//! taskbar's own flyouts are hidden with the taskbar.
 
+use muelle_shell::capture::Device;
 use windows::Win32::Foundation::POINT;
 
 use super::{Action, HEIGHT, MenuBar};
@@ -15,6 +16,8 @@ pub enum StatusMenu {
     Power,
     /// The user's phrases.
     Quotes,
+    /// The apps using the camera or the microphone.
+    Capture(Device),
 }
 
 impl MenuBar {
@@ -24,6 +27,7 @@ impl MenuBar {
         if y < 0.0 || y >= HEIGHT * self.look.as_ref().map_or(1.0, |look| look.scale) {
             return None;
         }
+        let x = self.capture_motion.settled(x);
         self.zones
             .iter()
             .find(|(left, right, _)| x >= *left && x < *right)
@@ -32,6 +36,8 @@ impl MenuBar {
                     Action::Sound => StatusMenu::Sound,
                     Action::Power => StatusMenu::Power,
                     Action::Quote => StatusMenu::Quotes,
+                    Action::Camera => StatusMenu::Capture(Device::Camera),
+                    Action::Microphone => StatusMenu::Capture(Device::Microphone),
                     _ => return None,
                 };
                 Some((

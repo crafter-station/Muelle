@@ -6,6 +6,7 @@
 //! nothing here polls, and no device is ever opened.
 
 use std::{
+    collections::HashMap,
     ffi::c_void,
     sync::{
         Mutex, PoisonError,
@@ -16,7 +17,7 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::PROPERTYKEY,
+        Foundation::{CloseHandle, PROPERTYKEY},
         Media::{
             Audio::{
                 AudioSessionDisconnectReason, AudioSessionState, AudioSessionStateActive,
@@ -32,17 +33,24 @@ use windows::{
                 MFSTARTUP_LITE,
             },
         },
-        System::Com::{
-            CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+        System::{
+            Com::{
+                CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+            },
+            Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+                TH32CS_SNAPPROCESS,
+            },
         },
     },
     core::{BOOL, Error, GUID, HRESULT, Interface, PCWSTR, Ref, Result, implement, s, w},
 };
 
 use crate::{
-    log,
+    log, names,
     network::{function, system_library},
     status::notify,
+    tracker,
 };
 
 /// Which sensitive devices some app is using right now.
@@ -55,21 +63,58 @@ pub struct Privacy {
 // Location is left out on purpose: Widgets keeps it "in use" all the time
 // for the weather, and Windows shows no icon for that.
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Device {
+    Camera,
+    Microphone,
+}
+
+/// An app using a device. Both are empty when it could not be told.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct User {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Default)]
+struct InUse {
+    camera: Vec<User>,
+    microphone: Vec<User>,
+}
+
 /// What the last [`Watch`] to hear a change wrote down.
-static IN_USE: Mutex<Privacy> = Mutex::new(Privacy {
-    microphone: false,
-    camera: false,
+static IN_USE: Mutex<InUse> = Mutex::new(InUse {
+    camera: Vec::new(),
+    microphone: Vec::new(),
 });
 
 /// The devices in use, as a live [`Watch`] last heard.
 #[must_use]
 pub fn privacy() -> Privacy {
-    *IN_USE.lock().unwrap_or_else(PoisonError::into_inner)
+    let in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    Privacy {
+        microphone: !in_use.microphone.is_empty(),
+        camera: !in_use.camera.is_empty(),
+    }
+}
+
+/// The apps using `device`, as a live [`Watch`] last heard.
+#[must_use]
+pub fn apps(device: Device) -> Vec<User> {
+    let in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    let apps = match device {
+        Device::Camera => &in_use.camera,
+        Device::Microphone => &in_use.microphone,
+    };
+    apps.iter()
+        .filter(|app| !app.id.is_empty())
+        .cloned()
+        .collect()
 }
 
 enum Event {
-    /// Whether an app streams from any camera.
-    Camera(bool),
+    /// The processes streaming from any camera.
+    Camera(Vec<u32>),
     /// A program started or stopped recording.
     Recording,
     /// Microphones or the programs holding them came or went.
@@ -133,26 +178,41 @@ fn follow(events: &Sender<Event>, received: &Receiver<Event>, changed: impl Fn()
 }
 
 fn listen(received: &Receiver<Event>, mut microphones: Option<Microphones>, changed: impl Fn()) {
-    let mut camera = false;
+    let mut camera = Vec::new();
     let mut shown = None;
+    let mut told = None;
     if let Some(microphones) = &mut microphones {
         microphones.refresh();
     }
     loop {
-        let now = Privacy {
-            microphone: microphones.as_ref().is_some_and(Microphones::recording),
-            camera,
-        };
-        if shown != Some(now) {
-            shown = Some(now);
-            *IN_USE.lock().unwrap_or_else(PoisonError::into_inner) = now;
-            changed();
+        let now = (
+            sorted(std::mem::take(&mut camera)),
+            sorted(
+                microphones
+                    .as_ref()
+                    .map_or_else(Vec::new, Microphones::recording),
+            ),
+        );
+        if shown.as_ref() != Some(&now) {
+            let in_use = InUse {
+                camera: users(&now.0),
+                microphone: users(&now.1),
+            };
+            *IN_USE.lock().unwrap_or_else(PoisonError::into_inner) = in_use;
+            // One more app using the same device changes no icon.
+            let devices = (!now.0.is_empty(), !now.1.is_empty());
+            if told != Some(devices) {
+                told = Some(devices);
+                changed();
+            }
         }
+        camera.clone_from(&now.0);
+        shown = Some(now);
         let Ok(first) = received.recv() else { return };
         let mut stale = false;
         for event in std::iter::once(first).chain(received.try_iter()) {
             match event {
-                Event::Camera(on) => camera = on,
+                Event::Camera(processes) => camera = processes,
                 Event::Recording => {}
                 Event::Microphones => stale = true,
                 Event::Stop => return,
@@ -162,6 +222,79 @@ fn listen(received: &Receiver<Event>, mut microphones: Option<Microphones>, chan
             microphones.refresh();
         }
     }
+}
+
+fn sorted(mut processes: Vec<u32>) -> Vec<u32> {
+    processes.sort_unstable();
+    processes.dedup();
+    processes
+}
+
+/* ------------------------------------------------------------------ Apps */
+
+/// The apps `processes` belong to, each once.
+fn users(processes: &[u32]) -> Vec<User> {
+    if processes.is_empty() {
+        return Vec::new();
+    }
+    let parents = parents();
+    let mut users: Vec<User> = Vec::new();
+    for &process in processes {
+        let id = app_process(process, &parents, tracker::process_image)
+            .and_then(tracker::process_app_id)
+            .unwrap_or_default();
+        if users.iter().all(|user| user.id != id) {
+            let name = if id.is_empty() {
+                String::new()
+            } else {
+                names::display_name(&id)
+            };
+            users.push(User { id, name });
+        }
+    }
+    users
+}
+
+/// The process to name for `process`: an app that draws itself with WebView2,
+/// such as Teams, records through Edge's process, which it started.
+fn app_process(
+    process: u32,
+    parents: &HashMap<u32, u32>,
+    image: impl Fn(u32) -> Option<String>,
+) -> Option<u32> {
+    let mut app = process;
+    // WebView2 nests its own processes two deep; the bound only guards
+    // against reused ids going round in circles.
+    for _ in 0..8 {
+        let program = image(app)?;
+        let name = program.rsplit('\\').next().unwrap_or(&program);
+        if !name.eq_ignore_ascii_case("msedgewebview2.exe") {
+            return Some(app);
+        }
+        app = *parents.get(&app)?;
+    }
+    None
+}
+
+fn parents() -> HashMap<u32, u32> {
+    let mut parents = HashMap::new();
+    // SAFETY: The snapshot is closed here; the entry has its declared size.
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return parents;
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
+        while more {
+            parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+            more = Process32NextW(snapshot, &mut entry).is_ok();
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    parents
 }
 
 /* ---------------------------------------------------------------- Camera */
@@ -243,20 +376,20 @@ impl IMFSensorActivitiesReportCallback_Impl for CameraReport_Impl {
     /// none once the last app lets go.
     fn OnActivitiesReport(&self, report: Ref<IMFSensorActivitiesReport>) -> Result<()> {
         let report = report.ok()?;
-        let mut on = false;
+        let mut streaming = Vec::new();
         // SAFETY: Queries on a report alive for the call.
         unsafe {
             for index in 0..report.GetCount()? {
                 let camera = report.GetActivityReport(index)?;
                 for index in 0..camera.GetProcessCount()? {
-                    on |= camera
-                        .GetProcessActivity(index)?
-                        .GetStreamingState()?
-                        .as_bool();
+                    let process = camera.GetProcessActivity(index)?;
+                    if process.GetStreamingState()?.as_bool() {
+                        streaming.push(process.GetProcessId()?);
+                    }
                 }
             }
         }
-        let _ = self.0.send(Event::Camera(on));
+        let _ = self.0.send(Event::Camera(streaming));
         Ok(())
     }
 }
@@ -307,11 +440,14 @@ impl Microphones {
         self.followed = self.connected().unwrap_or_default();
     }
 
-    fn recording(&self) -> bool {
+    /// The processes recording.
+    fn recording(&self) -> Vec<u32> {
         self.followed
             .iter()
             .flat_map(|microphone| &microphone.sessions)
-            .any(Session::recording)
+            .filter(|session| session.recording())
+            .map(|session| session.process)
+            .collect()
     }
 }
 
@@ -367,6 +503,7 @@ impl Drop for Microphone {
 struct Session {
     control: IAudioSessionControl,
     events: IAudioSessionEvents,
+    process: u32,
 }
 
 impl Session {
@@ -383,7 +520,11 @@ impl Session {
                 return None;
             }
             control.RegisterAudioSessionNotification(&events).ok()?;
-            Some(Self { control, events })
+            Some(Self {
+                control,
+                events,
+                process,
+            })
         }
     }
 

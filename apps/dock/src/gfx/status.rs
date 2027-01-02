@@ -1,6 +1,9 @@
 //! Menu bar and status pictures: font glyphs, Wi-Fi, bell, battery and usage
 //! rings.
 
+use muelle_shell::capture::Device;
+use windows::Win32::Graphics::Direct2D::D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
+
 use super::*;
 
 /// Shared font glyphs belong to drawing code, which is also used by the
@@ -218,6 +221,74 @@ impl Gfx {
                         D2D1_DRAW_TEXT_OPTIONS_NONE,
                         DWRITE_MEASURING_MODE_NATURAL,
                     );
+                }
+            }
+            Ok(())
+        })?;
+        Ok(LabelBrush {
+            brush,
+            width: side,
+            height: side,
+        })
+    }
+
+    /// The camera or the microphone in use, without its dot.
+    pub fn capture_brush(&self, device: Device, scale: f32, ink: Ink) -> Result<LabelBrush> {
+        let side = (18.0 * scale).round();
+        let brush = self.draw(side as u32, side as u32, |dc| {
+            let point = |x: f32, y: f32| Vector2 {
+                X: x * scale,
+                Y: y * scale,
+            };
+            let rounded =
+                |left: f32, top: f32, right: f32, bottom: f32, radius: f32| D2D1_ROUNDED_RECT {
+                    rect: D2D_RECT_F {
+                        left: left * scale,
+                        top: top * scale,
+                        right: right * scale,
+                        bottom: bottom * scale,
+                    },
+                    radiusX: radius * scale,
+                    radiusY: radius * scale,
+                };
+            // SAFETY: Every resource lives for the drawing calls.
+            unsafe {
+                let fill = dc.CreateSolidColorBrush(&ink.color(), None)?;
+                match device {
+                    Device::Camera => {
+                        dc.FillRoundedRectangle(&rounded(1.2, 4.4, 11.6, 13.6, 2.7), &fill);
+                        let lens = dc.GetFactory()?.CreatePathGeometry()?;
+                        let sink = lens.Open()?;
+                        sink.BeginFigure(point(12.7, 8.0), D2D1_FIGURE_BEGIN_FILLED);
+                        for (x, y) in [(16.8, 5.4), (16.8, 12.6), (12.7, 10.0)] {
+                            sink.AddLine(point(x, y));
+                        }
+                        sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                        sink.Close()?;
+                        dc.FillGeometry(&lens, &fill, None);
+                    }
+                    Device::Microphone => {
+                        let stroke = 1.4 * scale;
+                        dc.FillRoundedRectangle(&rounded(6.3, 1.4, 11.7, 10.8, 2.7), &fill);
+                        // The cradle is the lower half of a rounded outline.
+                        dc.PushAxisAlignedClip(
+                            &D2D_RECT_F {
+                                left: 0.0,
+                                top: 8.2 * scale,
+                                right: side,
+                                bottom: side,
+                            },
+                            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                        );
+                        dc.DrawRoundedRectangle(
+                            &rounded(4.1, 3.4, 13.9, 13.2, 4.9),
+                            &fill,
+                            stroke,
+                            None,
+                        );
+                        dc.PopAxisAlignedClip();
+                        dc.DrawLine(point(9.0, 13.2), point(9.0, 16.4), &fill, stroke, None);
+                    }
                 }
             }
             Ok(())

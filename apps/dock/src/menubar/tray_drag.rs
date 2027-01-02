@@ -59,6 +59,7 @@ impl MenuBar {
         if y < 0.0 || y >= super::HEIGHT * self.look.as_ref().map_or(1.0, |look| look.scale) {
             return None;
         }
+        let x = self.capture_motion.settled(x);
         self.zones
             .iter()
             .find(|(left, right, _)| x >= *left && x < *right)

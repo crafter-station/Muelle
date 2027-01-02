@@ -1,14 +1,18 @@
-//! The menu bar's speaker and battery menus: choosing where the sound goes
-//! and from which microphone, and the power mode, as macOS's menu bar does.
+//! The menu bar's speaker, battery, camera and microphone menus: choosing where
+//! the sound goes and from which microphone, the power mode, and which apps are
+//! watching or listening, as macOS's menu bar does.
 //! Everything is read when the menu opens; nothing runs in between.
 
 use muelle_shell::{
     audio_devices::{self, Device, Flow},
+    browser_profiles, capture, icons,
     power_mode::{self, PowerMode},
 };
 use windows::Win32::Foundation::POINT;
 
-use super::{App, dock_quote::QUOTE, events::with_app_value, lifecycle::main_window, with_app};
+use super::{
+    App, dock_quote::QUOTE, events::with_app_value, lifecycle::main_window, with_app, with_app_then,
+};
 use crate::{
     gfx::Gfx,
     menu::{self, MenuItem},
@@ -26,6 +30,9 @@ const OUTPUT: u32 = 100;
 const INPUT: u32 = 200;
 const MODE: u32 = 300;
 const SAVER: u32 = MODE + PowerMode::ALL.len() as u32;
+const APP: u32 = 400;
+/// The side of an app's icon, before the display's scale.
+const APP_ICON: u32 = 32;
 /// Devices listed per flow; more go through Windows' sound settings.
 const MAX_DEVICES: usize = 50;
 
@@ -37,7 +44,12 @@ pub(super) fn battery_has_menu() -> bool {
 
 /// Whether `kind` has a menu to open now.
 pub(super) fn has_menu(kind: StatusMenu) -> bool {
-    kind != StatusMenu::Power || battery_has_menu()
+    match kind {
+        StatusMenu::Power => battery_has_menu(),
+        // Otherwise the click opens Windows' page.
+        StatusMenu::Capture(device) => !capture::apps(device).is_empty(),
+        StatusMenu::Sound | StatusMenu::Quotes => true,
+    }
 }
 
 pub(super) fn show(
@@ -48,6 +60,7 @@ pub(super) fn show(
     placement: menu::Placement,
 ) {
     let mut quotes = Quotes::default();
+    let mut apps = Vec::new();
     let (items, outputs, inputs) = match kind {
         StatusMenu::Quotes => {
             let focus = with_app_value("frases de la barra", |app| {
@@ -77,6 +90,10 @@ pub(super) fn show(
                 Vec::new(),
             )
         }
+        StatusMenu::Capture(device) => {
+            apps = capture::apps(device);
+            (capture_items(device, &apps), Vec::new(), Vec::new())
+        }
     };
     with_app("abrir menú de estado", |app| {
         app.menu_open = true;
@@ -105,6 +122,14 @@ pub(super) fn show(
             }
         }
         SETTINGS => open(kind),
+        command if matches!(kind, StatusMenu::Capture(_)) => {
+            if let Some(app) = command
+                .checked_sub(APP)
+                .and_then(|index| apps.get(index as usize))
+            {
+                show_app(&app.id);
+            }
+        }
         command if kind == StatusMenu::Quotes && super::focus::is_command(command) => {
             with_app("concentración", |app| app.focus_command(command))
         }
@@ -149,6 +174,8 @@ fn open(kind: StatusMenu) {
     open_page(match kind {
         StatusMenu::Sound => "ms-settings:sound",
         StatusMenu::Power => "ms-settings:powersleep",
+        StatusMenu::Capture(capture::Device::Camera) => "ms-settings:privacy-webcam",
+        StatusMenu::Capture(capture::Device::Microphone) => "ms-settings:privacy-microphone",
         // Its settings are Muelle's own.
         StatusMenu::Quotes => return,
     });
@@ -158,6 +185,51 @@ fn open_page(page: &str) {
     if let Err(error) = shell_work::dispatch(ShellAction::Open { id: page.into() }) {
         eprintln!("muelle: operación no iniciada: {error:#}");
     }
+}
+
+/// Brings forward the app's windows, on any display. One working in the
+/// background has none to show.
+fn show_app(id: &str) {
+    with_app_then("app que usa la cámara o el micrófono", |app| {
+        let windows = app
+            .windows
+            .iter()
+            .filter(|window| {
+                window.app_id == id
+                    // A browser's windows belong to its profiles.
+                    || browser_profiles::program(&window.app_id)
+                        .is_some_and(|program| program.eq_ignore_ascii_case(id))
+            })
+            .map(|window| window.hwnd)
+            .collect::<Vec<_>>();
+        Ok(if windows.is_empty() {
+            None
+        } else {
+            app.activating(windows)
+        })
+    });
+}
+
+/// The apps using `device`, then Windows' page to choose which may.
+fn capture_items(device: capture::Device, apps: &[capture::User]) -> Vec<MenuItem> {
+    let text = strings::text();
+    let (header, settings) = match device {
+        capture::Device::Camera => (text.camera_in_use, text.camera_settings),
+        capture::Device::Microphone => (text.microphone_in_use, text.microphone_settings),
+    };
+    let mut items = vec![MenuItem::Header(header.to_owned())];
+    for (index, app) in apps.iter().enumerate() {
+        items.push(MenuItem::Action {
+            command: APP + index as u32,
+            label: app.name.replace('&', "&&"),
+            checked: false,
+            enabled: true,
+            icon: icons::load_icon(&app.id, APP_ICON).ok(),
+        });
+    }
+    items.push(MenuItem::Separator);
+    items.push(MenuItem::action(SETTINGS, settings));
+    items
 }
 
 /// "Output" with the speakers and headphones, "Input" with the microphones,
@@ -266,6 +338,28 @@ mod tests {
         assert!(matches!(&items[2], MenuItem::Action { label, .. } if label == "R&&B Headphones"));
         // Without microphones, no "Input" list.
         assert_eq!(sound_items(&outputs, &[]).len(), 6);
+    }
+
+    #[test]
+    fn the_apps_using_a_device_come_before_windows_settings() {
+        let apps = ["r&d", "call"].map(|name| capture::User {
+            id: format!(r"c:\apps\{name}.exe"),
+            name: name.to_owned(),
+        });
+        for device in [capture::Device::Camera, capture::Device::Microphone] {
+            let items = capture_items(device, &apps);
+            assert_eq!(
+                commands(&items),
+                [
+                    (None, false),
+                    (Some(APP), false),
+                    (Some(APP + 1), false),
+                    (None, false),
+                    (Some(SETTINGS), false),
+                ]
+            );
+            assert!(matches!(&items[1], MenuItem::Action { label, .. } if label == "r&&d"));
+        }
     }
 
     #[test]

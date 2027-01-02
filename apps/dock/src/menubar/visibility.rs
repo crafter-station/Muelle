@@ -533,6 +533,7 @@ impl MenuBar {
         let at = if self.held.is_some() || self.panel.is_some() || y < 0.0 || y >= height as f32 {
             None
         } else {
+            let x = self.capture_motion.settled(x);
             self.zones
                 .iter()
                 .find(|(left, right, _)| x >= *left && x < *right)
