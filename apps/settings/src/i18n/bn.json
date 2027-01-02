@@ -174,6 +174,8 @@
   "menuBarSystemMonitorHint": "CPU, মেমরি ও নেটওয়ার্কের গতি। ক্লিকে টাস্ক ম্যানেজার খোলে।",
   "menuBarNotifications": "বিজ্ঞপ্তি বোতাম",
   "menuBarNotificationsHint": "Windows বিজ্ঞপ্তি কেন্দ্র খোলে।",
+  "menuBarInputLanguage": "ইনপুট ভাষা",
+  "menuBarInputLanguageHint": "ঘড়ির পাশে কীবোর্ড লেআউট দেখায়, যেমন EN বা RU।",
   "clockTarget": "ঘড়িতে ক্লিক করলে খোলে",
   "clockTargetDefault": "বিজ্ঞপ্তি ও ক্যালেন্ডার।",
   "clockTargetChoose": "বেছে নিন…",

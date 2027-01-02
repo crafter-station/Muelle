@@ -51,7 +51,8 @@ use muelle_shell::{
     accessories::{Kind as AccessoryKind, Snapshot as AccessorySnapshot},
     app_badges::ToastSummary,
     appbar::AppBar,
-    status::{AudioWatch, Network, NetworkWatch, Privacy, TaskbarButtons, Volume},
+    capture::{self, Privacy},
+    status::{AudioWatch, Network, NetworkWatch, TaskbarButtons, Volume},
     system::Battery,
     watch::RegistryWatch,
 };
@@ -319,6 +320,8 @@ pub struct MenuBarWidgets {
     pub music_visualizer: bool,
     /// The notification bell at the right end (`Config::menu_bar_notifications`).
     pub notifications: bool,
+    /// The keyboard layout / input language indicator (`Config::menu_bar_input_language`).
+    pub input_language: bool,
     /// CPU, memory and network speed (`Config::menu_bar_system_monitor`).
     pub system_monitor: bool,
     /// A circle before the app's name (`Config::menu_bar_circle`).
@@ -362,6 +365,7 @@ impl Default for MenuBarWidgets {
             island_hover_expand: false,
             music_visualizer: false,
             notifications: false,
+            input_language: true,
             system_monitor: false,
             circle: true,
             circle_menu: true,
@@ -1198,7 +1202,7 @@ pub struct MenuBar {
     _network: Option<NetworkWatch>,
     _signal: Option<muelle_shell::network::SignalWatch>,
     /// Hears when apps start or stop using the microphone or camera.
-    privacy_watch: Option<RegistryWatch>,
+    privacy_watch: Option<capture::Watch>,
     /// Windows' taskbar preferences, including the battery percentage.
     settings_watch: Option<RegistryWatch>,
     /// Search uses its own Windows preference key.

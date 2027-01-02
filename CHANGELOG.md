@@ -11,10 +11,13 @@ copia la sección de la versión que se publica a la release de GitHub.
 ### English
 
 - The Dock and the menu bar appear sooner at sign-in when the disk is busy. Windows starts sign-in tasks at very low disk priority for 60 seconds; Muelle now goes back to normal priority as soon as it starts.
+- The camera and microphone icons show again on Windows 11 versions that no longer write their use in the registry.
+
 
 ### Español
 
 - El Dock y la barra superior aparecen antes al iniciar sesión cuando el disco está ocupado. Windows da prioridad de disco muy baja durante 60 segundos a lo que se abre con una tarea de inicio de sesión; Muelle recupera la prioridad normal nada más arrancar.
+- Los iconos de cámara y micrófono vuelven a aparecer en las versiones de Windows 11 que ya no anotan su uso en el Registro.
 
 ## [0.1.63]
 
@@ -35,6 +38,12 @@ copia la sección de la versión que se publica a la release de GitHub.
 - The network icon follows the Wi-Fi signal as it changes, and no longer trusts an old answer after sleep (#513).
 - Battery level of mice with the Compx 8K receiver, such as the ATK Blazing Sky X1 V2 Ultimate (#516).
 - Windows' notification panel no longer opens with its foot cut off from time to time (#422).
+- The keyboard layout indicator (EN, RU, …) in the menu bar can be hidden in
+  Settings → Menu bar → *Input language*; off, it is not drawn and the layout is
+  not polled. On by default (#501).
+- **Japanese**: the Dock, the menu bar, search, Settings, the weather and the postcards
+  are now in Japanese too, chosen by itself on a Windows in Japanese, and the Dock's
+  clock card writes the month before the day (#515).
 
 ### Español
 
@@ -53,6 +62,12 @@ copia la sección de la versión que se publica a la release de GitHub.
 - El icono de red sigue la señal Wi-Fi cuando cambia, y ya no se fía de un dato viejo al despertar el equipo (#513).
 - Batería de los ratones con el receptor Compx 8K, como el ATK Blazing Sky X1 V2 Ultimate (#516).
 - El panel de notificaciones de Windows ya no se abre a veces con la parte de abajo cortada (#422).
+- El indicador de distribución del teclado (EN, RU, …) en la barra superior se puede
+  ocultar en Ajustes → Barra superior → *Idioma de entrada*; desactivado, no se dibuja
+  ni se consulta la distribución. Activado por defecto (#501).
+- **Japonés**: el Dock, la barra de menús, el buscador, Ajustes, el clima y las postales
+  ya están también en japonés, que se elige solo con Windows en japonés, y la tarjeta del
+  reloj del Dock escribe el mes antes que el día (#515).
 
 ## [0.1.62]
 

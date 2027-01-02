@@ -174,6 +174,8 @@
   "menuBarSystemMonitorHint": "CPU, memória e velocidade de rede. Clique para abrir o Gerenciador de Tarefas.",
   "menuBarNotifications": "Botão de notificações",
   "menuBarNotificationsHint": "Abre a central de notificações do Windows.",
+  "menuBarInputLanguage": "Idioma de entrada",
+  "menuBarInputLanguageHint": "Mostra o layout do teclado, como EN ou RU, ao lado do relógio.",
   "clockTarget": "O relógio abre",
   "clockTargetDefault": "Notificações e calendário.",
   "clockTargetChoose": "Escolher…",

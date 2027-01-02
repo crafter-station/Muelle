@@ -88,6 +88,7 @@ import {
   DockPreview,
   HidingPreview,
   HoverPreview,
+  InputLanguageTilePreview,
   IslandPreview,
   MascotPreview,
   MenuIconPreview,
@@ -2285,6 +2286,16 @@ export function App() {
                       checked={config.menuBarNotifications ?? true}
                       onChange={(menuBarNotifications) =>
                         update({ menuBarNotifications })
+                      }
+                    />
+                    <FeatureTile
+                      key="input-language"
+                      label={t.menuBarInputLanguage}
+                      hint={t.menuBarInputLanguageHint}
+                      preview={<InputLanguageTilePreview />}
+                      checked={config.menuBarInputLanguage ?? true}
+                      onChange={(menuBarInputLanguage) =>
+                        update({ menuBarInputLanguage })
                       }
                     />
                   </FeatureTiles>

@@ -33,6 +33,7 @@ pub enum Language {
     Fa,
     Tr,
     Vi,
+    Ja,
     It,
     Id,
     /// Follow the Windows display language. Also what a language added by a
@@ -177,6 +178,10 @@ pub struct Config {
     /// On by default so unread notifications remain visible even while the Dock
     /// is hidden; can be disabled in Settings for a minimal bar.
     pub menu_bar_notifications: bool,
+    /// The keyboard layout / input language indicator (EN, RU, …) in the
+    /// menu bar (issue #501). On by default; off, it is not drawn and the
+    /// input layout is not polled. The Dock's status card is unaffected.
+    pub menu_bar_input_language: bool,
     /// What clicking the clock opens: an app, a shortcut, a document or a URI
     /// (e.g. the Clock app or a calendar). `None` keeps the notification
     /// center and calendar, as on the Windows taskbar.
@@ -764,6 +769,7 @@ impl Default for Config {
             menu_bar_island_style: IslandStyle::Notch,
             menu_bar_island_hover_expand: false,
             menu_bar_notifications: true,
+            menu_bar_input_language: true,
             menu_bar_system_monitor: false,
             menu_bar_all_displays: true,
             menu_bar_dim_inactive: false,

@@ -17,6 +17,7 @@ export type Language =
   | "fa"
   | "tr"
   | "vi"
+  | "ja"
   | "it"
   | "id";
 export type IslandStyle = "notch" | "bubble";
@@ -357,6 +358,8 @@ export interface Config {
   menuBarIslandHoverExpand?: boolean;
   /** A bell at the right end of the menu bar that opens the notification center. */
   menuBarNotifications: boolean;
+  /** The keyboard layout / input language indicator in the menu bar; on unless turned off (#501). */
+  menuBarInputLanguage?: boolean;
   /** What the clock opens (an app, shortcut or URI); null for the notification center. */
   menuBarClockTarget: string | null;
   accessoryBattery: boolean;

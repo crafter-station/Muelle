@@ -174,6 +174,8 @@
   "menuBarSystemMonitorHint": "CPU, RAM và tốc độ mạng. Nhấp để mở Task Manager.",
   "menuBarNotifications": "Nút thông báo",
   "menuBarNotificationsHint": "Mở trung tâm thông báo của Windows.",
+  "menuBarInputLanguage": "Ngôn ngữ nhập",
+  "menuBarInputLanguageHint": "Hiển thị bố cục bàn phím, như EN hoặc RU, cạnh đồng hồ.",
   "clockTarget": "Nhấp đồng hồ sẽ mở",
   "clockTargetDefault": "Thông báo và lịch.",
   "clockTargetChoose": "Chọn…",

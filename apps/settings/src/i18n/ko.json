@@ -174,6 +174,8 @@
   "menuBarSystemMonitorHint": "CPU, 메모리 및 네트워크 속도를 표시합니다. 클릭하면 작업 관리자가 열립니다.",
   "menuBarNotifications": "알림 버튼",
   "menuBarNotificationsHint": "Windows 알림 센터를 엽니다.",
+  "menuBarInputLanguage": "입력 언어",
+  "menuBarInputLanguageHint": "시계 옆에 EN, RU 같은 키보드 레이아웃을 표시합니다.",
   "clockTarget": "시계 클릭 시 열기",
   "clockTargetDefault": "알림 및 달력.",
   "clockTargetChoose": "선택…",

@@ -24,7 +24,7 @@ use windows::{
 
 use crate::status::notify;
 
-fn system_library(name: PCWSTR) -> Option<HMODULE> {
+pub(crate) fn system_library(name: PCWSTR) -> Option<HMODULE> {
     // SAFETY: Only from System32; the library stays loaded.
     unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok() }
 }
@@ -33,7 +33,7 @@ fn system_library(name: PCWSTR) -> Option<HMODULE> {
 ///
 /// # Safety
 /// `F` must be the type of a pointer to that function.
-unsafe fn function<F>(library: HMODULE, name: PCSTR) -> Option<F> {
+pub(crate) unsafe fn function<F>(library: HMODULE, name: PCSTR) -> Option<F> {
     const { assert!(size_of::<F>() == size_of::<usize>()) };
     // SAFETY: Upheld by the caller; both are function pointers.
     unsafe {

@@ -6,7 +6,8 @@ use muelle_shell::{
     accessories::Snapshot as AccessorySnapshot,
     app_badges::ToastSummary,
     appbar::AppBar,
-    status::{self, AudioWatch, Network, NetworkWatch, Privacy, TaskbarButtons},
+    capture::{self, Privacy},
+    status::{self, AudioWatch, Network, NetworkWatch, TaskbarButtons},
     system,
     watch::RegistryWatch,
 };
@@ -290,7 +291,7 @@ impl MenuBar {
                 .then(|| muelle_shell::network::SignalWatch::new(hwnd.0 as isize, STATUS_CHANGED))
                 .flatten(),
             privacy_watch: primary
-                .then(|| status::watch_privacy(hwnd.0 as isize, REGISTRY_CHANGED))
+                .then(|| capture::Watch::new(hwnd.0 as isize, REGISTRY_CHANGED))
                 .flatten(),
             tray: primary
                 .then(|| tray::Watch::new(hwnd.0 as isize, TRAY_CHANGED))

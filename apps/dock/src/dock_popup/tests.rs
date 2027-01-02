@@ -3,7 +3,8 @@ use muelle_config::DockWidget;
 use muelle_core::frame::DockEdge;
 use muelle_shell::{
     accessories::Kind,
-    status::{Network, Privacy, TaskbarButtons, Volume},
+    capture::Privacy,
+    status::{Network, TaskbarButtons, Volume},
     system::Battery,
 };
 use windows::Win32::{

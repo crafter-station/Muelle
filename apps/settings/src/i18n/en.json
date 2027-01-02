@@ -174,6 +174,8 @@
   "menuBarSystemMonitorHint": "CPU, memory and network speed. Click to open Task Manager.",
   "menuBarNotifications": "Notifications button",
   "menuBarNotificationsHint": "Opens the Windows notification center.",
+  "menuBarInputLanguage": "Input language",
+  "menuBarInputLanguageHint": "Shows the keyboard layout, like EN or RU, beside the clock.",
   "clockTarget": "Clock opens",
   "clockTargetDefault": "Notifications and calendar.",
   "clockTargetChoose": "Choose…",

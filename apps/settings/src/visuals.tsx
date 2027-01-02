@@ -983,6 +983,20 @@ export function NotificationsTilePreview() {
   );
 }
 
+/** The input language beside the clock, as in the bar. */
+export function InputLanguageTilePreview() {
+  return (
+    <BarStrip>
+      <span className="bar-item">
+        <b>EN</b>
+      </span>
+      <span className="bar-item bar-clock">
+        <b>10:56</b>
+      </span>
+    </BarStrip>
+  );
+}
+
 /** A window preview card: the capture over the window's title. */
 function PreviewCard() {
   return (

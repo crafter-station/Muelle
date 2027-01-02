@@ -169,6 +169,8 @@
   "menuBarSystemMonitorHint": "CPU, Arbeitsspeicher und Netzwerkgeschwindigkeit. Ein Klick öffnet den Task-Manager.",
   "menuBarNotifications": "Benachrichtigungsschaltfläche",
   "menuBarNotificationsHint": "Öffnet die Windows-Benachrichtigungszentrale.",
+  "menuBarInputLanguage": "Eingabesprache",
+  "menuBarInputLanguageHint": "Zeigt das Tastaturlayout, etwa EN oder RU, neben der Uhr.",
   "clockTarget": "Uhr öffnet",
   "clockTargetDefault": "Benachrichtigungen und Kalender.",
   "clockTargetChoose": "Auswählen…",

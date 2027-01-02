@@ -174,6 +174,8 @@
   "menuBarSystemMonitorHint": "CPU、記憶體和網速。點選開啟工作管理員。",
   "menuBarNotifications": "通知按鈕",
   "menuBarNotificationsHint": "開啟 Windows 通知中心。",
+  "menuBarInputLanguage": "輸入語言",
+  "menuBarInputLanguageHint": "在時鐘旁顯示鍵盤配置，如 EN 或 RU。",
   "clockTarget": "點選時鐘開啟",
   "clockTargetDefault": "通知和日曆。",
   "clockTargetChoose": "選擇…",

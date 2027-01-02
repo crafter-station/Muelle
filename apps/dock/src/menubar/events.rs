@@ -5,7 +5,7 @@ use anyhow::Result;
 use muelle_config::Language;
 use muelle_shell::{
     app_badges::{ToastSummary, has_unread_toasts},
-    launcher,
+    capture, launcher,
     status::{self, AudioWatch, Network, Volume},
     system,
 };
@@ -40,9 +40,6 @@ use super::{
 impl MenuBar {
     /// Privacy activity or the user's taskbar preferences changed.
     pub fn registry_changed(&mut self, gfx: &Gfx) -> Result<()> {
-        if let Some(watch) = &mut self.privacy_watch {
-            watch.arm();
-        }
         if let Some(watch) = &mut self.settings_watch {
             watch.arm();
         }
@@ -53,7 +50,7 @@ impl MenuBar {
         // network/audio queries, provider scans or accessory discovery.
         self.status.buttons = status::taskbar_buttons();
         self.status.battery_percentage = status::battery_percentage_enabled();
-        self.status.privacy = status::privacy();
+        self.status.privacy = capture::privacy();
         self.status.clock_seconds = status::clock_seconds_enabled();
         self.schedule_next_second();
         let Some(mut look) = self.look.clone() else {
@@ -189,7 +186,7 @@ impl MenuBar {
             network: status::network(),
             volume: self.audio.as_mut().and_then(AudioWatch::volume),
             buttons: status::taskbar_buttons(),
-            privacy: status::privacy(),
+            privacy: capture::privacy(),
             battery_percentage: status::battery_percentage_enabled(),
             clock_seconds: status::clock_seconds_enabled(),
         };
@@ -797,7 +794,12 @@ impl MenuBar {
             usage.refresh(false);
         }
         let appearance = appearance::menu_bar();
-        let input = system::input_language();
+        // Off in Settings (#501): no indicator, and no polling for it either.
+        let input = self
+            .widgets
+            .input_language
+            .then(system::input_language)
+            .flatten();
         let shown = self.visible && (!self.auto_hide || self.revealed);
         self.sync_input_timer(shown, input.is_some());
         let look = Look {
@@ -901,7 +903,12 @@ impl MenuBar {
     /// Polls the foreground input layout/IME mode only on the primary visible
     /// bar when a language indicator is shown (2+ layouts or an IME).
     pub(super) fn sync_input_timer(&mut self, shown: bool, has_indicator: bool) {
-        let wanted = should_poll_input(shown, self.mirror.is_some(), has_indicator);
+        let wanted = should_poll_input(
+            shown,
+            self.mirror.is_some(),
+            has_indicator,
+            self.widgets.input_language,
+        );
         if wanted == self.input_timer_active {
             return;
         }
@@ -922,7 +929,11 @@ impl MenuBar {
         let Some(look) = &self.look else {
             return self.refresh(gfx);
         };
-        let input = system::input_language();
+        let input = self
+            .widgets
+            .input_language
+            .then(system::input_language)
+            .flatten();
         if input == look.input {
             return Ok(());
         }
@@ -1276,8 +1287,8 @@ pub(super) fn track_gap_left(gone_for: Duration) -> Option<Duration> {
         .filter(|left| !left.is_zero())
 }
 
-fn should_poll_input(shown: bool, is_mirror: bool, has_indicator: bool) -> bool {
-    shown && !is_mirror && has_indicator
+fn should_poll_input(shown: bool, is_mirror: bool, has_indicator: bool, enabled: bool) -> bool {
+    shown && !is_mirror && has_indicator && enabled
 }
 
 #[cfg(test)]
@@ -1287,11 +1298,13 @@ mod input_timer_tests {
     #[test]
     fn polls_only_on_visible_primary_bar_when_language_indicator_is_shown() {
         // Multi-layout non-IME ("EN", "RU") and IME ("JA:あ") both have an indicator (issue #191).
-        assert!(should_poll_input(true, false, true));
+        assert!(should_poll_input(true, false, true, true));
         // Single non-IME layout has no indicator: zero idle wakeups.
-        assert!(!should_poll_input(true, false, false));
+        assert!(!should_poll_input(true, false, false, true));
         // Hidden / auto-hidden / fullscreen bar and secondary-display mirrors do not poll.
-        assert!(!should_poll_input(false, false, true));
-        assert!(!should_poll_input(true, true, true));
+        assert!(!should_poll_input(false, false, true, true));
+        assert!(!should_poll_input(true, true, true, true));
+        // Turned off in Settings (#501): no polling even with an indicator.
+        assert!(!should_poll_input(true, false, true, false));
     }
 }

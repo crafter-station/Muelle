@@ -34,7 +34,7 @@ for (const file of readdirSync(source).filter((name) => /\.tsx?$/.test(name))) {
     }),
   );
 }
-const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "ar", "bn", "pt", "ru", "ko", "fa", "tr", "it", "vi", "id"].map((language) => [
+const texts = Object.fromEntries(["en", "es", "fr", "de", "zh", "zh-TW", "hi", "ar", "bn", "pt", "ru", "ko", "fa", "tr", "it", "ja", "vi", "id"].map((language) => [
   language, JSON.parse(readFileSync(path.join(source, "i18n", `${language}.json`), "utf8")),
 ]));
 const base = {
@@ -1232,6 +1232,7 @@ test("retired Windows status-item overrides expose no controls and create no sav
             texts[language].menuBarSystemMonitor,
             texts[language].weatherShow,
             texts[language].menuBarNotifications,
+            texts[language].menuBarInputLanguage,
             texts[language].menuBarAllDisplays,
             texts[language].menuBarDimInactive,
             texts[language].menuBarLocalMusic,
@@ -1772,6 +1773,27 @@ test("the menu bar icon starts as Windows and a refused picture says why without
     await settle();
     assert.equal(view.calls.length, saved);
     assert.equal(view.iconPicks.at(-1).current, native.icon);
+  } finally {
+    unmount();
+  }
+});
+
+test("the input language indicator is on by default and can be turned off", async () => {
+  const view = fixture("menubar", { menuBarInputLanguage: undefined });
+  const tile = () =>
+    [...elements(view.body())].find(
+      (node) =>
+        node.props.label === texts.en.menuBarInputLanguage &&
+        "checked" in node.props,
+    ).props.checked;
+  const unmount = await view.mount();
+  try {
+    assert.equal(tile(), true);
+    view.change(texts.en.menuBarInputLanguage, false);
+    view.fire(32);
+    await settle();
+    assert.equal(tile(), false);
+    assert.deepEqual(view.calls, [{ menuBarInputLanguage: false }]);
   } finally {
     unmount();
   }

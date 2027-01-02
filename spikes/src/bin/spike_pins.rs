@@ -1,10 +1,8 @@
 //! Prints what the dock would import from the Windows taskbar's pinned apps,
-//! whether each one still exists, the input language indicator and which
-//! privacy indicators (microphone, camera, location) are on.
+//! whether each one still exists, and the input language indicator.
 
 use muelle_shell::{
     pins::{app_exists, taskbar_pins},
-    status::privacy,
     system::input_language,
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -22,5 +20,4 @@ fn main() {
         println!("missing check: {id} -> exists {}", app_exists(id));
     }
     println!("input language: {:?}", input_language());
-    println!("privacy: {:?}", privacy());
 }
