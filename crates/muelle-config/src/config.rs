@@ -33,6 +33,7 @@ pub enum Language {
     Fa,
     Tr,
     Vi,
+    Ja,
     It,
     Id,
     /// Follow the Windows display language. Also what a language added by a
